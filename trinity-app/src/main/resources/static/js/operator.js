@@ -16,6 +16,9 @@
   const STRATEGY_KEY = "trinity.activeStrategy";
   const POLL_MS = 60000;
 
+  /** Set when API returns 401 — desk cookie/JWT dead; show login instead of stale polls. */
+  let sessionExpiredNotified = false;
+
   if (!window.__trinityApiAuthFetch && typeof window.fetch === "function") {
     function apiUrlOf(input) {
       if (typeof input === "string") return input;
@@ -65,12 +68,26 @@
       init = init ? Object.assign({}, init) : {};
       if (!init.credentials) init.credentials = "same-origin";
       init.headers = injectAuthHeaders(init.headers);
+      var req;
       if (input && typeof input === "object" && typeof input.url === "string" && typeof Request === "function") {
         try {
-          return rawFetch(new Request(input, init));
-        } catch (_) {}
+          req = rawFetch(new Request(input, init));
+        } catch (_) {
+          req = rawFetch(input, init);
+        }
+      } else {
+        req = rawFetch(input, init);
       }
-      return rawFetch(input, init);
+      return Promise.resolve(req).then(function (res) {
+        if (res && res.status === 401) {
+          try {
+            if (typeof window.__trinityNotifySessionExpired === "function") {
+              window.__trinityNotifySessionExpired();
+            }
+          } catch (_) { /* ignore */ }
+        }
+        return res;
+      });
     };
     window.__trinityApiAuthFetch = true;
   }
@@ -1030,6 +1047,7 @@
       if (bootId) sessionStorage.setItem(DESK_BOOT_KEY, String(bootId));
       if (bootId) localStorage.setItem(DESK_BOOT_KEY, String(bootId));
     } catch (_) { /* ignore */ }
+    sessionExpiredNotified = false;
     document.documentElement.classList.remove("trinity-need-gate");
   }
 
@@ -1040,38 +1058,73 @@
         || localStorage.getItem(DESK_BOOT_KEY)
         || "";
       if (boot && savedBoot && savedBoot !== boot) return false;
-      if (sessionStorage.getItem(DESK_ENTERED_KEY) === "1") return true;
       const until = parseInt(localStorage.getItem(DESK_ENTERED_UNTIL_KEY) || "0", 10);
-      return until > Date.now();
+      // Cookie TTL is mirrored in enteredUntil — never trust session flag alone past expiry.
+      if (!(until > Date.now())) return false;
+      return sessionStorage.getItem(DESK_ENTERED_KEY) === "1" || until > Date.now();
     } catch (_) {
       return false;
     }
   }
 
+  function clearDeskClientSession() {
+    try {
+      localStorage.removeItem(DESK_ENTERED_UNTIL_KEY);
+      localStorage.removeItem(SB_TOKEN_KEY);
+      localStorage.removeItem(SB_REFRESH_KEY);
+      sessionStorage.removeItem(DESK_ENTERED_KEY);
+      sessionStorage.removeItem(WELCOME_SESSION_KEY);
+    } catch (_) { /* ignore */ }
+  }
+
   function invalidateStaleDeskSession() {
     const boot = (authMode && authMode.bootId) || "";
-    if (!boot) return;
     try {
-      const prev = sessionStorage.getItem(DESK_BOOT_KEY)
-        || localStorage.getItem(DESK_BOOT_KEY)
-        || "";
-      if (prev && prev !== boot) {
-        revokeDeskSession();
-        localStorage.removeItem(SB_TOKEN_KEY);
-        localStorage.removeItem(SB_REFRESH_KEY);
-        localStorage.removeItem(DESK_ENTERED_UNTIL_KEY);
-        localStorage.removeItem(DESK_BOOT_KEY);
-        sessionStorage.removeItem(DESK_ENTERED_KEY);
-        sessionStorage.removeItem(DESK_BOOT_KEY);
-        sessionStorage.removeItem(WELCOME_SESSION_KEY);
+      if (boot) {
+        const prev = sessionStorage.getItem(DESK_BOOT_KEY)
+          || localStorage.getItem(DESK_BOOT_KEY)
+          || "";
+        if (prev && prev !== boot) {
+          revokeDeskSession();
+          clearDeskClientSession();
+          localStorage.removeItem(DESK_BOOT_KEY);
+          sessionStorage.removeItem(DESK_BOOT_KEY);
+        }
       }
       const until = parseInt(localStorage.getItem(DESK_ENTERED_UNTIL_KEY) || "0", 10);
       if (until && until <= Date.now()) {
-        localStorage.removeItem(DESK_ENTERED_UNTIL_KEY);
-        sessionStorage.removeItem(DESK_ENTERED_KEY);
+        clearDeskClientSession();
       }
     } catch (_) { /* ignore */ }
   }
+
+  /**
+   * API 401 while the SPA is still open (desk cookie expired): clear client flags and
+   * show the login gate — do not leave polls silently freezing on stale data.
+   */
+  function notifySessionExpired() {
+    if (sessionExpiredNotified) return;
+    sessionExpiredNotified = true;
+    clearDeskClientSession();
+    try {
+      updateSessionBar();
+    } catch (_) { /* ignore */ }
+    try {
+      appendLog("Сессия истекла — войдите снова.", "warn");
+    } catch (_) { /* ignore */ }
+    setGateError("Сессия истекла (~8 ч). Войдите снова, чтобы данные обновлялись.");
+    if (!isDashboardPath()) {
+      try {
+        location.replace("/view?session=expired");
+      } catch (_) {
+        location.href = "/view?session=expired";
+      }
+      return;
+    }
+    openAuthGate();
+  }
+
+  window.__trinityNotifySessionExpired = notifySessionExpired;
 
   function maybeShowAuthGate() {
     const sb = authMode.supabase || {};
@@ -1082,6 +1135,7 @@
     }
     invalidateStaleDeskSession();
     if (deskSessionReady()) {
+      sessionExpiredNotified = false;
       closeAuthGateHard();
       return;
     }
@@ -1089,6 +1143,12 @@
       location.replace("/view");
       return;
     }
+    try {
+      const q = new URLSearchParams(location.search || "");
+      if (q.get("session") === "expired") {
+        setGateError("Сессия истекла (~8 ч). Войдите снова, чтобы данные обновлялись.");
+      }
+    } catch (_) { /* ignore */ }
     openAuthGate();
   }
 
@@ -3579,6 +3639,17 @@
         );
       }
       beaconUpsell("page_view", currentPagePath());
+      // Client TTL mirror of desk cookie — open login before polls go stale silently.
+      setInterval(function () {
+        try {
+          if (!(authMode.supabase && authMode.supabase.enabled)) return;
+          if (sessionExpiredNotified) return;
+          const until = parseInt(localStorage.getItem(DESK_ENTERED_UNTIL_KEY) || "0", 10);
+          if (until > 0 && until <= Date.now()) {
+            notifySessionExpired();
+          }
+        } catch (_) { /* ignore */ }
+      }, 30000);
     });
   }
 
