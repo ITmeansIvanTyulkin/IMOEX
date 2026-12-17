@@ -372,7 +372,7 @@ imoex:
       require-bounce-confirm: true
       min-reward-risk: 1.5
       max-setups-per-day: 4          # risk cap; 0 = unlimited
-      cooldown-bars-after-sl: 12
+      cooldown-bars-after-sl: 6          # 30 min (was 12 = 60 min)
       retest-arm-max-distance-points: 10
       a-setup-bounce-only: false     # full checklist: BOUNCE + RETEST after break+hold
       prefer-structural-entries: true  # map: HI/LO+ZERO+ACCUM; entries: only day TOP/BOT
