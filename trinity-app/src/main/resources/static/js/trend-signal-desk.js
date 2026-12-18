@@ -1347,6 +1347,36 @@
 
   /** Shared DF journal (Exclusive / positional / BRM — same mount). */
   let dfJournalUi = null;
+  let dfJournalKindFetchGen = 0;
+
+  /** Server-side kind filter — desk «все» window is only the newest 40 frames. */
+  function loadDecisionFrameKind(kind, done) {
+    const gen = ++dfJournalKindFetchGen;
+    const q = [];
+    const inst = wantedDeskInstrument() || lastDeskInstrument || "";
+    const pb = viewPlaybookId();
+    if (inst) q.push("instrument=" + encodeURIComponent(inst));
+    if (pb && pb !== "both") q.push("playbook=" + encodeURIComponent(pb));
+    if (kind) q.push("kind=" + encodeURIComponent(kind));
+    q.push("limit=80");
+    fetch("/api/trend/decision-frames?" + q.join("&"), {
+      headers: { Accept: "application/json" },
+      credentials: "include"
+    }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (payload) {
+      if (gen !== dfJournalKindFetchGen) return;
+      if (payload && typeof payload === "object") {
+        payload._kindFetch = kind || "";
+      }
+      done(null, payload);
+    }).catch(function (err) {
+      if (gen !== dfJournalKindFetchGen) return;
+      done(err || new Error("fetch_failed"), null);
+    });
+  }
+
   function ensureDfJournalUi() {
     if (dfJournalUi) return dfJournalUi;
     if (!window.TrinityDecisionFrame || typeof TrinityDecisionFrame.mountJournal !== "function") {
@@ -1360,7 +1390,8 @@
       filters: "signal-df-journal-filters",
       humanizeSummary: humanizeFrameSummary,
       shortTime: shortTime,
-      onFactFocus: focusDecisionFact
+      onFactFocus: focusDecisionFact,
+      loadKind: loadDecisionFrameKind
     });
     return dfJournalUi;
   }

@@ -327,6 +327,29 @@
     if (!decisionFrameUi) return;
     decisionFrameUi.render(data && data.decisionFrame);
   }
+  let dfJournalKindFetchGen = 0;
+  function loadDecisionFrameKind(kind, done) {
+    const gen = ++dfJournalKindFetchGen;
+    const q = [];
+    if (focusTickerName) q.push("instrument=" + encodeURIComponent(focusTickerName));
+    if (kind) q.push("kind=" + encodeURIComponent(kind));
+    q.push("limit=80");
+    fetch("/api/investments/decision-frames?" + q.join("&"), {
+      headers: { Accept: "application/json" },
+      credentials: "include"
+    }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (payload) {
+      if (gen !== dfJournalKindFetchGen) return;
+      if (payload && typeof payload === "object") payload._kindFetch = kind || "";
+      done(null, payload);
+    }).catch(function (err) {
+      if (gen !== dfJournalKindFetchGen) return;
+      done(err || new Error("fetch_failed"), null);
+    });
+  }
+
   function paintDecisionFrameJournal(payload) {
     if (!window.TrinityDecisionFrame || typeof TrinityDecisionFrame.mountJournal !== "function") return;
     if (!dfJournalUi) {
@@ -336,7 +359,8 @@
         meta: "signal-df-journal-meta",
         title: "signal-df-journal-title",
         filters: "signal-df-journal-filters",
-        onFactFocus: focusInvestDecisionFact
+        onFactFocus: focusInvestDecisionFact,
+        loadKind: loadDecisionFrameKind
       });
     }
     if (dfJournalUi) dfJournalUi.paint(payload || null);

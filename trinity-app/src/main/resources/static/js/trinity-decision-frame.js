@@ -87,31 +87,49 @@
   }
 
   /**
-   * Effective badge status — same truth as plaques / journal.
+   * Same rules as DecisionFrameJournalService.looksLikeWaitingFill (Java).
+   * Keep narrow: «лимит» alone is too broad and hid real ENTER under «вошёл».
+   */
+  function looksLikeWaitingFill(text) {
+    var s = String(text || "");
+    if (!s) return false;
+    if (/в позиции|вед[её]т сделку|в fair-paper позиции/i.test(s)) return false;
+    return /лимитки|сетка вооружен|ждёт касани|ждет касани|ждёт исполнения|ждет исполнения|WAITING_FILL|waiting_fill/i.test(s);
+  }
+
+  function waitingFillHero(frame, entrySummary) {
+    var bits = [];
+    if (entrySummary) bits.push(String(entrySummary));
+    if (frame && frame.summary) bits.push(String(frame.summary));
+    var hero = robotDetailText(frame);
+    if (hero) bits.push(hero);
+    return scrubPairs(bits.join(" "));
+  }
+
+  /**
+   * Effective badge status — same truth as plaques / journal / Java normalizeRobotStatus.
    * Old cores tagged WAITING_FILL as ENTER («в сделке»); limits text → WAIT.
    * @param {object} frame
    * @param {string=} entryStatus optional journal robotStatus override
+   * @param {string=} entrySummary optional journal summary (same as Java)
    */
-  function effectiveStatus(frame, entryStatus) {
+  function effectiveStatus(frame, entryStatus, entrySummary) {
     var robot = (frame && frame.robot) || {};
     var status = String(robot.status || entryStatus || "").toUpperCase();
     if (status !== "ENTER") return status || "";
-    var hero = robotDetailText(frame) || scrubPairs(frame && frame.summary) || "";
-    if (/лимит|лестниц|ждёт касани|ждет касани|сетка вооружен|WAITING_FILL|WORKING_ORDERS|ждёт исполнения|ждет исполнения|fair-paper выставит/i.test(hero)
-        && !/в позиции|вед[её]т сделку|в fair-paper позиции/i.test(hero)) {
-      return "WAIT";
-    }
+    var hero = waitingFillHero(frame, entrySummary);
+    if (looksLikeWaitingFill(hero)) return "WAIT";
     return "ENTER";
   }
 
   /** Operator label aligned with right-rail plaques. */
-  function statusRu(status, frame, entryStatus) {
+  function statusRu(status, frame, entryStatus, entrySummary) {
     var s = frame
-      ? effectiveStatus(frame, entryStatus)
+      ? effectiveStatus(frame, entryStatus, entrySummary)
       : String(status || entryStatus || "").toUpperCase();
     if (s === "WAIT" && frame) {
-      var hero = robotDetailText(frame) || scrubPairs(frame.summary) || "";
-      if (/лимит|лестниц|сетка вооружен|ждёт касани|ждет касани|WAITING_FILL|WORKING_ORDERS|ждёт исполнения|ждет исполнения|fair-paper выставит/i.test(hero)) {
+      var hero = waitingFillHero(frame, entrySummary);
+      if (looksLikeWaitingFill(hero)) {
         return "ждёт исполнения";
       }
     }
@@ -796,13 +814,18 @@
   function entryBadge(e) {
     var frame = frameForBadge(e);
     var entryStatus = e && e.robotStatus;
-    var st = effectiveStatus(frame, entryStatus);
-    return { status: st, label: statusRu(st, frame, entryStatus), frame: frame };
+    var entrySummary = e && e.summary;
+    var st = effectiveStatus(frame, entryStatus, entrySummary);
+    return { status: st, label: statusRu(st, frame, entryStatus, entrySummary), frame: frame };
   }
 
+  /** Prefer server kind (already Java-normalized); fallback matches Java displayKind. */
   function displayKind(e) {
     if (!e) return "wait";
-    if (String(e.kind || "").toLowerCase() === "alloc") return "alloc";
+    var stored = String(e.kind || "").toLowerCase();
+    if (stored === "alloc" || stored === "capital") return "alloc";
+    if (stored === "enter" || stored === "skip" || stored === "wait") return stored;
+    if (stored === "why") return "wait";
     var st = entryBadge(e).status;
     if (st === "ENTER") return "enter";
     if (st === "SKIP") return "skip";
@@ -1011,7 +1034,7 @@
     }
     var head = (!day || day === todayYmd) ? "Сегодня" : ("День " + day);
     var bits = [];
-    if (enter > 0) bits.push(ruCount(enter, "вход", "входа", "входов"));
+    if (enter > 0) bits.push(ruCount(enter, "кадр в сделке", "кадра в сделке", "кадров в сделке"));
     if (skip > 0) bits.push(ruCount(skip, "пропуск", "пропуска", "пропусков"));
     if (wait > 0) bits.push(ruCount(wait, "ожидание", "ожидания", "ожиданий"));
     if (alloc > 0) bits.push(ruCount(alloc, "сдвиг капитала", "сдвига капитала", "сдвигов капитала"));
@@ -1062,7 +1085,10 @@
    *   filters?: string|HTMLElement,
    *   daySummary?: string|HTMLElement,
    *   humanizeSummary?: function(string): string,
-   *   shortTime?: function(*): string
+   *   shortTime?: function(*): string,
+   *   loadKind?: function(string, function(?Error, ?object): void): void
+   *     — when set, filter chips load that kind from the server (desk window may
+   *       omit older ENTER/SKIP that still appear in day kinds).
    * }} opts
    */
   function mountJournal(opts) {
@@ -1084,7 +1110,9 @@
     var cache = null;
     var bound = false;
     var openIds = Object.create(null);
+    var loadSeq = 0;
     var onFactFocus = typeof opts.onFactFocus === "function" ? opts.onFactFocus : null;
+    var loadKind = typeof opts.loadKind === "function" ? opts.loadKind : null;
     var humanize = typeof opts.humanizeSummary === "function"
       ? opts.humanizeSummary
       : function (t) { return scrubPairs(t) || "—"; };
@@ -1117,6 +1145,24 @@
       return null;
     }
 
+    function requestKind(nextKind) {
+      kind = nextKind || "";
+      if (!loadKind) {
+        paint(cache);
+        return;
+      }
+      var seq = ++loadSeq;
+      if (meta) meta.textContent = "грузим фильтр…";
+      loadKind(kind, function (err, payload) {
+        if (seq !== loadSeq) return;
+        if (err || !payload) {
+          paint(cache);
+          return;
+        }
+        paint(payload);
+      });
+    }
+
     function bind() {
       if (bound) return;
       bound = true;
@@ -1126,11 +1172,12 @@
             ? ev.target.closest("[data-df-kind]")
             : null;
           if (!btn) return;
-          kind = btn.getAttribute("data-df-kind") || "";
-          filters.querySelectorAll(".signal-df-kind").forEach(function (node) {
+          var next = btn.getAttribute("data-df-kind") || "";
+          /* Only chips with data-df-kind — skip export <a class="signal-df-kind">. */
+          filters.querySelectorAll("[data-df-kind]").forEach(function (node) {
             node.classList.toggle("is-active", node === btn);
           });
-          paint(cache);
+          requestKind(next);
         });
       }
       listEl.addEventListener("click", function (ev) {
@@ -1210,17 +1257,44 @@
 
     function paint(payload) {
       bind();
+      /*
+       * Desk poll while a kind chip is active must not replace the kind-fetched
+       * list with the short «все» window (partial matches looked like a broken filter).
+       * Keep the filtered cache; only refresh day kinds / brief from the poll.
+       */
+      if (kind && loadKind && payload && payload._kindFetch !== kind) {
+        if (cache && cache._kindFetch === kind) {
+          payload = Object.assign({}, cache, {
+            kinds: payload.kinds || cache.kinds,
+            dayBrief: payload.dayBrief || cache.dayBrief,
+            day: payload.day || cache.day,
+            totalDay: payload.totalDay != null ? payload.totalDay : cache.totalDay,
+            _kindFetch: kind
+          });
+        } else {
+          paintDaySummary(payload, payload.kinds);
+          requestKind(kind);
+          return;
+        }
+      }
       cache = payload || null;
       var entries = (payload && Array.isArray(payload.entries)) ? payload.entries : [];
-      var kinds = (payload && payload.kinds) ? Object.assign({
-        wait: 0, enter: 0, skip: 0, alloc: 0
-      }, payload.kinds) : { wait: 0, enter: 0, skip: 0, alloc: 0 };
-      if (!payload || !payload.kinds) {
+      /* Prefer server day kinds (full day). Fall back to recount of this window. */
+      var kinds = { wait: 0, enter: 0, skip: 0, alloc: 0 };
+      if (payload && payload.kinds) {
+        kinds = Object.assign(kinds, payload.kinds);
+      } else {
         entries.forEach(function (e) {
-          var k = displayKind(e);
-          kinds[k] = (kinds[k] || 0) + 1;
+          var kk = displayKind(e);
+          if (kk !== "wait" && kk !== "enter" && kk !== "skip" && kk !== "alloc") kk = "wait";
+          kinds[kk] = (kinds[kk] || 0) + 1;
         });
       }
+      /*
+       * Server kind=… responses already contain only that kind. Desk «все» window
+       * may omit older ENTER/SKIP — still client-filter when kind is set so mixed
+       * payloads stay correct.
+       */
       var filtered = kind
         ? entries.filter(function (e) { return displayKind(e) === kind; })
         : entries;
@@ -1247,7 +1321,7 @@
           + " · кадров " + filtered.length
           + " / " + entries.length
           + " · ждёт " + (kinds.wait || 0)
-          + " · вошёл " + (kinds.enter || 0)
+          + " · в сделке " + (kinds.enter || 0)
           + " · пропуск " + (kinds.skip || 0)
           + " · капитал " + (kinds.alloc || 0)
           + (filtered.length === 0 && kind ? " · нет кадров с этим фильтром" : "");
@@ -1321,6 +1395,8 @@
 
     return {
       paint: paint,
+      getKind: function () { return kind; },
+      setKind: requestKind,
       compressEntries: compressEntries,
       displayKind: displayKind,
       clearFactFocus: function () {
