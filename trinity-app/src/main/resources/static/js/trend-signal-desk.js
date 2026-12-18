@@ -36,7 +36,7 @@
   let rightPadOn = true;
   let showVolume = false;
   let showProfile = true;
-  let showMacd = false;
+  let showMacd = true; /* default on under chart */
   let fpToolActive = false;
   let fpPinned = [];
   let fpHoverTime = null;
@@ -163,7 +163,55 @@
     if (!mon || year == null) return u;
     return u + " · " + mon + " " + year;
   }
+  /** Stretch left column to paper bottom (red line) without moving chart/DOM/paper. */
+  let flushReadRaf = 0;
+  function flushReadToPaperBaseline() {
+    const desk = $("trend-signal-desk");
+    const read = $("signal-desk-read");
+    const paper = $("signal-paper-panel");
+    const grid = read && read.parentElement;
+    if (!desk || !read || !grid || !desk.classList.contains("is-dense")) return;
+    if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      read.classList.remove("is-flush-paper");
+      read.style.height = "";
+      read.style.marginBottom = "";
+      return;
+    }
+    if (!paper || paper.hidden) {
+      read.classList.remove("is-flush-paper");
+      read.style.height = "";
+      read.style.marginBottom = "";
+      return;
+    }
+    const readTop = read.getBoundingClientRect().top;
+    const gridBottom = grid.getBoundingClientRect().bottom;
+    const paperBottom = paper.getBoundingClientRect().bottom;
+    const extra = Math.round(paperBottom - gridBottom);
+    if (extra <= 0) {
+      read.classList.remove("is-flush-paper");
+      read.style.height = "";
+      read.style.marginBottom = "";
+      return;
+    }
+    const h = Math.round(paperBottom - readTop);
+    if (h < 120) return;
+    read.classList.add("is-flush-paper");
+    read.style.height = h + "px";
+    read.style.marginBottom = (-extra) + "px";
+  }
+  function scheduleFlushReadToPaper() {
+    if (flushReadRaf) return;
+    flushReadRaf = requestAnimationFrame(function () {
+      flushReadRaf = 0;
+      flushReadToPaperBaseline();
+    });
+  }
+
   function applyDeskChrome() {
+    try {
+      document.body.classList.add("desk-trend");
+    } catch (_) {}
+    scheduleFlushReadToPaper();
     const pos = deskScope() === "positional";
     const brm = deskScope() === "brm";
     const volLab = $("signal-desk-volume-label");
@@ -1982,6 +2030,7 @@
       panel.hidden = true;
       body.innerHTML = "";
       if (meta) meta.textContent = "";
+      scheduleFlushReadToPaper();
       return;
     }
     panel.hidden = false;
@@ -2012,6 +2061,7 @@
         + "<td>" + (t.tag || "—") + "</td>"
         + "</tr>";
     }).join("");
+    scheduleFlushReadToPaper();
   }
   function sameInstrumentFamily(a, b) {
     if (!a || !b) return !a && !b;
@@ -4997,6 +5047,7 @@
         overlayRoTimer = null;
         resizeChartToHost();
         layoutMarketOverlays();
+        scheduleFlushReadToPaper();
       }, 80);
     }
     window.addEventListener("resize", scheduleOverlayLayout);
@@ -5781,9 +5832,11 @@
         const parts = [];
         if (oil.brief) parts.push(oil.brief);
         if (oil.waitReason) parts.push(oil.waitReason);
-        oilBan.textContent = parts.length
+        const full = parts.length
           ? parts.join(" ")
           : "Ночной ход CL часто уже сидит в утреннем гэпе BR. Exclusive: BOT = покупка, TOP = продажа — CL сторону не переворачивает.";
+        oilBan.textContent = full;
+        if (oilBanWrap) oilBanWrap.setAttribute("title", full);
       }
       $("sig-delivery").textContent = data.delivery || "—";
       const sig = data.signal || {};
@@ -6094,6 +6147,9 @@
   }
   const toolMacd = $("tool-macd");
   if (toolMacd) {
+    setToolPressed("tool-macd", showMacd);
+    const macdWrapInit = $("signal-macd-wrap");
+    if (macdWrapInit) macdWrapInit.hidden = !showMacd;
     toolMacd.addEventListener("click", function () {
       showMacd = !showMacd;
       setToolPressed("tool-macd", showMacd);
@@ -6105,6 +6161,7 @@
         applyCombinedMarkers();
       }
       updateMacd(lastBarsRaw);
+      scheduleSaveDeskLayout();
     });
   }
   const toolProf = $("tool-profile");
@@ -7034,4 +7091,13 @@
   });
 
   bootDesk();
+  window.addEventListener("resize", scheduleFlushReadToPaper);
+  if (typeof ResizeObserver !== "undefined") {
+    const paperRo = $("signal-paper-panel");
+    if (paperRo) {
+      new ResizeObserver(scheduleFlushReadToPaper).observe(paperRo);
+    }
+  }
+  setTimeout(scheduleFlushReadToPaper, 0);
+  setTimeout(scheduleFlushReadToPaper, 400);
 })();

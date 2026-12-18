@@ -3550,6 +3550,319 @@ body[data-upsell="off"] .full-core-badge {
   flex-wrap: wrap;
   align-items: center;
 }
+
+/* Dense Exclusive / trend desks: chart+DOM first; plaques float in right gutter */
+body.desk-trend main {
+  max-width: none;
+  width: auto;
+  margin: 0 11.75rem 0 0; /* plaque float column */
+  padding: 0.5rem 0.55rem 1rem 0.55rem;
+  box-sizing: border-box;
+}
+body.desk-trend .auth-session-bar {
+  padding-top: 0.28rem;
+  padding-bottom: 0.28rem;
+  padding-right: 12rem;
+}
+@media (max-width: 900px) {
+  body.desk-trend main {
+    margin-right: 0;
+  }
+  body.desk-trend .auth-session-bar {
+    padding-right: 1.5rem;
+  }
+}
+.signal-desk.is-dense .signal-desk-head {
+  gap: 0.45rem 0.85rem;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+.signal-desk.is-dense .signal-desk-head-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.signal-desk.is-dense .signal-desk-crumb {
+  margin: 0;
+}
+.signal-desk.is-dense .signal-desk-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+.signal-desk.is-dense #signal-desk-meta {
+  margin: 0;
+  font-size: 0.78rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signal-desk.is-dense .us-oil-banner.is-compact,
+.signal-desk.is-dense .us-oil-banner {
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border-radius: 8px;
+  max-width: 22rem;
+  flex: 0 1 22rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.signal-desk.is-dense .us-oil-banner strong {
+  display: inline;
+  margin: 0;
+  font-size: 0.68rem;
+  flex: 0 0 auto;
+}
+.signal-desk.is-dense .us-oil-banner p {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.signal-desk.is-dense .signal-desk-actions {
+  gap: 0.3rem;
+  margin-left: auto;
+}
+.signal-desk.is-dense .signal-desk-actions .btn,
+.signal-desk.is-dense .signal-desk-actions .check-label {
+  font-size: 0.78rem;
+  padding: 0.28rem 0.5rem;
+}
+.signal-desk.is-dense .signal-desk-toolbar {
+  margin: 0 0 0.4rem;
+}
+.signal-desk.is-dense .signal-desk-strip {
+  margin: 0;
+  gap: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.signal-desk.is-dense .signal-chip {
+  padding: 0.28rem 0.5rem;
+  border-radius: 8px;
+  min-width: 0;
+}
+.signal-desk.is-dense .signal-chip .k {
+  margin-bottom: 0.05rem;
+  font-size: 0.62rem;
+}
+.signal-desk.is-dense .signal-chip strong {
+  font-size: 0.85rem;
+}
+.signal-desk.is-dense .signal-chip-robot {
+  max-width: 20rem;
+}
+.signal-desk.is-dense .signal-chip-mode.strategy-mode-bar {
+  margin: 0;
+  gap: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.22rem 0.5rem;
+  border: 1px solid rgba(30, 42, 50, 0.1);
+  background: rgba(30, 42, 50, 0.06);
+}
+.signal-desk.is-dense .signal-chip-mode .mode-switch {
+  margin: 0;
+}
+.signal-desk.is-dense .signal-chip-mode .strategy-mode-hint[hidden] {
+  display: none !important;
+}
+/* Layout A (trader): wide analysis | chart | DOM — plaques float in reserved gutter */
+.signal-desk.is-dense .signal-desk-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(24rem, 28rem)
+    minmax(0, 1fr)
+    minmax(18rem, 20.5rem);
+  gap: 0.5rem;
+  margin-top: 0;
+  align-items: start;
+}
+.signal-desk.is-dense .signal-desk-read {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  max-height: calc(100vh - 9.5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.signal-desk.is-dense .signal-desk-read.is-flush-paper {
+  /* height/marginBottom set in JS to paper bottom — do not pass red line */
+  max-height: none;
+  overflow-y: auto;
+}
+.signal-desk.is-dense .signal-desk-read .signal-brief-body,
+.signal-desk.is-dense .signal-desk-read .decision-frame-text,
+.signal-desk.is-dense .signal-desk-read .decision-frame-why {
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.signal-desk.is-dense .signal-desk-read .signal-brief-title,
+.signal-desk.is-dense .signal-desk-read .decision-frame-kicker {
+  font-size: 0.78rem;
+}
+.signal-desk.is-dense .signal-chart-wrap {
+  min-width: 0;
+}
+.signal-desk.is-dense .signal-chart-bar {
+  margin-bottom: 0.2rem;
+}
+.signal-desk.is-dense .signal-impulse-banner {
+  margin: 0 0 0.35rem;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  max-height: 4.2rem;
+  overflow: auto;
+}
+.signal-desk.is-dense .signal-chart {
+  height: min(58vh, calc(100vh - 11.5rem));
+  min-height: 360px;
+}
+.signal-desk.is-dense #signal-chart-hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+.signal-desk.is-dense .decision-frame,
+.signal-desk.is-dense .signal-brief,
+.signal-desk.is-dense .signal-sync-panel,
+.signal-desk.is-dense .signal-capital-panel {
+  margin-top: 0;
+  flex: 0 0 auto;
+}
+.signal-desk.is-dense .signal-brief .signal-compliance {
+  max-height: 5.5rem;
+  overflow: auto;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+/* Контекст compact — leave vertical room for «Журнал кадров» */
+.signal-desk.is-dense .signal-sync-body {
+  grid-template-rows: auto minmax(3.2rem, 1fr);
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  max-height: 11.5rem;
+  min-height: 0;
+  overflow: hidden;
+}
+.signal-desk.is-dense .signal-sync-sparks {
+  min-height: 0;
+}
+.signal-desk.is-dense .signal-sync-list {
+  max-height: 4.2rem;
+  overflow: auto;
+}
+.signal-desk.is-dense .signal-desk-read .signal-df-journal {
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Own scroll inside journal — left column scroll only moves between blocks */
+.signal-desk.is-dense .signal-desk-read .signal-df-journal-list {
+  flex: 0 0 auto;
+  max-height: min(42vh, 26rem);
+  min-height: 10rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.signal-desk.is-dense .signal-desk-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: calc(100vh - 9.5rem);
+  max-height: calc(100vh - 9.5rem);
+  overflow: hidden;
+}
+/* Slot hidden → plaques JS floats in gutter; DOM owns the whole right column */
+.signal-desk.is-dense .signal-plaque-slot {
+  display: none !important;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom {
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder-wrap {
+  flex: 1 1 auto;
+  min-height: 12rem;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder {
+  max-height: none;
+  height: 100%;
+  min-height: 14rem;
+}
+.signal-desk.is-dense .signal-desk-below {
+  display: grid;
+  grid-template-columns:
+    minmax(24rem, 28rem)
+    minmax(0, 1fr)
+    minmax(18rem, 20.5rem);
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+.signal-desk.is-dense .signal-paper-panel {
+  grid-column: 2 / 4;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  max-height: 9.5rem;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+.signal-desk.is-dense .signal-paper-scroll {
+  max-height: 6.5rem;
+  overflow: auto;
+}
+.signal-desk.is-dense .signal-macd {
+  height: 110px;
+}
+@media (max-width: 1100px) {
+  .signal-desk.is-dense .signal-desk-grid,
+  .signal-desk.is-dense .signal-desk-below {
+    grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr) minmax(16rem, 18rem);
+  }
+}
+@media (max-width: 900px) {
+  .signal-desk.is-dense .signal-desk-grid,
+  .signal-desk.is-dense .signal-desk-below {
+    grid-template-columns: 1fr;
+  }
+  .signal-desk.is-dense .signal-paper-panel {
+    grid-column: 1;
+  }
+  .signal-desk.is-dense .signal-desk-read,
+  .signal-desk.is-dense .signal-desk-right {
+    max-height: none;
+    height: auto;
+    margin-bottom: 0;
+    overflow: visible;
+  }
+  .signal-desk.is-dense .signal-desk-read.is-flush-paper {
+    height: auto !important;
+    margin-bottom: 0 !important;
+  }
+}
 .signal-pos-switch {
   display: flex;
   align-items: center;

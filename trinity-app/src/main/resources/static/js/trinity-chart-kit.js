@@ -1137,7 +1137,7 @@
         },
         handleScale: {
           axisPressedMouseMove: true,
-          // Native wheel zoom — custom zoomTimeAtX was fighting barSpacing restore.
+          // Trader default: wheel zooms under cursor (TV-like).
           mouseWheel: true,
           pinch: true
         }
@@ -1378,7 +1378,7 @@
       const wantPan = ev.shiftKey || overTime || Math.abs(dx) > Math.abs(dy) * 1.15;
       const wantPrice = overPrice || ev.altKey;
       if (!wantPan && !wantPrice) {
-        // Plain wheel: do NOT preventDefault — Lightweight Charts native mouseWheel scale.
+        // Plain wheel → native handleScale.mouseWheel zoom at cursor.
         return;
       }
       ev.preventDefault();
@@ -1510,8 +1510,7 @@
       chart.timeScale().subscribeVisibleLogicalRangeChange(function () { syncGoLive(); });
     } catch (_) {}
 
-    // Only intercept Shift/Alt/axis wheel. Plain wheel → native handleScale.mouseWheel.
-    // A capture handler that always preventDefault()'d was killing zoom.
+    // Shift/Alt/axis wheel intercepted; plain wheel → native zoom.
     host.addEventListener("wheel", onWheel, { passive: false, capture: true });
     host.addEventListener("dblclick", onDblClick);
     host.addEventListener("pointerdown", onPointerDown, true);

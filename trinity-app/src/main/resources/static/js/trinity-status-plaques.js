@@ -73,17 +73,34 @@
     return "active";
   }
 
+  function plaqueDockSlot() {
+    const slot = $("signal-plaque-slot");
+    if (!slot) return null;
+    try {
+      if (window.getComputedStyle(slot).display === "none") return null;
+    } catch (_) {
+      return null;
+    }
+    return slot;
+  }
+
   function ensureHost() {
     let host = $("trinity-plaque-host");
-    if (host) return host;
-    host = document.createElement("div");
-    host.id = "trinity-plaque-host";
-    host.className = "trinity-plaque-host";
-    host.setAttribute("aria-live", "off");
-    host.innerHTML =
-      '<div class="trinity-plaque-rail" id="trinity-wind-rail" hidden></div>'
-      + '<div class="trinity-plaque-stack" id="trinity-robot-stack"></div>';
-    document.body.appendChild(host);
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "trinity-plaque-host";
+      host.className = "trinity-plaque-host";
+      host.setAttribute("aria-live", "off");
+      host.innerHTML =
+        '<div class="trinity-plaque-rail" id="trinity-wind-rail" hidden></div>'
+        + '<div class="trinity-plaque-stack" id="trinity-robot-stack"></div>';
+    }
+    const slot = plaqueDockSlot();
+    const parent = slot || document.body;
+    if (host.parentNode !== parent) {
+      parent.appendChild(host);
+    }
+    host.classList.toggle("is-docked", !!slot);
     return host;
   }
 
@@ -309,8 +326,12 @@
   }
 
   function layoutPlaques(force) {
-    const host = $("trinity-plaque-host");
+    const host = ensureHost();
     if (!host) return;
+    const slot = plaqueDockSlot();
+    const docked = !!(slot && host.parentNode === slot);
+    host.classList.toggle("is-docked", docked);
+
     const clipTop = chromeBottomPx();
     const pressure = $("signal-pressure-fab");
     let padBottom = 22;
@@ -318,15 +339,23 @@
       const ph = Math.round(pressure.getBoundingClientRect().height || 0);
       padBottom = Math.max(padBottom, Math.max(ph, 48) + 18);
     }
-    const key = [clipTop, padBottom, host.scrollHeight, host.clientHeight].join("|");
+    const key = [docked ? "dock" : "float", clipTop, padBottom, host.scrollHeight, host.clientHeight].join("|");
     if (!force && key === lastLayoutKey) return;
     lastLayoutKey = key;
 
-    host.style.top = clipTop + "px";
-    host.style.right = "0";
-    host.style.bottom = "0";
-    host.style.width = "12.2rem";
-    host.style.paddingBottom = padBottom + "px";
+    if (docked) {
+      host.style.top = "";
+      host.style.right = "";
+      host.style.bottom = "";
+      host.style.width = "";
+      host.style.paddingBottom = "";
+    } else {
+      host.style.top = clipTop + "px";
+      host.style.right = "0";
+      host.style.bottom = "0";
+      host.style.width = "12.2rem";
+      host.style.paddingBottom = padBottom + "px";
+    }
 
     const robots = host.querySelectorAll(".trinity-plaque-robot");
     robots.forEach(function (el) {
@@ -341,8 +370,8 @@
       rail.style.bottom = "";
       rail.style.maxHeight = "";
     }
-    /* Keep the lower plaques (current desk) in view; scroll up for the rest. */
-    if (host.scrollHeight > host.clientHeight) {
+    /* Floating rail: keep lower plaques in view. Docked under DOM: natural top-down. */
+    if (!docked && host.scrollHeight > host.clientHeight) {
       host.scrollTop = host.scrollHeight;
     } else {
       host.scrollTop = 0;

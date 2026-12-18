@@ -1,15 +1,15 @@
-<section class="signal-desk" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261015-stuckquiet">
+<section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
+  <link rel="stylesheet" href="/css/operator.css?v=20261218-journal7">
   <div class="signal-desk-head">
-    <div>
-      <p class="meta"><a href="/view">← дашборд</a></p>
+    <div class="signal-desk-head-main">
+      <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
       <h2 id="signal-desk-title">Диапазонная торговля</h2>
       <p class="meta" id="signal-desk-meta">грузим desk…</p>
-      <div class="us-oil-banner" id="us-oil-banner" role="status">
-        <strong>Американская нефть (CL / WTI)</strong>
-        <p id="us-oil-banner-text">Ночной ход CL часто уже сидит в утреннем гэпе BR.
-          Exclusive: BOT = покупка, TOP = продажа — CL сторону не переворачивает, только контекст открытия.</p>
-      </div>
+    </div>
+    <div class="us-oil-banner is-compact" id="us-oil-banner" role="status"
+         title="Ночной ход CL часто уже сидит в утреннем гэпе BR. Exclusive: BOT = покупка, TOP = продажа — CL сторону не переворачивает, только контекст открытия.">
+      <strong>CL / WTI</strong>
+      <p id="us-oil-banner-text">Контекст открытия BR · сторону не переворачивает</p>
     </div>
     <div class="signal-desk-actions">
       <label class="check-label signal-follow-label">
@@ -28,84 +28,169 @@
       <a class="btn btn-ghost" href="/view/settings#trend-playbook-settings" id="signal-desk-mode-link">Режим</a>
     </div>
   </div>
-  <div class="signal-desk-strip" id="signal-desk-strip">
-    <div class="signal-chip signal-chip-robot" id="sig-robot-chip">
-      <span class="k">Робот</span>
-      <strong id="sig-robot-status">—</strong>
-      <span class="signal-chip-sub" id="sig-robot-detail" hidden></span>
-    </div>
-    <div class="signal-chip signal-chip-select" id="sig-playbook-chip" hidden>
-      <span class="k">Плейбук</span>
-      <label class="signal-select-wrap">
-        <select id="sig-playbook" aria-label="Активный playbook"></select>
-      </label>
-    </div>
-    <div class="signal-chip signal-chip-select">
-      <span class="k">Инструмент</span>
-      <label class="signal-select-wrap">
-        <select id="sig-instrument" aria-label="Инструмент робота"></select>
-      </label>
-    </div>
-    <div class="signal-chip"><span class="k">Delivery</span><strong id="sig-delivery">—</strong></div>
-    <div class="signal-chip"><span class="k">Side</span><strong id="sig-side">—</strong></div>
-    <div class="signal-chip"><span class="k">Mode</span><strong id="sig-mode">—</strong></div>
-    <div class="signal-chip"><span class="k">Потенциал</span><strong id="sig-potential">—</strong></div>
-    <div class="signal-chip"><span class="k">Paper сегодня</span><strong id="sig-paper-today">—</strong></div>
-    <div class="signal-chip"><span class="k">Statement</span>
-      <strong><a id="sig-paper-total" href="/view/statement#trend">—</a></strong>
-    </div>
-  </div>
-  <div class="strategy-mode-bar" id="range-auto-wrap" hidden>
-    <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: робот ведёт журнал песочницы.">
-      <span class="mode-switch-label">Ручная торговля</span>
-      <input type="checkbox" id="desk-range-auto-execution" role="switch" aria-checked="false" disabled>
-      <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
-      <span class="mode-switch-label">Авто</span>
-    </label>
-    <p class="strategy-mode-hint" id="range-mode-hint">Ручная торговля: график без заявок.</p>
-  </div>
-  <div class="strategy-mode-bar" id="positional-auto-wrap" hidden>
-    <label class="mode-switch is-signal" title="Ручная торговля: график без входов. Авто: робот ведёт журнал по сетке H1.">
-      <span class="mode-switch-label">Ручная торговля</span>
-      <input type="checkbox" id="desk-positional-auto-execution" role="switch" aria-checked="false" disabled>
-      <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
-      <span class="mode-switch-label">Авто</span>
-    </label>
-    <p class="strategy-mode-hint" id="positional-mode-hint">Ручная торговля: график есть, входов нет.</p>
-  </div>
-  <div class="strategy-mode-bar" id="brm-auto-wrap" hidden>
-    <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: BRM пишет решения и сделки в журнал и research-corpus.">
-      <span class="mode-switch-label">Ручная торговля</span>
-      <input type="checkbox" id="desk-brm-auto-execution" role="switch" aria-checked="false" disabled>
-      <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
-      <span class="mode-switch-label">Авто</span>
-    </label>
-    <p class="strategy-mode-hint" id="brm-mode-hint">Ручная торговля: график без заявок.</p>
-  </div>
-  <div class="signal-paper-panel" id="signal-paper-panel" hidden>
-    <p class="signal-brief-title" id="signal-paper-title">Сделки сегодня</p>
-    <p class="meta" id="signal-paper-meta">—</p>
-    <table class="signal-paper-table">
-      <thead><tr><th>Дата</th><th>Вход</th><th>Выход</th><th>Side</th><th>Qty</th><th>Reason</th><th>PnL</th><th>Tag</th></tr></thead>
-      <tbody id="signal-paper-body"></tbody>
-    </table>
-  </div>
-  <div class="signal-df-journal" id="signal-df-journal" hidden>
-    <div class="signal-df-journal-head">
-      <p class="signal-brief-title" id="signal-df-journal-title">Журнал кадров</p>
-      <div class="signal-df-journal-filters" id="signal-df-journal-filters" role="group" aria-label="Фильтр кадров">
-        <button type="button" class="signal-df-kind is-active" data-df-kind="">все</button>
-        <button type="button" class="signal-df-kind" data-df-kind="wait">ждёт</button>
-        <button type="button" class="signal-df-kind" data-df-kind="enter">вошёл</button>
-        <button type="button" class="signal-df-kind" data-df-kind="skip">пропуск</button>
-        <button type="button" class="signal-df-kind" data-df-kind="alloc">капитал</button>
+  <div class="signal-desk-toolbar" id="signal-desk-toolbar">
+    <div class="signal-desk-strip" id="signal-desk-strip">
+      <div class="signal-chip signal-chip-robot" id="sig-robot-chip">
+        <span class="k">Робот</span>
+        <strong id="sig-robot-status">—</strong>
+        <span class="signal-chip-sub" id="sig-robot-detail" hidden></span>
+      </div>
+      <div class="signal-chip signal-chip-select" id="sig-playbook-chip" hidden>
+        <span class="k">Плейбук</span>
+        <label class="signal-select-wrap">
+          <select id="sig-playbook" aria-label="Активный playbook"></select>
+        </label>
+      </div>
+      <div class="signal-chip signal-chip-select">
+        <span class="k">Инструмент</span>
+        <label class="signal-select-wrap">
+          <select id="sig-instrument" aria-label="Инструмент робота"></select>
+        </label>
+      </div>
+      <div class="signal-chip"><span class="k">Delivery</span><strong id="sig-delivery">—</strong></div>
+      <div class="signal-chip"><span class="k">Side</span><strong id="sig-side">—</strong></div>
+      <div class="signal-chip"><span class="k">Mode</span><strong id="sig-mode">—</strong></div>
+      <div class="signal-chip"><span class="k">Потенциал</span><strong id="sig-potential">—</strong></div>
+      <div class="signal-chip"><span class="k">Paper сегодня</span><strong id="sig-paper-today">—</strong></div>
+      <div class="signal-chip"><span class="k">Statement</span>
+        <strong><a id="sig-paper-total" href="/view/statement#trend">—</a></strong>
+      </div>
+      <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="range-auto-wrap" hidden>
+        <span class="k">Исполнение</span>
+        <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: робот ведёт журнал песочницы.">
+          <span class="mode-switch-label">Ручная</span>
+          <input type="checkbox" id="desk-range-auto-execution" role="switch" aria-checked="false" disabled>
+          <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+          <span class="mode-switch-label">Авто</span>
+        </label>
+        <p class="strategy-mode-hint" id="range-mode-hint" hidden>Ручная: без заявок</p>
+      </div>
+      <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="positional-auto-wrap" hidden>
+        <span class="k">Исполнение</span>
+        <label class="mode-switch is-signal" title="Ручная торговля: график без входов. Авто: робот ведёт журнал по сетке H1.">
+          <span class="mode-switch-label">Ручная</span>
+          <input type="checkbox" id="desk-positional-auto-execution" role="switch" aria-checked="false" disabled>
+          <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+          <span class="mode-switch-label">Авто</span>
+        </label>
+        <p class="strategy-mode-hint" id="positional-mode-hint" hidden>Ручная: без входов</p>
+      </div>
+      <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="brm-auto-wrap" hidden>
+        <span class="k">Исполнение</span>
+        <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: BRM пишет решения и сделки в журнал и research-corpus.">
+          <span class="mode-switch-label">Ручная</span>
+          <input type="checkbox" id="desk-brm-auto-execution" role="switch" aria-checked="false" disabled>
+          <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+          <span class="mode-switch-label">Авто</span>
+        </label>
+        <p class="strategy-mode-hint" id="brm-mode-hint" hidden>Ручная: без заявок</p>
       </div>
     </div>
-    <p class="signal-df-day-summary" id="signal-df-day-summary" hidden></p>
-    <p class="meta" id="signal-df-journal-meta">—</p>
-    <ul class="signal-df-journal-list" id="signal-df-journal-list"></ul>
   </div>
   <div class="signal-desk-grid">
+    <aside class="signal-desk-read" id="signal-desk-read" aria-label="Анализ рынка">
+      <div class="decision-frame is-idle is-density-brief" id="decision-frame" data-state="idle"
+           data-density="brief" hidden data-df-mount="trend">
+        <div class="decision-frame-toolbar">
+          <span class="decision-frame-kicker">Почему так</span>
+          <span class="decision-frame-state" id="decision-frame-state" hidden></span>
+          <div class="decision-frame-density" role="group" aria-label="Детализация">
+            <button type="button" class="decision-frame-density-btn is-active" data-df-density="brief">кратко</button>
+            <button type="button" class="decision-frame-density-btn" data-df-density="full">подробно</button>
+          </div>
+        </div>
+        <button type="button" class="decision-frame-summary" id="decision-frame-summary"
+                aria-expanded="false" aria-controls="decision-frame-details">
+          <span class="decision-frame-status" id="decision-frame-status">—</span>
+          <span class="decision-frame-hero">
+            <span class="decision-frame-text" id="decision-frame-text">Загрузка…</span>
+            <span class="decision-frame-why" id="decision-frame-why" hidden></span>
+          </span>
+          <span class="decision-frame-hint" id="decision-frame-hint">факты</span>
+          <span class="decision-frame-meta" id="decision-frame-meta" hidden></span>
+        </button>
+        <div class="decision-frame-details" id="decision-frame-details" hidden>
+          <p class="decision-frame-details-title">Факты кадра · не тултип свечи</p>
+          <ul class="decision-frame-details-list" id="decision-frame-details-list"></ul>
+        </div>
+      </div>
+      <div class="signal-brief is-density-brief" id="signal-desk-brief" data-density="brief" aria-live="polite">
+        <p class="signal-brief-title">
+          Сейчас на рынке
+          <span class="signal-brief-density" role="group" aria-label="Детализация рынка">
+            <button type="button" class="signal-brief-density-btn is-active" data-brief-density="brief">кратко</button>
+            <button type="button" class="signal-brief-density-btn" data-brief-density="full">подробно</button>
+          </span>
+        </p>
+        <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
+        <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
+        <div class="signal-compliance" id="signal-desk-compliance" aria-label="Чек-лист">
+          <p class="meta" id="signal-compliance-meta">Чек-лист…</p>
+        </div>
+      </div>
+      <div class="signal-sync-panel" id="signal-sync-panel" hidden>
+        <div class="signal-sync-head">
+          <button type="button" class="btn btn-ghost btn-xs" id="signal-sync-toggle"
+                  aria-pressed="false" title="Контекст BR / Si / RI · sparklines + лента (DF-5)">
+            Контекст
+          </button>
+          <label class="signal-sync-anom check-label">
+            <input type="checkbox" id="signal-sync-anom-only">
+            только аномалии
+          </label>
+          <label class="signal-sync-preset check-label" title="Порядок peers в контексте">
+            peers
+            <select id="signal-sync-preset" aria-label="Preset peers">
+              <option value="oil">BR · Si · RI</option>
+              <option value="index-oil">RI · BR · Si</option>
+            </select>
+          </label>
+          <span class="meta" id="signal-sync-meta">—</span>
+        </div>
+        <div class="signal-sync-body" id="signal-sync-body" hidden>
+          <div class="signal-sync-sparks" id="signal-sync-sparks" aria-label="Peers BR Si RI"></div>
+          <ul class="signal-sync-list" id="signal-sync-list"></ul>
+        </div>
+      </div>
+      <div class="signal-capital-panel" id="signal-capital-panel" hidden>
+        <div class="signal-capital-head">
+          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-toggle"
+                  aria-pressed="false" title="Веса рукавов капитала + live-rebalance (DF-6)">
+            Капитал
+          </button>
+          <label class="signal-capital-live check-label">
+            <input type="checkbox" id="signal-capital-live">
+            live-rebalance
+          </label>
+          <span class="meta" id="signal-capital-meta">—</span>
+        </div>
+        <div class="signal-capital-body" id="signal-capital-body" hidden>
+          <div class="signal-capital-grid" id="signal-capital-grid">
+            <label title="Exclusive / BRM M5">M5 <input type="number" id="cap-w-m5" min="0" max="100" step="1"></label>
+            <label title="Positional H1">pos <input type="number" id="cap-w-pos" min="0" max="100" step="1"></label>
+            <label title="Calendar / arb">arb <input type="number" id="cap-w-arb" min="0" max="100" step="1"></label>
+          </div>
+          <p class="signal-capital-eff meta" id="signal-capital-eff">—</p>
+          <p class="signal-capital-risk meta" id="signal-capital-risk">—</p>
+          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-save">Сохранить веса</button>
+        </div>
+      </div>
+      <div class="signal-df-journal" id="signal-df-journal" hidden>
+        <div class="signal-df-journal-head">
+          <p class="signal-brief-title" id="signal-df-journal-title">Журнал кадров</p>
+          <div class="signal-df-journal-filters" id="signal-df-journal-filters" role="group" aria-label="Фильтр кадров">
+            <button type="button" class="signal-df-kind is-active" data-df-kind="">все</button>
+            <button type="button" class="signal-df-kind" data-df-kind="wait">ждёт</button>
+            <button type="button" class="signal-df-kind" data-df-kind="enter">вошёл</button>
+            <button type="button" class="signal-df-kind" data-df-kind="skip">пропуск</button>
+            <button type="button" class="signal-df-kind" data-df-kind="alloc">капитал</button>
+          </div>
+        </div>
+        <p class="signal-df-day-summary" id="signal-df-day-summary" hidden></p>
+        <p class="meta" id="signal-df-journal-meta">—</p>
+        <ul class="signal-df-journal-list" id="signal-df-journal-list"></ul>
+      </div>
+    </aside>
     <div class="signal-chart-wrap">
       <div class="signal-chart-bar">
         <p class="signal-chart-bar-label" id="signal-chart-label">График</p>
@@ -127,7 +212,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h3v-6H5zm5 0h3V6h-3zm5 0h3v-10h-3z"/></svg>
             <span class="signal-tool-tip">Кластеры</span>
           </button>
-          <button type="button" class="signal-tool" id="tool-macd" aria-pressed="false"
+          <button type="button" class="signal-tool is-active" id="tool-macd" aria-pressed="true"
                   data-tip="Дивергенция MACD CM_ULT_MACD_MTF 1 · 12/26/9 — гистограмма + маркеры bull/bear div.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h2v4H3zm4-6h2v10H7zm4-4h2v14h-2zm4 7h2v7h-2zm4-9h2v16h-2z"/></svg>
             <span class="signal-tool-tip">Дивергенция MACD 12/26/9</span>
@@ -180,7 +265,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h11M12 6l8 6-8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div id="signal-chart" class="chart signal-chart"></div>
-          <div id="signal-macd-wrap" class="signal-macd-wrap" hidden>
+          <div id="signal-macd-wrap" class="signal-macd-wrap">
             <div id="signal-macd" class="chart signal-macd"></div>
           </div>
           <div id="signal-volume-wrap" class="signal-volume-wrap" hidden>
@@ -189,134 +274,60 @@
         </div>
       </div>
       <p class="meta" id="signal-chart-hint">
-        M5 · колесо — зум под курсором (и на MACD/объёме) · Shift+колесо — сдвиг · линейка в тулбаре или Shift+тяни · двойной клик — авто-цена ·
-        Footprint / MACD / VAP / тренд / MA ·
-        <a href="/view/investments">инвестиции · графики</a> ·
-        <span class="lg-hi">HI/LO</span> ·
-        <span class="lg-zone">TOP/BOT</span> · ENTRY/SL/TP
+        Колёсико — зум · Shift+колёсико — сдвиг · двойной клик — авто-цена ·
+        Footprint / MACD / VAP · <a href="/view/investments">инвестиции</a>
       </p>
-      <div class="decision-frame is-idle is-density-brief" id="decision-frame" data-state="idle"
-           data-density="brief" hidden data-df-mount="trend">
-        <div class="decision-frame-toolbar">
-          <span class="decision-frame-kicker">Почему так</span>
-          <span class="decision-frame-state" id="decision-frame-state" hidden></span>
-          <div class="decision-frame-density" role="group" aria-label="Детализация">
-            <button type="button" class="decision-frame-density-btn is-active" data-df-density="brief">кратко</button>
-            <button type="button" class="decision-frame-density-btn" data-df-density="full">подробно</button>
+    </div>
+    <div class="signal-desk-right" id="signal-desk-right">
+      <aside class="signal-dom" aria-label="Стакан">
+        <div class="signal-dom-head">
+          <h3>Стакан · DOM</h3>
+          <p class="meta" id="signal-dom-meta">—</p>
+        </div>
+        <div class="signal-dom-imbalance" id="signal-dom-imbalance" hidden>
+          <div class="signal-dom-imb-bid" id="signal-dom-imb-bid"></div>
+          <div class="signal-dom-imb-ask" id="signal-dom-imb-ask"></div>
+        </div>
+        <div class="signal-dom-ladder-wrap">
+          <div class="signal-dom-ladder-head">
+            <span title="Лимиты на покупку">Bid</span>
+            <span title="Объём в стакане">Qty</span>
+            <span>Цена</span>
+            <span title="Объём в стакане">Qty</span>
+            <span title="Лимиты на продажу">Ask</span>
+            <span title="Проторговано: buy × sell">Tape</span>
+          </div>
+          <div class="signal-dom-ladder" id="signal-dom-body" role="table" aria-label="Биржевой стакан">
+            <div class="signal-dom-empty">грузим стакан…</div>
           </div>
         </div>
-        <button type="button" class="decision-frame-summary" id="decision-frame-summary"
-                aria-expanded="false" aria-controls="decision-frame-details">
-          <span class="decision-frame-status" id="decision-frame-status">—</span>
-          <span class="decision-frame-hero">
-            <span class="decision-frame-text" id="decision-frame-text">Загрузка…</span>
-            <span class="decision-frame-why" id="decision-frame-why" hidden></span>
-          </span>
-          <span class="decision-frame-hint" id="decision-frame-hint">факты</span>
-          <span class="decision-frame-meta" id="decision-frame-meta" hidden></span>
-        </button>
-        <div class="decision-frame-details" id="decision-frame-details" hidden>
-          <p class="decision-frame-details-title">Факты кадра · не тултип свечи</p>
-          <ul class="decision-frame-details-list" id="decision-frame-details-list"></ul>
-        </div>
-      </div>
-      <div class="signal-sync-panel" id="signal-sync-panel" hidden>
-        <div class="signal-sync-head">
-          <button type="button" class="btn btn-ghost btn-xs" id="signal-sync-toggle"
-                  aria-pressed="false" title="Контекст BR / Si / RI · sparklines + лента (DF-5)">
-            Контекст
-          </button>
-          <label class="signal-sync-anom check-label">
-            <input type="checkbox" id="signal-sync-anom-only">
-            только аномалии
-          </label>
-          <label class="signal-sync-preset check-label" title="Порядок peers в контексте">
-            peers
-            <select id="signal-sync-preset" aria-label="Preset peers">
-              <option value="oil">BR · Si · RI</option>
-              <option value="index-oil">RI · BR · Si</option>
-            </select>
-          </label>
-          <span class="meta" id="signal-sync-meta">—</span>
-        </div>
-        <div class="signal-sync-body" id="signal-sync-body" hidden>
-          <div class="signal-sync-sparks" id="signal-sync-sparks" aria-label="Peers BR Si RI"></div>
-          <ul class="signal-sync-list" id="signal-sync-list"></ul>
-        </div>
-      </div>
-      <div class="signal-capital-panel" id="signal-capital-panel" hidden>
-        <div class="signal-capital-head">
-          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-toggle"
-                  aria-pressed="false" title="Веса рукавов капитала + live-rebalance (DF-6)">
-            Капитал
-          </button>
-          <label class="signal-capital-live check-label">
-            <input type="checkbox" id="signal-capital-live">
-            live-rebalance
-          </label>
-          <span class="meta" id="signal-capital-meta">—</span>
-        </div>
-        <div class="signal-capital-body" id="signal-capital-body" hidden>
-          <div class="signal-capital-grid" id="signal-capital-grid">
-            <label title="Exclusive / BRM M5">M5 <input type="number" id="cap-w-m5" min="0" max="100" step="1"></label>
-            <label title="Positional H1">pos <input type="number" id="cap-w-pos" min="0" max="100" step="1"></label>
-            <label title="Calendar / arb">arb <input type="number" id="cap-w-arb" min="0" max="100" step="1"></label>
-          </div>
-          <p class="signal-capital-eff meta" id="signal-capital-eff">—</p>
-          <p class="signal-capital-risk meta" id="signal-capital-risk">—</p>
-          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-save">Сохранить веса</button>
-        </div>
-      </div>
-      <div class="signal-brief is-density-brief" id="signal-desk-brief" data-density="brief" aria-live="polite">
-        <p class="signal-brief-title">
-          Сейчас на рынке
-          <span class="signal-brief-density" role="group" aria-label="Детализация рынка">
-            <button type="button" class="signal-brief-density-btn is-active" data-brief-density="brief">кратко</button>
-            <button type="button" class="signal-brief-density-btn" data-brief-density="full">подробно</button>
-          </span>
+        <p class="meta signal-dom-legend">
+          Зелёная зона — bids · красная — asks. Тики идут в свечу, цвет стакана не меняют.
         </p>
-        <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
-        <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
-        <div class="signal-compliance" id="signal-desk-compliance" aria-label="Чек-лист">
-          <p class="meta" id="signal-compliance-meta">Чек-лист…</p>
-        </div>
+        <div class="signal-tape-head">Лента сделок</div>
+        <div class="signal-tape" id="signal-tape" aria-label="Time and Sales"></div>
+        <style>
+          .signal-tape-head { font-size: 0.72rem; opacity: 0.65; margin: 0.55rem 0 0.25rem; }
+          .signal-tape { max-height: 11rem; overflow: auto; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
+          .signal-tape-row { display: flex; justify-content: space-between; gap: 0.4rem; }
+          .signal-tape-row.is-buy { color: #15803d; }
+          .signal-tape-row.is-sell { color: #b91c1c; }
+        </style>
+      </aside>
+      <aside class="signal-plaque-slot" id="signal-plaque-slot" aria-label="Статусы роботов"></aside>
+    </div>
+  </div>
+  <div class="signal-desk-below" id="signal-desk-below">
+    <div class="signal-paper-panel" id="signal-paper-panel" hidden>
+      <p class="signal-brief-title" id="signal-paper-title">Сделки сегодня</p>
+      <p class="meta" id="signal-paper-meta">—</p>
+      <div class="signal-paper-scroll">
+        <table class="signal-paper-table">
+          <thead><tr><th>Дата</th><th>Вход</th><th>Выход</th><th>Side</th><th>Qty</th><th>Reason</th><th>PnL</th><th>Tag</th></tr></thead>
+          <tbody id="signal-paper-body"></tbody>
+        </table>
       </div>
     </div>
-    <aside class="signal-dom" aria-label="Стакан">
-      <div class="signal-dom-head">
-        <h3>Стакан · DOM</h3>
-        <p class="meta" id="signal-dom-meta">—</p>
-      </div>
-      <div class="signal-dom-imbalance" id="signal-dom-imbalance" hidden>
-        <div class="signal-dom-imb-bid" id="signal-dom-imb-bid"></div>
-        <div class="signal-dom-imb-ask" id="signal-dom-imb-ask"></div>
-      </div>
-      <div class="signal-dom-ladder-wrap">
-        <div class="signal-dom-ladder-head">
-          <span title="Лимиты на покупку">Bid</span>
-          <span title="Объём в стакане">Qty</span>
-          <span>Цена</span>
-          <span title="Объём в стакане">Qty</span>
-          <span title="Лимиты на продажу">Ask</span>
-          <span title="Проторговано: buy × sell">Tape</span>
-        </div>
-        <div class="signal-dom-ladder" id="signal-dom-body" role="table" aria-label="Биржевой стакан">
-          <div class="signal-dom-empty">грузим стакан…</div>
-        </div>
-      </div>
-      <p class="meta signal-dom-legend">
-        Зелёная зона — bids · красная — asks. Тики идут в свечу, цвет стакана не меняют.
-      </p>
-      <div class="signal-tape-head">Лента сделок</div>
-      <div class="signal-tape" id="signal-tape" aria-label="Time and Sales"></div>
-      <style>
-        .signal-tape-head { font-size: 0.72rem; opacity: 0.65; margin: 0.55rem 0 0.25rem; }
-        .signal-tape { max-height: 11rem; overflow: auto; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
-        .signal-tape-row { display: flex; justify-content: space-between; gap: 0.4rem; }
-        .signal-tape-row.is-buy { color: #15803d; }
-        .signal-tape-row.is-sell { color: #b91c1c; }
-      </style>
-    </aside>
   </div>
   <button type="button" class="signal-pressure-fab" id="signal-pressure-fab" hidden
           aria-label="К давлению стакана" title="К блоку давления стакана">
@@ -955,6 +966,6 @@
 
 <script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="/js/trinity-fast-boot.js?v=20260921-sess8"></script>
-<script src="/js/trinity-chart-kit.js?v=20261029-domexact"></script>
+<script src="/js/trinity-chart-kit.js?v=20261218-trader1"></script>
 <script src="/js/trinity-decision-frame.js?v=20261015-dfru"></script>
-<script src="/js/trend-signal-desk.js?v=20261029-domexact"></script>
+<script src="/js/trend-signal-desk.js?v=20261218-journal7"></script>
