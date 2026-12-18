@@ -10,15 +10,32 @@ echo "== trend observe resume $DAY =="
 
 # MEGA sync sometimes renames files to *(1).* — restore canonical names before trading.
 python3 - <<'PY'
+import re
 import shutil
 from pathlib import Path
 data = Path("data")
 if data.is_dir():
-    for dup in sorted(data.glob("*(1).*")):
-        canon = data / dup.name.replace("(1)", "")
+    # MEGA sometimes leaves *(1).* stale and *(2).* current. Prefer largest
+    # numbered dup when restoring a missing canonical file.
+    by_canon = {}
+    for dup in data.glob("*(*)*"):
+        m = re.match(r"^(.*)\((\d+)\)(\.[^.]+)$", dup.name)
+        if not m:
+            continue
+        stem, n, ext = m.group(1), int(m.group(2)), m.group(3)
+        canon = data / f"{stem}{ext}"
+        by_canon.setdefault(canon, []).append((dup.stat().st_size, n, dup))
+    for canon, cands in sorted(by_canon.items(), key=lambda kv: kv[0].name):
+        best = max(cands)  # size, then n
         if not canon.exists():
-            shutil.copy2(dup, canon)
-            print("restored", canon.name, "from", dup.name)
+            shutil.copy2(best[2], canon)
+            print("restored", canon.name, "from", best[2].name)
+            continue
+        # Stale canon can win on mtime after a bad *(1)* copy — prefer much larger dup.
+        cur = canon.stat().st_size
+        if best[0] > cur * 1.2 and best[0] - cur > 10_000:
+            shutil.copy2(best[2], canon)
+            print("upgraded", canon.name, "from", best[2].name, f"({cur}→{best[0]}b)")
 PY
 
 # Keep Exclusive-only while positional H1 OOMs the JVM (restore both after phase A).
