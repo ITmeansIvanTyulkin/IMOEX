@@ -16,6 +16,9 @@
   const STRATEGY_KEY = "trinity.activeStrategy";
   const POLL_MS = 60000;
 
+  /** Set when API returns 401 — desk cookie/JWT dead; show login instead of stale polls. */
+  let sessionExpiredNotified = false;
+
   if (!window.__trinityApiAuthFetch && typeof window.fetch === "function") {
     function apiUrlOf(input) {
       if (typeof input === "string") return input;
@@ -65,12 +68,26 @@
       init = init ? Object.assign({}, init) : {};
       if (!init.credentials) init.credentials = "same-origin";
       init.headers = injectAuthHeaders(init.headers);
+      var req;
       if (input && typeof input === "object" && typeof input.url === "string" && typeof Request === "function") {
         try {
-          return rawFetch(new Request(input, init));
-        } catch (_) {}
+          req = rawFetch(new Request(input, init));
+        } catch (_) {
+          req = rawFetch(input, init);
+        }
+      } else {
+        req = rawFetch(input, init);
       }
-      return rawFetch(input, init);
+      return Promise.resolve(req).then(function (res) {
+        if (res && res.status === 401) {
+          try {
+            if (typeof window.__trinityNotifySessionExpired === "function") {
+              window.__trinityNotifySessionExpired();
+            }
+          } catch (_) { /* ignore */ }
+        }
+        return res;
+      });
     };
     window.__trinityApiAuthFetch = true;
   }
@@ -1030,6 +1047,7 @@
       if (bootId) sessionStorage.setItem(DESK_BOOT_KEY, String(bootId));
       if (bootId) localStorage.setItem(DESK_BOOT_KEY, String(bootId));
     } catch (_) { /* ignore */ }
+    sessionExpiredNotified = false;
     document.documentElement.classList.remove("trinity-need-gate");
   }
 
@@ -1040,38 +1058,73 @@
         || localStorage.getItem(DESK_BOOT_KEY)
         || "";
       if (boot && savedBoot && savedBoot !== boot) return false;
-      if (sessionStorage.getItem(DESK_ENTERED_KEY) === "1") return true;
       const until = parseInt(localStorage.getItem(DESK_ENTERED_UNTIL_KEY) || "0", 10);
-      return until > Date.now();
+      // Cookie TTL is mirrored in enteredUntil — never trust session flag alone past expiry.
+      if (!(until > Date.now())) return false;
+      return sessionStorage.getItem(DESK_ENTERED_KEY) === "1" || until > Date.now();
     } catch (_) {
       return false;
     }
   }
 
+  function clearDeskClientSession() {
+    try {
+      localStorage.removeItem(DESK_ENTERED_UNTIL_KEY);
+      localStorage.removeItem(SB_TOKEN_KEY);
+      localStorage.removeItem(SB_REFRESH_KEY);
+      sessionStorage.removeItem(DESK_ENTERED_KEY);
+      sessionStorage.removeItem(WELCOME_SESSION_KEY);
+    } catch (_) { /* ignore */ }
+  }
+
   function invalidateStaleDeskSession() {
     const boot = (authMode && authMode.bootId) || "";
-    if (!boot) return;
     try {
-      const prev = sessionStorage.getItem(DESK_BOOT_KEY)
-        || localStorage.getItem(DESK_BOOT_KEY)
-        || "";
-      if (prev && prev !== boot) {
-        revokeDeskSession();
-        localStorage.removeItem(SB_TOKEN_KEY);
-        localStorage.removeItem(SB_REFRESH_KEY);
-        localStorage.removeItem(DESK_ENTERED_UNTIL_KEY);
-        localStorage.removeItem(DESK_BOOT_KEY);
-        sessionStorage.removeItem(DESK_ENTERED_KEY);
-        sessionStorage.removeItem(DESK_BOOT_KEY);
-        sessionStorage.removeItem(WELCOME_SESSION_KEY);
+      if (boot) {
+        const prev = sessionStorage.getItem(DESK_BOOT_KEY)
+          || localStorage.getItem(DESK_BOOT_KEY)
+          || "";
+        if (prev && prev !== boot) {
+          revokeDeskSession();
+          clearDeskClientSession();
+          localStorage.removeItem(DESK_BOOT_KEY);
+          sessionStorage.removeItem(DESK_BOOT_KEY);
+        }
       }
       const until = parseInt(localStorage.getItem(DESK_ENTERED_UNTIL_KEY) || "0", 10);
       if (until && until <= Date.now()) {
-        localStorage.removeItem(DESK_ENTERED_UNTIL_KEY);
-        sessionStorage.removeItem(DESK_ENTERED_KEY);
+        clearDeskClientSession();
       }
     } catch (_) { /* ignore */ }
   }
+
+  /**
+   * API 401 while the SPA is still open (desk cookie expired): clear client flags and
+   * show the login gate — do not leave polls silently freezing on stale data.
+   */
+  function notifySessionExpired() {
+    if (sessionExpiredNotified) return;
+    sessionExpiredNotified = true;
+    clearDeskClientSession();
+    try {
+      updateSessionBar();
+    } catch (_) { /* ignore */ }
+    try {
+      appendLog("Сессия истекла — войдите снова.", "warn");
+    } catch (_) { /* ignore */ }
+    setGateError("Сессия истекла (~8 ч). Войдите снова, чтобы данные обновлялись.");
+    if (!isDashboardPath()) {
+      try {
+        location.replace("/view?session=expired");
+      } catch (_) {
+        location.href = "/view?session=expired";
+      }
+      return;
+    }
+    openAuthGate();
+  }
+
+  window.__trinityNotifySessionExpired = notifySessionExpired;
 
   function maybeShowAuthGate() {
     const sb = authMode.supabase || {};
@@ -1082,6 +1135,7 @@
     }
     invalidateStaleDeskSession();
     if (deskSessionReady()) {
+      sessionExpiredNotified = false;
       closeAuthGateHard();
       return;
     }
@@ -1089,6 +1143,12 @@
       location.replace("/view");
       return;
     }
+    try {
+      const q = new URLSearchParams(location.search || "");
+      if (q.get("session") === "expired") {
+        setGateError("Сессия истекла (~8 ч). Войдите снова, чтобы данные обновлялись.");
+      }
+    } catch (_) { /* ignore */ }
     openAuthGate();
   }
 
@@ -1871,17 +1931,18 @@
     }).join("");
   }
 
-  function renderDashOpenList(paper, robots) {
+  function renderDashOpenList(paper, robots, paperDay) {
     const ul = $("dash-open-list");
     if (!ul) return;
     const rows = [];
     const entries = paper && Array.isArray(paper.entries) ? paper.entries : [];
     entries.forEach(function (e) {
       if (!e || String(e.status || "").toUpperCase() !== "OPEN") return;
+      const mtm = e.unrealizedPnlRub != null ? (" · " + fmtMoneyRub(Number(e.unrealizedPnlRub))) : "";
       rows.push({
         key: "p:" + (e.id || e.tickerY),
         text: "Pairs · " + (e.tickerY || "?") + "/" + (e.tickerX || "?")
-          + " · " + (e.signal || "—")
+          + " · " + (e.signal || "—") + mtm
       });
     });
     (robots || []).forEach(function (r) {
@@ -1889,12 +1950,24 @@
       const label = r.key === "oil" ? "Диапазонная"
         : (r.key === "positional" ? "Позиционная"
           : (r.key === "brm" ? "BRM мини"
-            : (r.key === "investments" ? "Инвестиции" : r.title)));
+            : (r.key === "calendar-arb" ? "Календарный арбитраж"
+              : (r.key === "investments" ? "Инвестиции" : r.title))));
+      const mtm = typeof r.unrealizedPnlRub === "number" && isFinite(r.unrealizedPnlRub)
+        ? (" · " + fmtMoneyRub(r.unrealizedPnlRub))
+        : "";
       rows.push({
         key: "r:" + r.key,
-        text: label + " · " + (r.instrument || "—") + " · в сделке"
+        text: label + " · " + (r.instrument || "—") + " · в сделке" + mtm
       });
     });
+    const day = paperDay && typeof paperDay.todayRealizedRub === "number"
+      ? paperDay.todayRealizedRub : null;
+    if (day != null && Math.abs(day) > 0.5) {
+      rows.unshift({
+        key: "day",
+        text: "Закрыто сегодня · " + fmtMoneyRub(day)
+      });
+    }
     const sig = rows.map(function (r) { return r.key + r.text; }).join("|");
     if (ul.dataset.sig === sig) return;
     ul.dataset.sig = sig;
@@ -1905,6 +1978,39 @@
     ul.innerHTML = rows.map(function (r) {
       return "<li>" + escapeHtml(r.text) + "</li>";
     }).join("");
+  }
+
+  function paintDashPaperDay(paperDay, paperFallback) {
+    const pnlEl = $("dash-day-pnl");
+    if (!pnlEl) return;
+    let pnlSum = null;
+    if (paperDay && typeof paperDay.totalRub === "number" && isFinite(paperDay.totalRub)) {
+      pnlSum = paperDay.totalRub;
+    } else if (paperFallback) {
+      const realized = paperFallback.realizedPnlRub;
+      const unrealized = paperFallback.unrealizedPnlRub;
+      const hasAny = (typeof realized === "number" && isFinite(realized))
+        || (typeof unrealized === "number" && isFinite(unrealized));
+      pnlSum = hasAny ? (realized || 0) + (unrealized || 0) : null;
+    }
+    if (pnlSum == null) {
+      pnlEl.textContent = "PnL —";
+      pnlEl.classList.remove("is-pos", "is-neg");
+      return;
+    }
+    const today = paperDay && typeof paperDay.todayRealizedRub === "number"
+      ? paperDay.todayRealizedRub : null;
+    const mtm = paperDay && typeof paperDay.openUnrealizedRub === "number"
+      ? paperDay.openUnrealizedRub : null;
+    let label = "Paper " + fmtMoneyRub(pnlSum);
+    if (today != null && mtm != null && (Math.abs(today) > 0.5 || Math.abs(mtm) > 0.5)) {
+      label = "Paper " + fmtMoneyRub(pnlSum)
+        + " · день " + fmtMoneyRub(today)
+        + " · MTM " + fmtMoneyRub(mtm);
+    }
+    pnlEl.textContent = label;
+    pnlEl.classList.toggle("is-pos", pnlSum >= 0);
+    pnlEl.classList.toggle("is-neg", pnlSum < 0);
   }
 
   async function loadDashboardCockpit() {
@@ -1919,10 +2025,11 @@
           if (r.key === "positional") applyDashRobotCard("dash-robot-pos", r);
           if (r.key === "brm") applyDashRobotCard("dash-robot-brm", r);
           if (r.key === "investments") applyDashRobotCard("dash-robot-invest", r);
+          if (r.key === "calendar-arb") applyDashRobotCard("dash-robot-arb", r);
         });
-        return robots;
+        return { robots: robots, paperDay: (data && data.paperDay) || null };
       })
-      .catch(function () { return []; });
+      .catch(function () { return { robots: [], paperDay: null }; });
 
     try {
       const fetches = [
@@ -1933,41 +2040,17 @@
         fetch("/api/marketdata/status", { headers: { Accept: "application/json" } }),
         fetch("/api/analysis/cluster-review", { headers: { Accept: "application/json" } })
       ];
-      if ($("dash-robot-arb")) {
-        fetches.push(fetch("/api/calendar-arb/status", { headers: { Accept: "application/json" } }));
-      } else {
-        fetches.push(Promise.resolve(null));
-      }
       const results = await Promise.all(fetches);
-      const robots = results[0] || [];
+      const plaquePack = results[0] || { robots: [], paperDay: null };
+      const robots = plaquePack.robots || [];
+      const paperDay = plaquePack.paperDay;
       const toastRes = results[1];
       const paperRes = results[2];
       const brokerRes = results[3];
       const tapeRes = results[4];
       const clusterRes = results[5];
-      const arbRes = results[6];
 
-      if (arbRes && arbRes.ok) {
-        const arb = await arbRes.json();
-        const fp = arb && arb.fairPaper;
-        const detail = arbDashDetail(arb);
-        let status = "Сканирует";
-        let tone = "scan";
-        if (fp && fp.open) {
-          status = "В сделке";
-          tone = "trade";
-        } else if (detail.indexOf("SKIP") >= 0 || detail.indexOf("Пропуск") >= 0) {
-          status = "Пропуск";
-          tone = "flat";
-        }
-        applyDashRobotCard("dash-robot-arb", {
-          status: status,
-          title: "FORTS spread",
-          detail: detail.length > 120 ? detail.slice(0, 117) + "…" : detail,
-          tone: tone,
-          href: "/view/calendar-arb"
-        });
-      } else if ($("dash-robot-arb")) {
+      if ($("dash-robot-arb") && !robots.some(function (r) { return r && r.key === "calendar-arb"; })) {
         applyDashRobotCard("dash-robot-arb", {
           status: "Выкл",
           title: "FORTS spread",
@@ -1984,19 +2067,9 @@
       let paper = null;
       if (paperRes.ok) {
         paper = await paperRes.json();
-        const realized = paper.realizedPnlRub;
-        const unrealized = paper.unrealizedPnlRub;
-        const hasAny = (typeof realized === "number" && isFinite(realized))
-          || (typeof unrealized === "number" && isFinite(unrealized));
-        const pnlSum = hasAny ? (realized || 0) + (unrealized || 0) : null;
-        const pnlEl = $("dash-day-pnl");
-        if (pnlEl) {
-          pnlEl.textContent = pnlSum == null ? "PnL —" : ("Paper " + fmtMoneyRub(pnlSum));
-          pnlEl.classList.toggle("is-pos", pnlSum != null && pnlSum >= 0);
-          pnlEl.classList.toggle("is-neg", pnlSum != null && pnlSum < 0);
-        }
-        renderDashOpenList(paper, robots);
       }
+      paintDashPaperDay(paperDay, paper);
+      renderDashOpenList(paper, robots, paperDay);
 
       if (brokerRes.ok) {
         const status = await brokerRes.json();
@@ -3566,6 +3639,17 @@
         );
       }
       beaconUpsell("page_view", currentPagePath());
+      // Client TTL mirror of desk cookie — open login before polls go stale silently.
+      setInterval(function () {
+        try {
+          if (!(authMode.supabase && authMode.supabase.enabled)) return;
+          if (sessionExpiredNotified) return;
+          const until = parseInt(localStorage.getItem(DESK_ENTERED_UNTIL_KEY) || "0", 10);
+          if (until > 0 && until <= Date.now()) {
+            notifySessionExpired();
+          }
+        } catch (_) { /* ignore */ }
+      }, 30000);
     });
   }
 
