@@ -95,7 +95,21 @@ public class AnalysisHtmlRenderer {
               <link rel="preconnect" href="https://fonts.googleapis.com">
               <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
               <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-              <link rel="stylesheet" href="/css/operator.css?v=20261218-syncspark1">
+              <script>
+              (function () {
+                var KEY = "trinity.theme";
+                var t = "auto";
+                try { t = localStorage.getItem(KEY) || "auto"; } catch (e) {}
+                if (t !== "light" && t !== "dark" && t !== "auto") t = "auto";
+                var dark = t === "dark" || (t === "auto"
+                  && window.matchMedia
+                  && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.setAttribute("data-theme", t);
+                document.documentElement.setAttribute("data-theme-resolved", dark ? "dark" : "light");
+                document.documentElement.style.colorScheme = dark ? "dark" : "light";
+              })();
+              </script>
+              <link rel="stylesheet" href="/css/operator.css?v=20261218-theme7">
               <script>
               (function () {
                 var E = "trinity.desk.entered";
@@ -217,7 +231,7 @@ public class AnalysisHtmlRenderer {
                 <div id="strategy-lock-host" class="strategy-lock-host" aria-live="assertive"></div>
                 <p class="footnote">TRINITY — research / decision-support. Не индивидуальная инвестиционная рекомендация. Statement PnL — research-метрика (qty×цена, не брокерский отчёт). Проприетарное ПО · регистрация в Роспатенте · см. LICENSE.</p>
               </main>
-              <script src="/js/operator.js?v=20261009-ticker1"></script>
+              <script src="/js/operator.js?v=20261218-theme4"></script>
               <script src="/js/trinity-status-plaques.js?v=20261218-trader1"></script>
             </body>
             </html>
@@ -3338,13 +3352,42 @@ public class AnalysisHtmlRenderer {
                     <a href="/view/settings" class="%s">Настройки</a>
                     <a href="/view/guide" class="%s">Справка</a>
                   </div>
-                  <div class="strategy-switch" role="tablist" aria-label="Стратегия">
-                    <button type="button" class="strategy-switch-btn %s%s" data-strategy="trend"
-                            data-locked="%s" role="tab" aria-selected="%s">Тренд</button>
-                    <button type="button" class="strategy-switch-btn %s%s" data-strategy="arb"
-                            data-locked="%s" role="tab" aria-selected="%s">Арбитраж</button>
-                    <button type="button" class="strategy-switch-btn %s" data-strategy="invest"
-                            data-locked="false" role="tab" aria-selected="%s">Инвестиции</button>
+                  <div class="topnav-end">
+                    <div class="theme-switch" role="group" aria-label="Тема оформления">
+                      <button type="button" class="theme-switch-btn" data-theme-choice="light"
+                              title="Светлая" aria-label="Светлая тема" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+                          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.75"/>
+                          <path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"
+                                fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="theme-switch-btn" data-theme-choice="dark"
+                              title="Тёмная" aria-label="Тёмная тема" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+                          <path d="M16.4 2.8A9.2 9.2 0 0 0 3.5 14.6 9.3 9.3 0 1 0 16.4 2.8z"
+                                fill="none" stroke="currentColor" stroke-width="1.75"
+                                stroke-linejoin="round"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="theme-switch-btn" data-theme-choice="auto"
+                              title="Как в системе" aria-label="Тема как в системе" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+                          <rect x="3.5" y="4.5" width="17" height="12.5" rx="1.6" fill="none"
+                                stroke="currentColor" stroke-width="1.75"/>
+                          <path d="M8 20.2h8M12 17v3.2" fill="none" stroke="currentColor"
+                                stroke-width="1.75" stroke-linecap="round"/>
+                        </svg>
+                      </button>
+                    </div>
+                    <div class="strategy-switch" role="tablist" aria-label="Стратегия">
+                      <button type="button" class="strategy-switch-btn %s%s" data-strategy="trend"
+                              data-locked="%s" role="tab" aria-selected="%s">Тренд</button>
+                      <button type="button" class="strategy-switch-btn %s%s" data-strategy="arb"
+                              data-locked="%s" role="tab" aria-selected="%s">Арбитраж</button>
+                      <button type="button" class="strategy-switch-btn %s" data-strategy="invest"
+                              data-locked="false" role="tab" aria-selected="%s">Инвестиции</button>
+                    </div>
                   </div>
                 </nav>
                 <nav class="topnav-secondary" data-for="trend" hidden>

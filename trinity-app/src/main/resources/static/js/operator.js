@@ -14,6 +14,7 @@
   const SEEN_IDS_KEY = "imoex.alerts.seenIds";
   const UPSELL_SHOWN_KEY = "imoex.upsell.shownId";
   const STRATEGY_KEY = "trinity.activeStrategy";
+  const THEME_KEY = "trinity.theme";
   const POLL_MS = 60000;
 
   /** Set when API returns 401 — desk cookie/JWT dead; show login instead of stale polls. */
@@ -3257,6 +3258,90 @@
     });
   }
 
+  function themeChoice() {
+    try {
+      const t = localStorage.getItem(THEME_KEY) || "auto";
+      return (t === "light" || t === "dark" || t === "auto") ? t : "auto";
+    } catch (_) {
+      return "auto";
+    }
+  }
+
+  function themeResolved(choice) {
+    const t = choice || themeChoice();
+    if (t === "dark") return "dark";
+    if (t === "light") return "light";
+    try {
+      return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
+        ? "dark" : "light";
+    } catch (_) {
+      return "light";
+    }
+  }
+
+  function applyTheme(choice, opts) {
+    opts = opts || {};
+    const t = (choice === "light" || choice === "dark" || choice === "auto") ? choice : "auto";
+    const resolved = themeResolved(t);
+    try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
+    document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.setAttribute("data-theme-resolved", resolved);
+    document.documentElement.style.colorScheme = resolved;
+    document.querySelectorAll(".theme-switch-btn").forEach(function (btn) {
+      const on = btn.getAttribute("data-theme-choice") === t;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (!opts.silent) {
+      try {
+        document.dispatchEvent(new CustomEvent("trinity:theme", {
+          detail: { theme: t, resolved: resolved }
+        }));
+      } catch (_) {}
+    }
+  }
+
+  function bindThemeSwitch() {
+    document.querySelectorAll(".theme-switch-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyTheme(btn.getAttribute("data-theme-choice") || "auto");
+      });
+    });
+    applyTheme(themeChoice(), { silent: true });
+    try {
+      if (window.matchMedia) {
+        const mq = window.matchMedia("(prefers-color-scheme: dark)");
+        const onChange = function () {
+          if (themeChoice() === "auto") applyTheme("auto");
+        };
+        if (typeof mq.addEventListener === "function") mq.addEventListener("change", onChange);
+        else if (typeof mq.addListener === "function") mq.addListener(onChange);
+      }
+    } catch (_) {}
+    window.TrinityTheme = {
+      get: themeChoice,
+      resolved: function () { return themeResolved(); },
+      set: applyTheme,
+      chartColors: function () {
+        const dark = themeResolved() === "dark";
+        /*
+         * Soft dark chart — TV pane DNA, but pastel candles (stock TV #089981/#f23645
+         * is too neon on a dense operator desk).
+         */
+        return {
+          background: dark ? "#1a2030" : "#ffffff",
+          text: dark ? "#c5cad6" : "#1a2228",
+          grid: dark ? "#2a3142" : "#eef1f3",
+          border: dark ? "#3a4254" : "#d5dde2",
+          crosshair: dark ? "rgba(197,202,214,0.35)" : "rgba(30,42,50,0.45)",
+          crosshairLabel: dark ? "#c5cad6" : "#1a2228",
+          up: dark ? "#6eb5a8" : "#16a34a",
+          down: dark ? "#d98992" : "#dc2626"
+        };
+      }
+    };
+  }
+
   function bindStrategyNav() {
     document.querySelectorAll(".strategy-switch-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -3621,6 +3706,7 @@
     appendLog("Раздел: " + currentSectionTitle() + ".", "info");
     bindFullCoreTeasers();
     bindWidgetFlips();
+    bindThemeSwitch();
     bindStrategyNav();
     bindProductEditionSettings();
     bindStatementPagers();

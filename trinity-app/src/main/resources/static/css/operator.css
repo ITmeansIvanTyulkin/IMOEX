@@ -29,6 +29,37 @@
   --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --space: 1.35rem;
+  color-scheme: light;
+}
+
+/* Resolved dark — TradingView pane colors, but desk text brighter than stock TV muted. */
+html[data-theme-resolved="dark"] {
+  color-scheme: dark;
+  --bg: #131722;
+  --bg-deep: #0c0e15;
+  --ink: #eceff4;
+  --muted: #aab0bc;
+  --line: #434a5a;
+  --panel: #1e222d;
+  /* Chrome (header/nav) stays near-black; never use as body text in dark mode. */
+  --navy: #0c0e15;
+  --navy-2: #1e222d;
+  --accent: #089981;
+  --accent-hover: #0ac2a0;
+  --accent-soft: #132e2b;
+  --ring-a: #2962ff;
+  --gold: #d4b56a;
+  --slate: #aab0bc;
+  --info: #5b8def;
+  --info-soft: #1a2744;
+  --warn: #ffb020;
+  --warn-soft: #3d2e14;
+  --danger: #f23645;
+  --danger-soft: #3a1a22;
+  --ok: #089981;
+  --ok-soft: #132e2b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.4);
+  --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
 * { box-sizing: border-box; }
@@ -45,8 +76,324 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html[data-theme-resolved="dark"] body {
+  background: var(--bg);
+}
+
+/* TradingView-like surfaces that still used frosted white glass in light mode. */
+html[data-theme-resolved="dark"] .signal-pressure-fab,
+html[data-theme-resolved="dark"] .signal-robot-fab,
+html[data-theme-resolved="dark"] .signal-wind-fab {
+  background: rgba(30, 34, 45, 0.96);
+  border-color: #363c4e;
+  color: var(--ink);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(54, 60, 78, 0.55);
+}
+html[data-theme-resolved="dark"] .signal-pressure-fab:hover {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(196, 163, 90, 0.28);
+}
+/* DOM / ladder: light theme left black ink (#1a2228) on cells — unreadable in dark. */
+html[data-theme-resolved="dark"] .signal-dom {
+  color: var(--ink);
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html[data-theme-resolved="dark"] .signal-dom-head h3 {
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-dom-head .meta,
+html[data-theme-resolved="dark"] .signal-dom-legend,
+html[data-theme-resolved="dark"] .signal-dom-empty,
+html[data-theme-resolved="dark"] .signal-dom-ladder-head {
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom-color: var(--line);
+}
+html[data-theme-resolved="dark"] .signal-dom-ladder-wrap {
+  background: var(--bg-deep);
+  border-color: var(--line);
+}
+html[data-theme-resolved="dark"] .signal-dom-ladder {
+  background: var(--panel);
+}
+html[data-theme-resolved="dark"] .signal-dom-ladder::-webkit-scrollbar-thumb {
+  background: rgba(170, 176, 188, 0.35);
+}
+html[data-theme-resolved="dark"] .signal-dom-ladder::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-theme-resolved="dark"] .dom-row {
+  border-bottom-color: rgba(67, 74, 90, 0.45);
+}
+html[data-theme-resolved="dark"] .dom-row.dom-ask {
+  background: linear-gradient(90deg, rgba(217, 137, 146, 0.05), rgba(217, 137, 146, 0.16));
+}
+html[data-theme-resolved="dark"] .dom-row.dom-bid {
+  background: linear-gradient(90deg, rgba(110, 181, 168, 0.16), rgba(110, 181, 168, 0.05));
+}
+html[data-theme-resolved="dark"] .dom-row.dom-spread {
+  background: rgba(212, 181, 106, 0.14);
+  border-color: rgba(212, 181, 106, 0.35);
+}
+html[data-theme-resolved="dark"] .dom-spread-label {
+  color: #e0c070;
+}
+html[data-theme-resolved="dark"] .dom-px {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.05);
+}
+html[data-theme-resolved="dark"] .dom-bid-px,
+html[data-theme-resolved="dark"] .dom-tape .b {
+  color: #8fd0c0;
+}
+html[data-theme-resolved="dark"] .dom-ask-px,
+html[data-theme-resolved="dark"] .dom-tape .s {
+  color: #e8a8b0;
+}
+html[data-theme-resolved="dark"] .dom-bid-q em,
+html[data-theme-resolved="dark"] .dom-ask-q em {
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .dom-tape i {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .dom-bid-q i {
+  background: linear-gradient(90deg, rgba(110, 181, 168, 0.12), rgba(110, 181, 168, 0.42));
+}
+html[data-theme-resolved="dark"] .dom-ask-q i {
+  background: linear-gradient(90deg, rgba(217, 137, 146, 0.42), rgba(217, 137, 146, 0.12));
+}
+html[data-theme-resolved="dark"] .signal-dom-pressure {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html[data-theme-resolved="dark"] .signal-dom-pressure.is-bid {
+  background: linear-gradient(180deg, rgba(110, 181, 168, 0.16), rgba(30, 34, 45, 0.96));
+  border-color: rgba(110, 181, 168, 0.4);
+}
+html[data-theme-resolved="dark"] .signal-dom-pressure.is-ask {
+  background: linear-gradient(180deg, rgba(217, 137, 146, 0.16), rgba(30, 34, 45, 0.96));
+  border-color: rgba(217, 137, 146, 0.4);
+}
+html[data-theme-resolved="dark"] .signal-dom-pressure.is-bid .signal-dom-pressure-label {
+  color: #8fd0c0;
+}
+html[data-theme-resolved="dark"] .signal-dom-pressure.is-ask .signal-dom-pressure-label {
+  color: #e8a8b0;
+}
+html[data-theme-resolved="dark"] .signal-dom-table .bid { color: #8fd0c0; }
+html[data-theme-resolved="dark"] .signal-dom-table .ask { color: #e8a8b0; }
+html[data-theme-resolved="dark"] .signal-dom-table th,
+html[data-theme-resolved="dark"] .signal-dom-table td {
+  border-bottom-color: rgba(67, 74, 90, 0.55);
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-dom-table-wrap {
+  border-color: var(--line);
+}
+html[data-theme-resolved="dark"] .signal-robot-fab.is-flat .signal-robot-fab-status {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] nav.topnav,
+html[data-theme-resolved="dark"] nav.topnav-secondary {
+  border-bottom-color: #2a2e39;
+}
+html[data-theme-resolved="dark"] .site-header {
+  border-bottom-color: #2a2e39;
+}
+
+/*
+ * Dark contrast pass: many desk rules still hardcode light-theme ink (#1a2228 / slate).
+ * Keep TV pane colors, but force readable body text, icons, and controls.
+ */
+html[data-theme-resolved="dark"] a:hover {
+  color: var(--accent-hover);
+}
+html[data-theme-resolved="dark"] .btn-ghost {
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-theme-resolved="dark"] .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+html[data-theme-resolved="dark"] .signal-tool {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--panel);
+  box-shadow: none;
+}
+html[data-theme-resolved="dark"] .signal-tool:hover {
+  color: var(--gold);
+  border-color: rgba(212, 181, 106, 0.55);
+}
+html[data-theme-resolved="dark"] .signal-tool.is-active {
+  color: var(--gold);
+  background: rgba(212, 181, 106, 0.16);
+  border-color: var(--gold);
+}
+html[data-theme-resolved="dark"] .signal-chart-pad-btn,
+html[data-theme-resolved="dark"] .signal-chart-lock-btn,
+html[data-theme-resolved="dark"] .signal-chart-live-btn {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--panel);
+}
+html[data-theme-resolved="dark"] .signal-chart-pad-btn.is-on,
+html[data-theme-resolved="dark"] .signal-chart-lock-btn.is-on,
+html[data-theme-resolved="dark"] .signal-chart-live-btn.is-on {
+  color: var(--gold);
+  border-color: rgba(212, 181, 106, 0.55);
+  background: rgba(212, 181, 106, 0.14);
+}
+html[data-theme-resolved="dark"] .signal-desk,
+html[data-theme-resolved="dark"] .signal-brief,
+html[data-theme-resolved="dark"] .decision-frame,
+html[data-theme-resolved="dark"] .signal-df-journal,
+html[data-theme-resolved="dark"] .signal-sync-panel,
+html[data-theme-resolved="dark"] .signal-capital-panel,
+html[data-theme-resolved="dark"] .signal-paper-panel,
+html[data-theme-resolved="dark"] .signal-east {
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-desk .meta,
+html[data-theme-resolved="dark"] .signal-chip .k,
+html[data-theme-resolved="dark"] .signal-chip-sub,
+html[data-theme-resolved="dark"] .signal-chip-robot .signal-chip-sub,
+html[data-theme-resolved="dark"] .decision-frame-state,
+html[data-theme-resolved="dark"] .decision-frame-meta,
+html[data-theme-resolved="dark"] .signal-brief-note,
+html[data-theme-resolved="dark"] .signal-df-journal-meta,
+html[data-theme-resolved="dark"] .signal-df-day-summary,
+html[data-theme-resolved="dark"] .check-label {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .signal-desk h2,
+html[data-theme-resolved="dark"] .signal-desk h3,
+html[data-theme-resolved="dark"] .signal-desk h4,
+html[data-theme-resolved="dark"] .signal-brief-title,
+html[data-theme-resolved="dark"] .decision-frame-hero,
+html[data-theme-resolved="dark"] .decision-frame-text,
+html[data-theme-resolved="dark"] .signal-brief-body,
+html[data-theme-resolved="dark"] .signal-df-journal-summary,
+html[data-theme-resolved="dark"] .signal-df-journal-toggle,
+html[data-theme-resolved="dark"] .signal-chip strong {
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-chip.is-trade strong { color: #3dd6b0; }
+html[data-theme-resolved="dark"] .signal-chip.is-armed strong { color: #e0b84a; }
+html[data-theme-resolved="dark"] .signal-chip.is-watch strong { color: #7eb6d4; }
+html[data-theme-resolved="dark"] .signal-chip.is-scan strong { color: var(--muted); }
+html[data-theme-resolved="dark"] .signal-chip,
+html[data-theme-resolved="dark"] .signal-paper-panel,
+html[data-theme-resolved="dark"] .signal-sync-panel,
+html[data-theme-resolved="dark"] .signal-capital-panel,
+html[data-theme-resolved="dark"] .mode-switch,
+html[data-theme-resolved="dark"] .signal-df-kind,
+html[data-theme-resolved="dark"] .decision-frame-density,
+html[data-theme-resolved="dark"] .signal-brief-density-btn,
+html[data-theme-resolved="dark"] .decision-frame-density-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-df-kind.is-active,
+html[data-theme-resolved="dark"] .decision-frame-density-btn.is-active,
+html[data-theme-resolved="dark"] .signal-brief-density-btn.is-active,
+html[data-theme-resolved="dark"] .btn.btn-ghost.is-active {
+  background: rgba(212, 181, 106, 0.18);
+  color: var(--gold);
+  border-color: rgba(212, 181, 106, 0.45);
+}
+html[data-theme-resolved="dark"] .mode-switch-label {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .mode-switch.is-signal .mode-switch-label:first-of-type,
+html[data-theme-resolved="dark"] .mode-switch.is-auto .mode-switch-label:last-of-type,
+html[data-theme-resolved="dark"] .strategy-mode-bar .mode-switch.is-signal .mode-switch-label:first-of-type,
+html[data-theme-resolved="dark"] .strategy-mode-bar .mode-switch.is-auto .mode-switch-label:last-of-type,
+html[data-theme-resolved="dark"] .pairs-desk .mode-switch.is-signal .mode-switch-label:first-of-type,
+html[data-theme-resolved="dark"] .pairs-desk .mode-switch.is-auto .mode-switch-label:last-of-type {
+  color: #f0e6c8;
+}
+html[data-theme-resolved="dark"] .mode-switch-track {
+  background: #3a4254;
+  border-color: var(--line);
+}
+html[data-theme-resolved="dark"] .mode-switch.is-auto .mode-switch-track {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+html[data-theme-resolved="dark"] .mode-switch-knob {
+  background: #eceff4;
+}
+html[data-theme-resolved="dark"] .signal-select-wrap select,
+html[data-theme-resolved="dark"] .signal-desk select,
+html[data-theme-resolved="dark"] .signal-desk input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme-resolved="dark"] .signal-desk textarea,
+html[data-theme-resolved="dark"] .signal-capital-grid input,
+html[data-theme-resolved="dark"] .signal-sync-preset select {
+  color: var(--ink);
+  background: var(--bg-deep);
+  border-color: var(--line);
+}
+html[data-theme-resolved="dark"] .signal-capital-grid label,
+html[data-theme-resolved="dark"] .signal-sync-panel .meta,
+html[data-theme-resolved="dark"] .lg-hist,
+html[data-theme-resolved="dark"] .signal-chart-wrap .meta,
+html[data-theme-resolved="dark"] .signal-chart-bar-label {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .decision-frame-density-btn.is-active {
+  color: var(--gold);
+}
+html[data-theme-resolved="dark"] .signal-desk-crumb a,
+html[data-theme-resolved="dark"] .signal-desk a.btn {
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-desk-crumb a:hover {
+  color: var(--accent-hover);
+}
+html[data-theme-resolved="dark"] .signal-macd-wrap,
+html[data-theme-resolved="dark"] .signal-volume,
+html[data-theme-resolved="dark"] .signal-chart-wrap,
+html[data-theme-resolved="dark"] .signal-dom-table-wrap {
+  border-color: var(--line);
+  background: var(--panel);
+}
+html[data-theme-resolved="dark"] .us-oil-banner {
+  color: var(--ink);
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-theme-resolved="dark"] .signal-guide-btn,
+html[data-theme-resolved="dark"] .signal-guide-close {
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-theme-resolved="dark"] .signal-fp-cell .x,
+html[data-theme-resolved="dark"] .charts-cluster-cell .x {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .signal-robot-fab-detail,
+html[data-theme-resolved="dark"] .signal-robot-fab-scope {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .signal-robot-fab.is-flat .signal-robot-fab-status {
+  color: var(--muted);
+}
+html[data-theme-resolved="dark"] .signal-robot-fab.is-armed .signal-robot-fab-status {
+  color: #7eb6d4;
+}
+html[data-theme-resolved="dark"] .signal-robot-fab.is-trade .signal-robot-fab-status {
+  color: #3dd6b0;
+}
+
 a { color: var(--accent); }
-a:hover { color: var(--navy); }
+a:hover { color: var(--accent-hover); }
 
 .site-header {
   background: var(--navy);
@@ -157,6 +504,15 @@ nav.topnav-hub {
   gap: 0.35rem;
 }
 
+.topnav-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.theme-switch,
 .strategy-switch {
   display: inline-flex;
   gap: 0.2rem;
@@ -165,6 +521,7 @@ nav.topnav-hub {
   background: rgba(0, 0, 0, 0.25);
 }
 
+.theme-switch-btn,
 .strategy-switch-btn {
   appearance: none;
   border: 0;
@@ -177,10 +534,30 @@ nav.topnav-hub {
   cursor: pointer;
 }
 
+.theme-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  line-height: 0;
+}
+
+.theme-switch-btn svg {
+  display: block;
+}
+
+.theme-switch-btn:hover,
+.theme-switch-btn.is-active,
 .strategy-switch-btn:hover,
 .strategy-switch-btn.active {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
+}
+
+.theme-switch-btn.is-active {
+  color: var(--gold);
 }
 
 .strategy-switch-btn.is-locked {
@@ -367,7 +744,7 @@ nav.topnav a.active {
   padding: 0 0.55rem;
   border-radius: 8px;
   border: 1px solid rgba(30, 42, 50, 0.14);
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
   font: inherit;
   font-size: 0.82rem;
@@ -439,7 +816,7 @@ nav.topnav a.active {
   left: 50%;
   transform: translateX(-50%);
   width: min(28rem, calc(100vw - 2rem));
-  background: #fff;
+  background: var(--panel);
   border-radius: 10px;
   padding: 1.25rem 1.4rem;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
@@ -462,7 +839,7 @@ nav.topnav a.active {
   font: inherit;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--panel);
 }
 
 td.is-buy, .is-buy { color: var(--ok); }
@@ -491,6 +868,14 @@ td.is-sell, .is-sell { color: var(--danger); }
 .auth-session-bar.ok {
   background: var(--ok-soft);
   color: #1a5c34;
+}
+
+html[data-theme-resolved="dark"] .auth-session-bar.need {
+  color: #f0d49a;
+}
+
+html[data-theme-resolved="dark"] .auth-session-bar.ok {
+  color: #9ed9b4;
 }
 
 .auth-session-text {
@@ -653,7 +1038,7 @@ body.trinity-gate-lock .auth-session-bar {
   padding: 0.72rem 0.85rem;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   font: 500 0.95rem var(--sans);
   color: var(--ink);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -1394,7 +1779,7 @@ a.dash-robot-card.is-session-off .dash-robot-status {
 .btn-ghost {
   background: transparent;
   border-color: var(--line);
-  color: var(--navy);
+  color: var(--ink);
 }
 
 .btn-ghost:hover:not(:disabled) { background: var(--bg-deep); }
@@ -1433,7 +1818,7 @@ a.dash-robot-card.is-session-off .dash-robot-status {
   border-radius: 8px;
   padding: 0.45rem 0.55rem;
   font: 0.9rem var(--sans);
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
 }
 
@@ -2049,7 +2434,7 @@ a.final-news-title:hover { color: var(--accent, var(--info)); text-decoration: u
   margin-bottom: 0.9rem;
 }
 .pairs-plaque {
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0.7rem 0.8rem;
@@ -2110,12 +2495,12 @@ a.final-news-title:hover { color: var(--accent, var(--info)); text-decoration: u
 .pairs-desk .mode-switch.is-auto .mode-switch-label:last-of-type,
 .strategy-mode-bar .mode-switch.is-signal .mode-switch-label:first-of-type,
 .strategy-mode-bar .mode-switch.is-auto .mode-switch-label:last-of-type {
-  color: var(--navy);
+  color: var(--ink);
 }
 .pairs-filter { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .pairs-chip {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   color: var(--navy-2);
   border-radius: 999px;
   padding: 0.28rem 0.7rem;
@@ -2140,7 +2525,7 @@ a.final-news-title:hover { color: var(--accent, var(--info)); text-decoration: u
   gap: 0.75rem;
 }
 .pairs-panel {
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 0.85rem 0.9rem 0.7rem;
@@ -2169,7 +2554,7 @@ a.final-news-title:hover { color: var(--accent, var(--info)); text-decoration: u
 }
 .pairs-z-switch button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   color: var(--navy-2);
   border-radius: 999px;
   padding: 0.22rem 0.65rem;
@@ -2997,7 +3382,8 @@ body[data-upsell="off"] .full-core-badge {
 
 .mode-switch.is-signal .mode-switch-label:first-of-type,
 .mode-switch.is-auto .mode-switch-label:last-of-type {
-  color: var(--navy);
+  /* ink, not navy — navy is chrome-black in dark theme and kills «АВТО». */
+  color: var(--ink);
 }
 
 .mode-switch-track {
@@ -3018,14 +3404,14 @@ body[data-upsell="off"] .full-core-badge {
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: transform 0.2s ease;
 }
 
 .mode-switch.is-auto .mode-switch-track {
-  background: var(--navy);
-  border-color: var(--navy);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .mode-switch.is-auto .mode-switch-knob {
@@ -3107,7 +3493,7 @@ body[data-upsell="off"] .full-core-badge {
   height: 360px; /* JS equalizes per .widget-grid row (capped); never global across sections */
   max-height: 520px;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--panel);
   isolation: isolate;
   align-self: start;
 }
@@ -3124,7 +3510,7 @@ body[data-upsell="off"] .full-core-badge {
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
   transition: transform 0.72s cubic-bezier(0.22, 0.61, 0.36, 1);
-  background: #ffffff;
+  background: var(--panel);
 }
 
 .widget-card.is-flipped .widget-flip {
@@ -3142,7 +3528,7 @@ body[data-upsell="off"] .full-core-badge {
   padding: 1.45rem 1.45rem 1.55rem;
   border-radius: 0; /* радиус только у карточки — иначе «остров» */
   box-sizing: border-box;
-  background: #ffffff;
+  background: var(--panel);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transform-style: preserve-3d;
@@ -3160,7 +3546,7 @@ body[data-upsell="off"] .full-core-badge {
   z-index: 1;
   transform: rotateY(180deg) translateZ(0.1px);
   -webkit-transform: rotateY(180deg) translateZ(0.1px);
-  background: #ffffff;
+  background: var(--panel);
 }
 
 /* После анимации прячем невидимую грань — страховка от WebKit bleed */
@@ -3957,7 +4343,7 @@ body.desk-trend .auth-session-bar {
   max-width: 12rem;
   border: 1px solid rgba(30, 42, 50, 0.18);
   border-radius: 6px;
-  background: #fff;
+  background: var(--panel);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
@@ -4190,7 +4576,7 @@ body.desk-trend .auth-session-bar {
   min-height: 420px;
   border-radius: 12px;
   border: 1px solid rgba(30, 42, 50, 0.12);
-  background: #ffffff;
+  background: var(--panel);
   overflow: hidden;
 }
 .trinity-candle-ohlc-tip {
@@ -4579,7 +4965,7 @@ body.desk-trend .auth-session-bar {
   height: 120px;
   border-radius: 10px;
   border: 1px solid rgba(30, 42, 50, 0.12);
-  background: #ffffff;
+  background: var(--panel);
 }
 .lg-hi { color: #b91c1c; font-weight: 600; }
 .lg-hist { color: #64748b; font-weight: 600; }
@@ -4660,7 +5046,7 @@ body.desk-trend .auth-session-bar {
   padding: 0.15rem 0.3rem;
   border-radius: 6px;
   border: 1px solid rgba(100, 116, 139, 0.35);
-  background: #fff;
+  background: var(--panel);
   color: #334155;
 }
 .signal-sync-body {
@@ -4898,6 +5284,50 @@ button.signal-sync-spark:focus-visible {
   font-size: 0.9rem;
   line-height: 1.45;
   color: #1e293b;
+}
+/* Sync brief modal — full dark surface (do not leave light card + light ink). */
+html[data-theme-resolved="dark"] .signal-sync-brief-backdrop {
+  background: rgba(8, 12, 18, 0.72);
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-modal {
+  background: linear-gradient(165deg, #232936, #1a2030);
+  border-color: rgba(110, 181, 168, 0.28);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-kicker,
+html[data-theme-resolved="dark"] .signal-sync-brief-sec h4 {
+  color: #8fd0c0;
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-head h3 {
+  color: #f2f4f8;
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-lead {
+  color: #c5cad6;
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-close {
+  color: #c5cad6;
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-close:hover {
+  color: #fff;
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-body {
+  border-top-color: rgba(67, 74, 90, 0.75);
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-sec p {
+  color: #e4e7ee;
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-actions .btn-ghost,
+html[data-theme-resolved="dark"] .signal-sync-brief-actions .btn {
+  color: #f2f4f8;
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.06);
+}
+html[data-theme-resolved="dark"] .signal-sync-brief-actions .btn-ghost:hover:not(:disabled),
+html[data-theme-resolved="dark"] .signal-sync-brief-actions .btn:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(143, 208, 192, 0.45);
 }
 .decision-frame {
   margin-top: 0.85rem;
@@ -5426,7 +5856,7 @@ button.signal-sync-spark:focus-visible {
   place-items: center;
   border-radius: 10px;
   border: 1px solid rgba(30, 42, 50, 0.16);
-  background: #fff;
+  background: var(--panel);
   color: #1a2228;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(30, 42, 50, 0.06);
@@ -5486,7 +5916,7 @@ button.signal-sync-spark:focus-visible {
   border-radius: 10px;
   border: 1px solid rgba(30, 42, 50, 0.1);
   overflow: hidden;
-  background: #fff;
+  background: var(--panel);
 }
 .signal-macd {
   height: 120px;
@@ -5531,7 +5961,7 @@ button.signal-sync-spark:focus-visible {
   width: 12px;
   height: 40px;
   margin-top: -20px;
-  background: #fff;
+  background: var(--panel);
   border: 2px solid #0e7490;
   border-radius: 2px;
   cursor: ew-resize;
@@ -5767,7 +6197,7 @@ button.signal-sync-spark:focus-visible {
   position: sticky;
   top: 0.5rem;
   align-self: start;
-  background: #ffffff;
+  background: var(--panel);
   color: #1a2228;
   border-radius: 12px;
   border: 1px solid rgba(30, 42, 50, 0.1);
@@ -5836,7 +6266,7 @@ button.signal-sync-spark:focus-visible {
   font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  background: #ffffff;
+  background: var(--panel);
 }
 .signal-dom-ladder::-webkit-scrollbar {
   width: 10px;
@@ -6136,6 +6566,24 @@ button.signal-sync-spark:focus-visible {
   font-weight: 600;
   color: #5b21b6;
 }
+/* Dark: light-theme ink (#7f1d1d / #14532d) vanishes on dark pane — pastel readable. */
+html[data-theme-resolved="dark"] .signal-impulse-banner {
+  background: rgba(217, 137, 146, 0.16);
+  border-color: rgba(217, 137, 146, 0.4);
+  color: #f0c4c8;
+}
+html[data-theme-resolved="dark"] .signal-impulse-banner.is-spike {
+  background: rgba(110, 181, 168, 0.16);
+  border-color: rgba(110, 181, 168, 0.4);
+  color: #c5e8df;
+}
+html[data-theme-resolved="dark"] .signal-impulse-banner strong {
+  color: inherit;
+  font-weight: 700;
+}
+html[data-theme-resolved="dark"] .signal-impulse-banner em {
+  color: #d4c2f0;
+}
 .signal-guide-btn {
   font-size: 0.82rem;
   padding: 0.35rem 0.7rem;
@@ -6396,7 +6844,7 @@ button.signal-sync-spark:focus-visible {
   max-width: 22rem;
 }
 .trinity-tour-card {
-  background: #fff;
+  background: var(--panel);
   border: 1px solid rgba(30, 42, 50, 0.16);
   border-radius: 12px;
   box-shadow: 0 12px 40px rgba(20, 30, 40, 0.18);
@@ -6588,7 +7036,7 @@ a.signal-tool {
 .charts-pane {
   border: 1px solid rgba(30, 42, 50, 0.12);
   border-radius: 12px;
-  background: #fff;
+  background: var(--panel);
   overflow: hidden;
 }
 .charts-pane.is-active {
@@ -6961,7 +7409,7 @@ a.signal-tool {
 .arb-books {
   margin: 0;
   padding: 0.65rem 0.6rem 0.55rem;
-  background: #ffffff;
+  background: var(--panel);
   color: #1a2228;
   border-radius: 12px;
   border: 1px solid rgba(30, 42, 50, 0.1);
@@ -7039,7 +7487,7 @@ a.signal-tool {
 .arb-row {
   min-height: 18px;
   border-bottom: 1px solid rgba(30, 42, 50, 0.05);
-  background: #ffffff;
+  background: var(--panel);
 }
 .arb-row.arb-ask {
   background: linear-gradient(90deg, rgba(220, 38, 38, 0.03), rgba(220, 38, 38, 0.12));

@@ -1078,21 +1078,39 @@
     }).join("");
   }
 
+  function deskChartTheme() {
+    if (window.TrinityTheme && typeof TrinityTheme.chartColors === "function") {
+      return TrinityTheme.chartColors();
+    }
+    const dark = document.documentElement.getAttribute("data-theme-resolved") === "dark";
+    return {
+      background: dark ? "#1a2030" : "#ffffff",
+      text: dark ? "#c5cad6" : "#1a2228",
+      grid: dark ? "#2a3142" : "#eef1f3",
+      border: dark ? "#3a4254" : "#d5dde2",
+      crosshair: dark ? "rgba(197,202,214,0.35)" : "rgba(30,42,50,0.45)",
+      crosshairLabel: dark ? "#c5cad6" : "#1a2228",
+      up: dark ? "#6eb5a8" : "#16a34a",
+      down: dark ? "#d98992" : "#dc2626"
+    };
+  }
+
   function whiteChartOpts(el, height) {
+    const tc = deskChartTheme();
     return {
       width: el.clientWidth || el.offsetWidth || 600,
       height: height || el.clientHeight || 320,
-      layout: { backgroundColor: "#ffffff", textColor: "#1a2228" },
+      layout: { backgroundColor: tc.background, textColor: tc.text },
       grid: {
-        vertLines: { color: "#eef1f3" },
-        horzLines: { color: "#eef1f3" }
+        vertLines: { color: tc.grid },
+        horzLines: { color: tc.grid }
       },
       crosshair: {
-        vertLine: { color: "rgba(30,42,50,0.45)", labelBackgroundColor: "#1a2228", width: 1 },
-        horzLine: { color: "rgba(30,42,50,0.45)", labelBackgroundColor: "#1a2228", width: 1 }
+        vertLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel, width: 1 },
+        horzLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel, width: 1 }
       },
-      rightPriceScale: { borderColor: "#d5dde2" },
-      timeScale: { borderColor: "#d5dde2", timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border, timeVisible: true, secondsVisible: false },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { axisPressedMouseMove: true, mouseWheel: false, pinch: true }
     };
@@ -1402,6 +1420,22 @@
       refresh().catch(function () {});
     }, POLL_MS);
   }
+
+  document.addEventListener("trinity:theme", function () {
+    const tc = deskChartTheme();
+    const opts = {
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border },
+      crosshair: {
+        vertLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel },
+        horzLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel }
+      }
+    };
+    try { if (chart) chart.applyOptions(opts); } catch (_) {}
+    try { if (legsChart) legsChart.applyOptions(opts); } catch (_) {}
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", bind);

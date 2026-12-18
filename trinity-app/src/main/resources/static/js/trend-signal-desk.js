@@ -4144,14 +4144,15 @@
                       bindChartSlavePanes();
                       return;
                     }
+                    const tc = deskChartTheme();
                     macdChart = LightweightCharts.createChart(el, {
                       width: el.clientWidth || ($("signal-chart") && $("signal-chart").clientWidth) || 600,
                       height: 120,
-                      layout: { backgroundColor: "#ffffff", textColor: "#1a2228" },
-                      grid: { vertLines: { color: "#eef1f3" }, horzLines: { color: "#eef1f3" } },
-                      rightPriceScale: { borderColor: "#d5dde2" },
+                      layout: { backgroundColor: tc.background, textColor: tc.text },
+                      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+                      rightPriceScale: { borderColor: tc.border },
                       timeScale: {
-                        borderColor: "#d5dde2",
+                        borderColor: tc.border,
                         visible: false,
                         rightOffset: currentRightOffset(),
                         barSpacing: 8,
@@ -4558,13 +4559,14 @@
       bindChartSlavePanes();
       return;
     }
+    const tc = deskChartTheme();
     volumeChart = LightweightCharts.createChart(el, {
       width: el.clientWidth,
       height: 120,
-      layout: { backgroundColor: "#ffffff", textColor: "#1a2228" },
-      grid: { vertLines: { color: "#eef1f3" }, horzLines: { color: "#eef1f3" } },
-      rightPriceScale: { borderColor: "#d5dde2" },
-      timeScale: { borderColor: "#d5dde2", visible: false },
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border, visible: false },
       handleScroll: false,
       handleScale: false
     });
@@ -4997,16 +4999,17 @@
       }
       return;
     }
+    const tc = deskChartTheme();
     chart = LightweightCharts.createChart(el, {
       width: el.clientWidth || el.offsetWidth || 600,
       height: Math.max(el.clientHeight || 0, 420),
       layout: {
-        backgroundColor: "#ffffff",
-        textColor: "#1a2228"
+        backgroundColor: tc.background,
+        textColor: tc.text
       },
       grid: {
-        vertLines: { color: "#eef1f3" },
-        horzLines: { color: "#eef1f3" }
+        vertLines: { color: tc.grid },
+        horzLines: { color: tc.grid }
       },
       localization: {
         locale: "ru-RU",
@@ -5017,21 +5020,21 @@
         mode: (window.LightweightCharts && LightweightCharts.CrosshairMode
           ? LightweightCharts.CrosshairMode.Normal : 0),
         vertLine: {
-          color: "rgba(30,42,50,0.45)",
-          labelBackgroundColor: "#1a2228",
+          color: tc.crosshair,
+          labelBackgroundColor: tc.crosshairLabel,
           width: 1,
           style: 0
         },
         horzLine: {
-          color: "rgba(30,42,50,0.45)",
-          labelBackgroundColor: "#1a2228",
+          color: tc.crosshair,
+          labelBackgroundColor: tc.crosshairLabel,
           width: 1,
           style: 0
         }
       },
-      rightPriceScale: { borderColor: "#d5dde2", autoScale: true },
+      rightPriceScale: { borderColor: tc.border, autoScale: true },
       timeScale: {
-        borderColor: "#d5dde2",
+        borderColor: tc.border,
         timeVisible: true,
         secondsVisible: false,
         rightOffset: currentRightOffset(),
@@ -5044,9 +5047,9 @@
     });
     syncPadButtons();
     candleSeries = chart.addCandlestickSeries({
-      upColor: "#16a34a", downColor: "#dc2626",
-      borderUpColor: "#16a34a", borderDownColor: "#dc2626",
-      wickUpColor: "#16a34a", wickDownColor: "#dc2626"
+      upColor: tc.up, downColor: tc.down,
+      borderUpColor: tc.up, borderDownColor: tc.down,
+      wickUpColor: tc.up, wickDownColor: tc.down
     });
     chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
       fitPriceToVisibleCandles();
@@ -5432,6 +5435,50 @@
       paintChartOhlc();
     });
   }
+  function deskChartTheme() {
+    if (window.TrinityTheme && typeof TrinityTheme.chartColors === "function") {
+      return TrinityTheme.chartColors();
+    }
+    const dark = document.documentElement.getAttribute("data-theme-resolved") === "dark";
+    return {
+      background: dark ? "#1a2030" : "#ffffff",
+      text: dark ? "#c5cad6" : "#1a2228",
+      grid: dark ? "#2a3142" : "#eef1f3",
+      border: dark ? "#3a4254" : "#d5dde2",
+      crosshair: dark ? "rgba(197,202,214,0.35)" : "rgba(30,42,50,0.45)",
+      crosshairLabel: dark ? "#c5cad6" : "#1a2228",
+      up: dark ? "#6eb5a8" : "#16a34a",
+      down: dark ? "#d98992" : "#dc2626"
+    };
+  }
+
+  function applyDeskChartTheme() {
+    const tc = deskChartTheme();
+    const opts = {
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border }
+    };
+    try { if (chart) chart.applyOptions(Object.assign({}, opts, {
+      crosshair: {
+        vertLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel },
+        horzLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel }
+      }
+    })); } catch (_) {}
+    try {
+      if (candleSeries) {
+        candleSeries.applyOptions({
+          upColor: tc.up, downColor: tc.down,
+          borderUpColor: tc.up, borderDownColor: tc.down,
+          wickUpColor: tc.up, wickDownColor: tc.down
+        });
+      }
+    } catch (_) {}
+    try { if (macdChart) macdChart.applyOptions(opts); } catch (_) {}
+    try { if (volumeChart) volumeChart.applyOptions(opts); } catch (_) {}
+  }
+
   function livePxFromBook(book) {
     if (!book) return null;
     const bids = book.bids || [];
@@ -7184,6 +7231,9 @@
     }
   });
 
+  document.addEventListener("trinity:theme", function () {
+    applyDeskChartTheme();
+  });
   bootDesk();
   window.addEventListener("resize", scheduleFlushReadToPaper);
   if (typeof ResizeObserver !== "undefined") {
