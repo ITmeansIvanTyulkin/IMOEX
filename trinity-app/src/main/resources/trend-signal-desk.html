@@ -1,5 +1,5 @@
 <section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261218-theme7">
+  <link rel="stylesheet" href="/css/operator.css?v=20261218-micro4">
   <div class="signal-desk-head">
     <div class="signal-desk-head-main">
       <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
@@ -89,10 +89,34 @@
   </div>
   <div class="signal-desk-grid">
     <aside class="signal-desk-read" id="signal-desk-read" aria-label="Анализ рынка">
-      <div class="decision-frame is-idle is-density-brief" id="decision-frame" data-state="idle"
+      <div class="signal-brief is-density-brief is-analytics-lead" id="signal-desk-brief" data-density="brief" aria-live="polite">
+        <p class="signal-brief-title">
+          Сейчас на рынке
+          <span class="signal-brief-density" role="group" aria-label="Детализация рынка">
+            <button type="button" class="signal-brief-density-btn is-active" data-brief-density="brief">кратко</button>
+            <button type="button" class="signal-brief-density-btn" data-brief-density="full">подробно</button>
+          </span>
+        </p>
+        <div class="signal-curtain-board" id="signal-curtain-board" aria-live="polite" hidden>
+          <div class="signal-curtain-board-head">
+            <span class="signal-curtain-kicker">За ширмой · сейчас</span>
+            <span class="signal-curtain-asof meta" id="signal-curtain-asof"></span>
+          </div>
+          <div class="signal-curtain-chips" id="signal-curtain-chips" role="list"></div>
+          <p class="signal-curtain-now" id="signal-curtain-now"></p>
+          <p class="signal-curtain-why meta" id="signal-curtain-why"></p>
+          <p class="signal-curtain-leads meta" id="signal-curtain-leads" hidden></p>
+        </div>
+        <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
+        <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
+        <div class="signal-compliance" id="signal-desk-compliance" aria-label="Чек-лист">
+          <p class="meta" id="signal-compliance-meta">Чек-лист…</p>
+        </div>
+      </div>
+      <div class="decision-frame is-idle is-density-brief is-robot-parallel" id="decision-frame" data-state="idle"
            data-density="brief" hidden data-df-mount="trend">
         <div class="decision-frame-toolbar">
-          <span class="decision-frame-kicker">Почему так</span>
+          <span class="decision-frame-kicker">Робот · параллель</span>
           <span class="decision-frame-state" id="decision-frame-state" hidden></span>
           <div class="decision-frame-density" role="group" aria-label="Детализация">
             <button type="button" class="decision-frame-density-btn is-active" data-df-density="brief">кратко</button>
@@ -112,20 +136,6 @@
         <div class="decision-frame-details" id="decision-frame-details" hidden>
           <p class="decision-frame-details-title">Факты кадра · не тултип свечи</p>
           <ul class="decision-frame-details-list" id="decision-frame-details-list"></ul>
-        </div>
-      </div>
-      <div class="signal-brief is-density-brief" id="signal-desk-brief" data-density="brief" aria-live="polite">
-        <p class="signal-brief-title">
-          Сейчас на рынке
-          <span class="signal-brief-density" role="group" aria-label="Детализация рынка">
-            <button type="button" class="signal-brief-density-btn is-active" data-brief-density="brief">кратко</button>
-            <button type="button" class="signal-brief-density-btn" data-brief-density="full">подробно</button>
-          </span>
-        </p>
-        <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
-        <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
-        <div class="signal-compliance" id="signal-desk-compliance" aria-label="Чек-лист">
-          <p class="meta" id="signal-compliance-meta">Чек-лист…</p>
         </div>
       </div>
       <div class="signal-sync-panel" id="signal-sync-panel" hidden>
@@ -966,6 +976,6 @@
 
 <script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="/js/trinity-fast-boot.js?v=20260921-sess8"></script>
-<script src="/js/trinity-chart-kit.js?v=20261218-trader1"></script>
+<script src="/js/trinity-chart-kit.js?v=20261218-micro4"></script>
 <script src="/js/trinity-decision-frame.js?v=20261218-instrade2"></script>
-<script src="/js/trend-signal-desk.js?v=20261218-theme4"></script>
+<script src="/js/trend-signal-desk.js?v=20261218-micro4"></script>

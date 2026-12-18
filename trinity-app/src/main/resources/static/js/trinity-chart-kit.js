@@ -3296,6 +3296,8 @@
     let fpByTime = {};
     let showProfile = false;
     let showClusters = false;
+    /** Live curtain marks: absorb / iceberg at price with optional delta & lots. */
+    let microMarks = null;
     let fpTool = false;
     let fpFrom = null;
     let fpTo = null;
@@ -3770,23 +3772,41 @@
         col.className = "charts-cluster-col" + (fromTape ? "" : " is-ohlc");
         col.style.left = (x - colW / 2) + "px";
         col.style.width = colW + "px";
+        const absorbPx = microMarks && isFinite(Number(microMarks.absorbPx))
+          ? Number(microMarks.absorbPx) : null;
+        const icePx = microMarks && isFinite(Number(microMarks.icePx))
+          ? Number(microMarks.icePx) : null;
+        const markTol = Math.max(pointSize * 1.5, 0.015);
         use.forEach(function (b) {
           const tot = b.buy + b.sell;
           const delta = b.buy - b.sell;
           const buyN = Math.round(b.buy);
           const sellN = Math.round(b.sell);
+          const px = Number(b.price);
+          const isAbsorb = absorbPx != null && Math.abs(px - absorbPx) <= markTol;
+          const isIce = !isAbsorb && icePx != null && Math.abs(px - icePx) <= markTol;
           const cell = document.createElement("div");
           cell.className = "charts-cluster-cell"
             + (delta > tot * 0.08 ? " is-buy" : delta < -tot * 0.08 ? " is-sell" : " is-even")
             + (b === poc ? " is-poc" : "")
-            + (fromTape ? "" : " is-ohlc");
+            + (fromTape ? "" : " is-ohlc")
+            + (isAbsorb ? " is-absorb" : "")
+            + (isIce ? " is-iceberg" : "");
           cell.style.top = (b.y - tickH / 2) + "px";
-          cell.style.height = tickH + "px";
+          cell.style.height = (isAbsorb || isIce ? Math.max(tickH, 15) : tickH) + "px";
           cell.style.opacity = String(0.62 + 0.38 * (tot / maxV));
           cell.title = Number(b.price).toFixed(2)
             + " sell " + sellN + " × buy " + buyN
-            + (fromTape ? "" : " · по свече");
-          if (showPair) {
+            + " · Δ" + (delta >= 0 ? "+" : "") + Math.round(delta)
+            + (fromTape ? "" : " · по свече")
+            + (isAbsorb ? " · поглощение" : "")
+            + (isIce ? " · айсберг" : "");
+          if (isAbsorb && (showPair || showTot)) {
+            const dLab = (delta >= 0 ? "+" : "") + fmtClusterVol(Math.round(delta));
+            cell.innerHTML = "<span class=\"t\">Δ" + dLab + "</span>"
+              + "<span class=\"x\">·</span>"
+              + "<span class=\"t\">" + fmtClusterVol(buyN + sellN) + "л</span>";
+          } else if (showPair) {
             cell.innerHTML = "<span class=\"s\">" + fmtClusterVol(sellN) + "</span>"
               + "<span class=\"x\">×</span>"
               + "<span class=\"b\">" + fmtClusterVol(buyN) + "</span>";
@@ -3808,6 +3828,170 @@
         miss.className = "charts-flow-miss";
         miss.textContent = Object.keys(fpByTime).length ? "приблизьте" : "нет ленты";
         ov.appendChild(miss);
+      }
+    }
+
+    /** Always-on price rails for absorption / iceberg / spoof + whale dots + edge flash. */
+    function layoutMicroMarks() {
+      const ov = ensureOv("charts-micro-overlay");
+      ov.innerHTML = "";
+      const whales = (microMarks && Array.isArray(microMarks.whales)) ? microMarks.whales : [];
+      const flash = microMarks && microMarks.flash && typeof microMarks.flash === "object"
+        ? microMarks.flash : null;
+      const flashLive = !!(flash && flash.until && Date.now() < Number(flash.until));
+      const has = !!(microMarks && (
+        isFinite(Number(microMarks.absorbPx))
+        || isFinite(Number(microMarks.icePx))
+        || isFinite(Number(microMarks.pulledPx))
+        || whales.length
+        || flashLive
+      ));
+      ov.hidden = !has;
+      if (!has || !series) return;
+      const marks = [];
+      if (isFinite(Number(microMarks.absorbPx))) {
+        marks.push({
+          kind: "absorb",
+          px: Number(microMarks.absorbPx),
+          side: microMarks.absorbSide || "",
+          lots: microMarks.absorbLots,
+          delta: microMarks.absorbDelta
+        });
+      }
+      if (isFinite(Number(microMarks.icePx))) {
+        marks.push({
+          kind: "iceberg",
+          px: Number(microMarks.icePx),
+          side: microMarks.iceSide || "",
+          lots: microMarks.iceLots,
+          delta: null
+        });
+      }
+      if (isFinite(Number(microMarks.pulledPx))) {
+        marks.push({
+          kind: "pulled",
+          px: Number(microMarks.pulledPx),
+          side: microMarks.pulledSide || "",
+          lots: null,
+          delta: null
+        });
+      }
+      // Place labels with collision avoidance: rails stay on true price, badges stack.
+      const LABEL_H = 22;
+      const MIN_GAP = 24;
+      const placed = [];
+      marks.forEach(function (m) {
+        let y = null;
+        try { y = series.priceToCoordinate(m.px); } catch (_) {}
+        if (y == null || !isFinite(y)) return;
+        m._railY = y;
+        let labelY = y - 10;
+        let guard = 0;
+        while (guard < 8) {
+          let hit = null;
+          for (let i = 0; i < placed.length; i++) {
+            if (Math.abs(labelY - placed[i]) < MIN_GAP) {
+              hit = placed[i];
+              break;
+            }
+          }
+          if (hit == null) break;
+          labelY = hit + MIN_GAP;
+          guard += 1;
+        }
+        m._labelY = labelY;
+        placed.push(labelY);
+      });
+      marks.forEach(function (m) {
+        if (m._railY == null) return;
+        const rail = document.createElement("div");
+        rail.className = "charts-micro-rail is-" + m.kind;
+        rail.style.top = m._railY + "px";
+        ov.appendChild(rail);
+        const row = document.createElement("div");
+        row.className = "charts-micro-mark is-" + m.kind
+          + (Math.abs(m._labelY - (m._railY - 10)) > 2 ? " is-offset" : "");
+        row.style.top = m._labelY + "px";
+        let txt;
+        if (m.kind === "pulled") {
+          txt = "СПУФ · сняли " + m.px.toFixed(2);
+          if (m.side === "BUY" || m.side === "BID") txt += " · bid";
+          else if (m.side === "SELL" || m.side === "ASK") txt += " · ask";
+        } else {
+          txt = (m.kind === "absorb" ? "ПОГЛОЩЕНИЕ" : "АЙСБЕРГ")
+            + " " + m.px.toFixed(2);
+          if (m.side === "BUY" || m.side === "BID") txt += " · спрос";
+          else if (m.side === "SELL" || m.side === "ASK") txt += " · предл.";
+          if (m.delta != null && isFinite(Number(m.delta))) {
+            const d = Math.round(Number(m.delta));
+            txt += " · Δ" + (d >= 0 ? "+" : "") + d;
+          }
+          if (m.lots != null && isFinite(Number(m.lots))) {
+            txt += " · " + Math.round(Number(m.lots)) + "л";
+          }
+        }
+        row.textContent = txt;
+        if (Math.abs(m._labelY - (m._railY - 10)) > 2) {
+          const stub = document.createElement("i");
+          stub.className = "charts-micro-stub is-" + m.kind;
+          stub.style.top = Math.min(m._railY, m._labelY + LABEL_H / 2) + "px";
+          stub.style.height = Math.max(4, Math.abs(m._railY - (m._labelY + LABEL_H / 2))) + "px";
+          ov.appendChild(stub);
+        }
+        ov.appendChild(row);
+      });
+      // Whale prints: labeled chips on the right (readable without hover).
+      const whalePlaced = [];
+      whales.slice(0, 2).forEach(function (w) {
+        if (!w || !isFinite(Number(w.px))) return;
+        let y = null;
+        try { y = series.priceToCoordinate(Number(w.px)); } catch (_) {}
+        if (y == null || !isFinite(y)) return;
+        let labelY = y - 10;
+        let guard = 0;
+        while (guard < 6) {
+          let hit = null;
+          for (let i = 0; i < whalePlaced.length; i++) {
+            if (Math.abs(labelY - whalePlaced[i]) < MIN_GAP) {
+              hit = whalePlaced[i];
+              break;
+            }
+          }
+          if (hit == null) break;
+          labelY = hit + MIN_GAP;
+          guard += 1;
+        }
+        whalePlaced.push(labelY);
+        const side = String(w.side || "").toUpperCase();
+        const sell = side === "SELL" || side === "ASK";
+        const lots = Number(w.lots);
+        const rail = document.createElement("div");
+        rail.className = "charts-micro-rail is-whale " + (sell ? "is-sell" : "is-buy");
+        rail.style.top = y + "px";
+        ov.appendChild(rail);
+        const chip = document.createElement("div");
+        chip.className = "charts-micro-mark is-whale " + (sell ? "is-sell" : "is-buy")
+          + (Math.abs(labelY - (y - 10)) > 2 ? " is-offset" : "");
+        chip.style.top = labelY + "px";
+        let txt = "КИТ " + Number(w.px).toFixed(2);
+        if (isFinite(lots)) txt += " · " + Math.round(lots) + "л";
+        txt += sell ? " · продажа" : " · покупка";
+        chip.textContent = txt;
+        chip.title = txt;
+        ov.appendChild(chip);
+      });
+      if (flashLive) {
+        const kinds = Array.isArray(flash.kinds) ? flash.kinds : [];
+        const bits = [];
+        if (kinds.indexOf("iceberg") >= 0) bits.push("айсберг");
+        if (kinds.indexOf("absorb") >= 0) bits.push("поглощение");
+        if (kinds.indexOf("pulled") >= 0) bits.push("спуф");
+        if (bits.length) {
+          const toast = document.createElement("div");
+          toast.className = "charts-micro-flash";
+          toast.textContent = "Вспышка · " + bits.join(" + ");
+          ov.appendChild(toast);
+        }
       }
     }
 
@@ -3981,6 +4165,7 @@
     function layoutNow() {
       layoutProfile();
       layoutClusters();
+      layoutMicroMarks();
       layoutFootprint();
       host.classList.toggle("is-fp-tool", !!fpTool);
     }
@@ -4055,6 +4240,11 @@
         onChange();
       },
       getShowClusters: function () { return showClusters; },
+      setMicroMarks: function (marks) {
+        microMarks = marks && typeof marks === "object" ? marks : null;
+        layoutNow();
+      },
+      getMicroMarks: function () { return microMarks; },
       setFpTool: function (on) {
         fpTool = !!on;
         if (!fpTool) {
@@ -4128,7 +4318,7 @@
       },
       destroy: function () {
         host.classList.remove("is-clusters", "is-session-profile", "is-fp-tool");
-        ["charts-flow-profile", "charts-cluster-overlay", "charts-fp-overlay"].forEach(function (cls) {
+        ["charts-flow-profile", "charts-cluster-overlay", "charts-micro-overlay", "charts-fp-overlay"].forEach(function (cls) {
           const el = host.querySelector("." + cls);
           if (el && el.parentNode) el.parentNode.removeChild(el);
         });

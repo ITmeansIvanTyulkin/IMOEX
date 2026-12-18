@@ -28,6 +28,14 @@ public interface MarketDataFeed {
     }
 
     /**
+     * In-memory ring of recent books for one instrument (tick/change sampled).
+     * Empty until a live feed implements it — denser than minute DOM archive.
+     */
+    default List<DomBook> recentBookRing(String instrumentId, int max) {
+        return List.of();
+    }
+
+    /**
      * Recent tape prints for VAP / zone building. Empty until stream fills a buffer.
      */
     default List<TradePrint> recentTrades(String instrumentId) {
