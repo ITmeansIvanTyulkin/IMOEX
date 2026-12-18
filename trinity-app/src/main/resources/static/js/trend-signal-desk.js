@@ -461,6 +461,67 @@
       seekChartToBarIso(btn.getAttribute("data-sync-at"), meta);
       openSyncBrief(btn.getAttribute("data-sync-at"), meta);
     });
+    const sparksHost = $("signal-sync-sparks");
+    if (sparksHost && !sparksHost._syncSparkBound) {
+      sparksHost._syncSparkBound = true;
+      sparksHost.addEventListener("click", function (ev) {
+        const card = ev.target && ev.target.closest
+          ? ev.target.closest("[data-sync-peer].signal-sync-spark")
+          : null;
+        if (!card) return;
+        openSyncBriefForPeer(card.getAttribute("data-sync-peer") || "");
+      });
+    }
+  }
+
+  /** Latest sync event for a spark peer → same modal as list row. */
+  function pickSyncEventForPeer(peer) {
+    const want = String(peer || "").trim().toUpperCase();
+    if (!want) return null;
+    const events = (syncContextCache && syncContextCache.events) || [];
+    let best = null;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      if (!e) continue;
+      const p = String(e.peer || "").trim().toUpperCase();
+      if (p !== want && p.indexOf(want) < 0 && want.indexOf(p) < 0) continue;
+      if (!best) {
+        best = e;
+        continue;
+      }
+      const a = !!e.anomaly;
+      const b = !!best.anomaly;
+      if (a && !b) {
+        best = e;
+        continue;
+      }
+      if (a === b) {
+        const ta = String(e.at || "");
+        const tb = String(best.at || "");
+        if (ta > tb) best = e;
+      }
+    }
+    return best;
+  }
+
+  function openSyncBriefForPeer(peer) {
+    const e = pickSyncEventForPeer(peer);
+    const meta = e
+      ? {
+          text: e.text || "",
+          peer: e.peer || peer || "",
+          kind: e.kind || "",
+          anomaly: !!e.anomaly
+        }
+      : {
+          text: peer ? ("Контекст · " + peer) : "Контекст peers",
+          peer: peer || "",
+          kind: "",
+          anomaly: false
+        };
+    const at = (e && e.at) || "";
+    if (at) seekChartToBarIso(at, meta);
+    openSyncBrief(at, meta);
   }
 
   let syncBriefBound = false;
@@ -1205,14 +1266,16 @@
       const up = day == null ? null : day > 0;
       const dayLbl = day == null ? "—" : ((day > 0 ? "+" : "") + day + " пт");
       const dayCls = day == null ? "" : (day > 0 ? " is-up" : (day < 0 ? " is-down" : ""));
-      return "<article class='signal-sync-spark" + dayCls + "'>"
+      return "<button type='button' class='signal-sync-spark" + dayCls + "'"
+        + " data-sync-peer='" + escHtml(peer) + "'"
+        + " title='Разбор контекста · " + escHtml(peer) + "'>"
         + "<header class='signal-sync-spark-head'>"
         + "<span class='signal-sync-spark-peer'>" + escHtml(peer) + "</span>"
         + "<span class='signal-sync-spark-day'>" + escHtml(dayLbl) + "</span>"
         + "</header>"
         + sparklineSvg(s && s.closes, up)
         + "<p class='signal-sync-spark-secid'>" + escHtml((s && s.secid) || "") + "</p>"
-        + "</article>";
+        + "</button>";
     }).join("");
   }
 

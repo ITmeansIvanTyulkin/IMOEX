@@ -4686,6 +4686,21 @@ body.desk-trend .auth-session-bar {
   border: 1px solid rgba(100, 116, 139, 0.22);
   background: rgba(255, 255, 255, 0.55);
   min-width: 0;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+button.signal-sync-spark:hover,
+button.signal-sync-spark:focus-visible {
+  border-color: rgba(196, 163, 90, 0.55);
+  background: rgba(255, 255, 255, 0.92);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(196, 163, 90, 0.22);
 }
 .signal-sync-spark.is-up {
   border-color: rgba(15, 118, 110, 0.28);
