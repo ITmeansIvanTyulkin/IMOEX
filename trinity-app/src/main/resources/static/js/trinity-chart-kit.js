@@ -2754,6 +2754,9 @@
         return;
       }
       selectObject(null);
+      if (typeof opts.onIdleClick === "function") {
+        try { opts.onIdleClick(param); } catch (_) {}
+      }
     }
 
     function onCrosshairMove(param) {

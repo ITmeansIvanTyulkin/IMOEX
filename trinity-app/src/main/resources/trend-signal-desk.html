@@ -1,5 +1,5 @@
 <section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261218-micro4">
+  <link rel="stylesheet" href="/css/operator.css?v=20261219-manual1">
   <div class="signal-desk-head">
     <div class="signal-desk-head-main">
       <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
@@ -57,13 +57,13 @@
       </div>
       <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="range-auto-wrap" hidden>
         <span class="k">Исполнение</span>
-        <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: робот ведёт журнал песочницы.">
+        <label class="mode-switch is-signal" title="Ручная торговля: пульт песочницы. Авто: робот ведёт журнал песочницы.">
           <span class="mode-switch-label">Ручная</span>
           <input type="checkbox" id="desk-range-auto-execution" role="switch" aria-checked="false" disabled>
           <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
           <span class="mode-switch-label">Авто</span>
         </label>
-        <p class="strategy-mode-hint" id="range-mode-hint" hidden>Ручная: без заявок</p>
+        <p class="strategy-mode-hint" id="range-mode-hint" hidden>Ручная: пульт песочницы</p>
       </div>
       <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="positional-auto-wrap" hidden>
         <span class="k">Исполнение</span>
@@ -77,13 +77,13 @@
       </div>
       <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="brm-auto-wrap" hidden>
         <span class="k">Исполнение</span>
-        <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: BRM пишет решения и сделки в журнал и research-corpus.">
+        <label class="mode-switch is-signal" title="Ручная торговля: пульт песочницы. Авто: BRM пишет решения и сделки в журнал и research-corpus.">
           <span class="mode-switch-label">Ручная</span>
           <input type="checkbox" id="desk-brm-auto-execution" role="switch" aria-checked="false" disabled>
           <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
           <span class="mode-switch-label">Авто</span>
         </label>
-        <p class="strategy-mode-hint" id="brm-mode-hint" hidden>Ручная: без заявок</p>
+        <p class="strategy-mode-hint" id="brm-mode-hint" hidden>Ручная: пульт песочницы</p>
       </div>
     </div>
   </div>
@@ -106,6 +106,26 @@
           <p class="signal-curtain-now" id="signal-curtain-now"></p>
           <p class="signal-curtain-why meta" id="signal-curtain-why"></p>
           <p class="signal-curtain-leads meta" id="signal-curtain-leads" hidden></p>
+          <div class="signal-curtain-history" id="signal-curtain-history" hidden>
+            <p class="signal-curtain-history-kicker">История носителя</p>
+            <ul class="signal-curtain-history-list" id="signal-curtain-history-list"></ul>
+          </div>
+          <div class="signal-curtain-prefs" id="signal-curtain-prefs">
+            <div class="signal-curtain-prefs-row" role="group" aria-label="Метки на графике">
+              <span class="signal-curtain-prefs-label">график</span>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="iceberg" checked> айсберг</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="absorb" checked> поглощение</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="pulled" checked> спуф</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="whale" checked> кит</label>
+            </div>
+            <div class="signal-curtain-prefs-row" role="group" aria-label="Алерты вспышек">
+              <span class="signal-curtain-prefs-label">алерт</span>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="iceberg" checked> айсберг</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="absorb" checked> поглощение</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="pulled" checked> спуф</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="native"> браузер</label>
+            </div>
+          </div>
         </div>
         <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
         <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
@@ -814,6 +834,7 @@
           <li>«Робот · …» — почему ждёт или пропускает, ветер, фаза, касание.</li>
           <li>График: ENTRY / SL / TP — у открытой позиции или у actionable-плана.</li>
           <li>Стакан — контекст, не отдельный сигнал «купить потому что толпа».</li>
+          <li>В режиме «Ручная» клик по цене стакана или графика открывает пульт песочницы. Брокер этот пульт не вызывает.</li>
           <li>Решение входить и размер — за вами.</li>
         </ol>
         <p class="signal-guide-note">
@@ -976,6 +997,41 @@
 
 <script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="/js/trinity-fast-boot.js?v=20260921-sess8"></script>
-<script src="/js/trinity-chart-kit.js?v=20261218-micro4"></script>
+<div class="manual-ticket" id="manual-ticket" hidden>
+  <div class="manual-ticket-card" role="dialog" aria-modal="true" aria-labelledby="manual-ticket-title">
+    <div class="manual-ticket-head">
+      <div>
+        <p class="manual-ticket-kicker">Пульт · песочница</p>
+        <h3 id="manual-ticket-title">Приказ</h3>
+      </div>
+      <button type="button" class="btn btn-ghost btn-xs" id="manual-ticket-close" aria-label="Закрыть">Закрыть</button>
+    </div>
+    <p class="manual-ticket-note" id="manual-ticket-note">Брокер не вызывается. Исполнение только в бумажном журнале.</p>
+    <p class="manual-ticket-state" id="manual-ticket-state"></p>
+    <div class="manual-ticket-sides" role="group" aria-label="Сторона">
+      <button type="button" class="manual-ticket-side is-buy" data-side="BUY">Покупка</button>
+      <button type="button" class="manual-ticket-side is-sell" data-side="SELL">Продажа</button>
+    </div>
+    <div class="manual-ticket-types" role="group" aria-label="Тип">
+      <button type="button" class="manual-ticket-type is-on" data-type="LIMIT">Лимит</button>
+      <button type="button" class="manual-ticket-type" data-type="MARKET">Рынок</button>
+    </div>
+    <label class="manual-ticket-field">Цена
+      <input id="manual-ticket-price" type="number" step="0.01" min="0">
+    </label>
+    <label class="manual-ticket-field">Лоты
+      <input id="manual-ticket-qty" type="number" step="1" min="1" max="50" value="1">
+    </label>
+    <p class="manual-ticket-confirm" id="manual-ticket-confirm" hidden></p>
+    <p class="manual-ticket-error" id="manual-ticket-error" hidden></p>
+    <div class="manual-ticket-actions">
+      <button type="button" class="btn btn-primary" id="manual-ticket-submit">Проверить</button>
+      <button type="button" class="btn btn-ghost" id="manual-ticket-cancel-order" hidden>Снять лимит</button>
+      <button type="button" class="btn btn-ghost" id="manual-ticket-flatten" hidden>Закрыть позицию</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/trinity-chart-kit.js?v=20261219-manual1"></script>
 <script src="/js/trinity-decision-frame.js?v=20261218-instrade2"></script>
-<script src="/js/trend-signal-desk.js?v=20261218-micro4"></script>
+<script src="/js/trend-signal-desk.js?v=20261219-manual1"></script>

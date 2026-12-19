@@ -1490,10 +1490,230 @@
     return (data && data.curtain) || sit.curtain || hunt.curtain || null;
   }
 
+  const CURTAIN_FILTER_KEY = "trinity.curtain.filters";
+  const CURTAIN_ALERT_KEY = "trinity.curtain.alerts";
+  const CURTAIN_HIST_CAP = 40;
+  const CURTAIN_HIST_SHOW = 12;
+  let curtainPrefsBound = false;
   let microEdgePrev = { ice: false, absorb: false, pulled: false };
   let microEdgeReady = false;
   let microFlashTimer = 0;
   let microFlashState = null;
+  let curtainHistPrev = null;
+  let curtainHistInst = "";
+
+  function defaultCurtainFilters() {
+    return { iceberg: true, absorb: true, pulled: true, whale: true };
+  }
+
+  function defaultCurtainAlerts() {
+    return { iceberg: true, absorb: true, pulled: true, native: false };
+  }
+
+  function loadCurtainFilters() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CURTAIN_FILTER_KEY) || "null");
+      if (!raw || typeof raw !== "object") return defaultCurtainFilters();
+      return Object.assign(defaultCurtainFilters(), {
+        iceberg: raw.iceberg !== false,
+        absorb: raw.absorb !== false,
+        pulled: raw.pulled !== false,
+        whale: raw.whale !== false
+      });
+    } catch (_) {
+      return defaultCurtainFilters();
+    }
+  }
+
+  function saveCurtainFilters(f) {
+    try { localStorage.setItem(CURTAIN_FILTER_KEY, JSON.stringify(f)); } catch (_) {}
+  }
+
+  function loadCurtainAlerts() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CURTAIN_ALERT_KEY) || "null");
+      if (!raw || typeof raw !== "object") return defaultCurtainAlerts();
+      return Object.assign(defaultCurtainAlerts(), {
+        iceberg: raw.iceberg !== false,
+        absorb: raw.absorb !== false,
+        pulled: raw.pulled !== false,
+        native: !!raw.native
+      });
+    } catch (_) {
+      return defaultCurtainAlerts();
+    }
+  }
+
+  function saveCurtainAlerts(a) {
+    try { localStorage.setItem(CURTAIN_ALERT_KEY, JSON.stringify(a)); } catch (_) {}
+  }
+
+  function curtainHistKey(inst) {
+    const id = String(inst || lastDeskInstrument || "BR").trim().toUpperCase() || "BR";
+    return "trinity.curtain.history." + id;
+  }
+
+  function loadCurtainHistory(inst) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(curtainHistKey(inst)) || "[]");
+      return Array.isArray(raw) ? raw.slice(-CURTAIN_HIST_CAP) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCurtainHistory(inst, rows) {
+    try {
+      localStorage.setItem(curtainHistKey(inst), JSON.stringify((rows || []).slice(-CURTAIN_HIST_CAP)));
+    } catch (_) {}
+  }
+
+  function carrierRu(c) {
+    const v = String(c || "").toUpperCase();
+    if (v === "BUYER") return "покупатель";
+    if (v === "SELLER") return "продавец";
+    if (v === "MIXED") return "смешанный";
+    return "тихо";
+  }
+
+  function bindCurtainPrefs() {
+    if (curtainPrefsBound) return;
+    const root = $("signal-curtain-prefs");
+    if (!root) return;
+    curtainPrefsBound = true;
+    const filters = loadCurtainFilters();
+    const alerts = loadCurtainAlerts();
+    root.querySelectorAll("[data-curtain-filter]").forEach(function (inp) {
+      const k = inp.getAttribute("data-curtain-filter");
+      if (k && filters[k] != null) inp.checked = !!filters[k];
+    });
+    root.querySelectorAll("[data-curtain-alert]").forEach(function (inp) {
+      const k = inp.getAttribute("data-curtain-alert");
+      if (k && alerts[k] != null) inp.checked = !!alerts[k];
+    });
+    root.addEventListener("change", function (ev) {
+      const t = ev.target;
+      if (!t || !t.getAttribute) return;
+      const fk = t.getAttribute("data-curtain-filter");
+      if (fk) {
+        const next = loadCurtainFilters();
+        next[fk] = !!t.checked;
+        saveCurtainFilters(next);
+        if (lastDeskSnapshot) syncChartMicroMarks(lastDeskSnapshot);
+        return;
+      }
+      const ak = t.getAttribute("data-curtain-alert");
+      if (ak) {
+        const next = loadCurtainAlerts();
+        next[ak] = !!t.checked;
+        if (ak === "native" && next.native && typeof Notification !== "undefined"
+            && Notification.permission === "default") {
+          try { Notification.requestPermission(); } catch (_) {}
+        }
+        saveCurtainAlerts(next);
+      }
+    });
+  }
+
+  function maybeCurtainNativeNotify(kinds, curtain) {
+    const alerts = loadCurtainAlerts();
+    if (!alerts.native) return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const bits = [];
+    if (kinds.indexOf("iceberg") >= 0 && alerts.iceberg) bits.push("айсберг");
+    if (kinds.indexOf("absorb") >= 0 && alerts.absorb) bits.push("поглощение");
+    if (kinds.indexOf("pulled") >= 0 && alerts.pulled) bits.push("спуф");
+    if (!bits.length) return;
+    const px = curtain && (curtain.wallPrice || curtain.absorptionPrice);
+    const body = bits.join(" + ")
+      + (px != null && isFinite(Number(px)) ? (" · " + Number(px).toFixed(2)) : "")
+      + " · " + (lastDeskInstrument || "BR");
+    try {
+      new Notification("За ширмой · вспышка", {
+        body: body,
+        tag: "curtain-flash-" + bits.join("-"),
+        requireInteraction: false
+      });
+    } catch (_) {}
+  }
+
+  function pushCurtainHistory(data, curtain) {
+    if (!curtain || typeof curtain !== "object") return;
+    const inst = String((data && data.instrument) || lastDeskInstrument || "").trim().toUpperCase();
+    if (!inst) return;
+    if (inst !== curtainHistInst) {
+      curtainHistInst = inst;
+      curtainHistPrev = null;
+    }
+    const wall = String(curtain.wall || "NONE").toUpperCase();
+    const carrier = String(curtain.carrier || "QUIET").toUpperCase();
+    const ice = !!curtain.icebergSuspect;
+    const absorb = !!curtain.absorption;
+    const pulled = wall === "PULLED";
+    const px = ice && finitePrice(curtain.wallPrice) ? Number(curtain.wallPrice)
+      : (absorb && finitePrice(curtain.absorptionPrice) ? Number(curtain.absorptionPrice)
+        : (pulled && finitePrice(curtain.wallPrice) ? Number(curtain.wallPrice) : null));
+    const sig = [carrier, ice ? "1" : "0", absorb ? "1" : "0", pulled ? "1" : "0",
+      px != null ? px.toFixed(2) : ""].join("|");
+    if (curtainHistPrev === sig) {
+      paintCurtainHistory(inst);
+      return;
+    }
+    const prev = curtainHistPrev;
+    curtainHistPrev = sig;
+    if (prev == null) {
+      // Seed without writing a row on first sight.
+      paintCurtainHistory(inst);
+      return;
+    }
+    const now = new Date();
+    const tLabel = now.toLocaleTimeString("ru-RU", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow"
+    });
+    const parts = [carrierRu(carrier)];
+    if (ice) {
+      parts.push("айсберг" + (px != null ? (" " + px.toFixed(2)) : ""));
+    }
+    if (absorb) {
+      parts.push("поглощение" + (finitePrice(curtain.absorptionPrice)
+        ? (" " + Number(curtain.absorptionPrice).toFixed(2)) : ""));
+    }
+    if (pulled) parts.push("спуф · сняли");
+    const row = {
+      t: now.toISOString(),
+      tLabel: tLabel,
+      text: parts.join(" · "),
+      carrier: carrier,
+      ice: ice,
+      absorb: absorb,
+      pulled: pulled,
+      px: px
+    };
+    const rows = loadCurtainHistory(inst);
+    rows.push(row);
+    saveCurtainHistory(inst, rows);
+    paintCurtainHistory(inst);
+  }
+
+  function paintCurtainHistory(inst) {
+    const wrap = $("signal-curtain-history");
+    const list = $("signal-curtain-history-list");
+    if (!wrap || !list) return;
+    const rows = loadCurtainHistory(inst || curtainHistInst || lastDeskInstrument).slice(-CURTAIN_HIST_SHOW).reverse();
+    if (!rows.length) {
+      wrap.hidden = true;
+      list.innerHTML = "";
+      return;
+    }
+    wrap.hidden = false;
+    list.innerHTML = rows.map(function (r) {
+      const cls = r.ice ? "is-iceberg" : (r.absorb ? "is-absorb" : (r.pulled ? "is-pulled" : "is-carrier"));
+      return "<li class=\"signal-curtain-history-item " + cls + "\">"
+        + "<span class=\"signal-curtain-history-time\">" + escHtml(r.tLabel || "") + "</span>"
+        + "<span class=\"signal-curtain-history-text\">" + escHtml(r.text || "") + "</span>"
+        + "</li>";
+    }).join("");
+  }
 
   function shelfBandForMicro(data) {
     const plan = (data && data.plan) || {};
@@ -1595,19 +1815,28 @@
         if (b) pulledPx = (b.lo + b.hi) / 2;
       }
     }
-    const rising = [];
+    const filters = loadCurtainFilters();
+    const alertPrefs = loadCurtainAlerts();
+    const risingRaw = [];
     if (!microEdgeReady) {
       // First paint: seed edges, do not toast already-live states.
       microEdgeReady = true;
     } else {
-      if (iceOn && !microEdgePrev.ice) rising.push("iceberg");
-      if (absOn && !microEdgePrev.absorb) rising.push("absorb");
-      if (pulledOn && !microEdgePrev.pulled) rising.push("pulled");
+      if (iceOn && !microEdgePrev.ice) risingRaw.push("iceberg");
+      if (absOn && !microEdgePrev.absorb) risingRaw.push("absorb");
+      if (pulledOn && !microEdgePrev.pulled) risingRaw.push("pulled");
     }
     microEdgePrev = { ice: iceOn, absorb: absOn, pulled: pulledOn };
+    const rising = risingRaw.filter(function (k) {
+      if (k === "iceberg") return !!alertPrefs.iceberg;
+      if (k === "absorb") return !!alertPrefs.absorb;
+      if (k === "pulled") return !!alertPrefs.pulled;
+      return false;
+    });
     if (rising.length) {
       const until = Date.now() + 4500;
       microFlashState = { kinds: rising, until: until };
+      maybeCurtainNativeNotify(rising, curtain);
       if (microFlashTimer) clearTimeout(microFlashTimer);
       microFlashTimer = setTimeout(function () {
         microFlashState = null;
@@ -1617,22 +1846,29 @@
     } else if (microFlashState && Date.now() >= Number(microFlashState.until)) {
       microFlashState = null;
     }
-    const whales = pickWhaleDots(data);
+    const whalesAll = pickWhaleDots(data);
+    const whales = filters.whale ? whalesAll : [];
+    const showIce = iceOn && filters.iceberg;
+    const showAbs = absOn && filters.absorb;
+    const showPulled = pulledOn && filters.pulled && pulledPx != null;
+    const flashLive = !!(microFlashState && microFlashState.until
+      && Date.now() < Number(microFlashState.until)
+      && microFlashState.kinds && microFlashState.kinds.length);
     const marks = {
-      absorbPx: absOn ? Number(curtain.absorptionPrice) : null,
+      absorbPx: showAbs ? Number(curtain.absorptionPrice) : null,
       absorbSide: curtain.absorptionSide || null,
-      absorbLots: absOn && absorbLots != null && isFinite(absorbLots) ? absorbLots : null,
-      absorbDelta: absOn && isFinite(delta) ? delta : null,
-      icePx: iceOn ? Number(curtain.wallPrice) : null,
+      absorbLots: showAbs && absorbLots != null && isFinite(absorbLots) ? absorbLots : null,
+      absorbDelta: showAbs && isFinite(delta) ? delta : null,
+      icePx: showIce ? Number(curtain.wallPrice) : null,
       iceSide: curtain.wallSide || null,
-      iceLots: iceOn && curtain.wallLots != null ? Number(curtain.wallLots) : null,
-      pulledPx: pulledPx,
-      pulledSide: pulledOn ? (curtain.wallSide || null) : null,
+      iceLots: showIce && curtain.wallLots != null ? Number(curtain.wallLots) : null,
+      pulledPx: showPulled ? pulledPx : null,
+      pulledSide: showPulled ? (curtain.wallSide || null) : null,
       whales: whales,
-      flash: microFlashState
+      flash: flashLive ? microFlashState : null
     };
     if (marks.absorbPx == null && marks.icePx == null && marks.pulledPx == null
-        && !(whales && whales.length) && !microFlashState) {
+        && !(whales && whales.length) && !flashLive) {
       chartFlow.setMicroMarks(null);
       return;
     }
@@ -1642,6 +1878,7 @@
   function paintCurtainBoard(data) {
     const board = $("signal-curtain-board");
     if (!board) return;
+    bindCurtainPrefs();
     const curtain = curtainBag(data);
     const sit = (data && data.situation) || {};
     syncChartMicroMarks(data);
@@ -1752,6 +1989,7 @@
       leadsEl.textContent = lead;
       leadsEl.hidden = !lead;
     }
+    pushCurtainHistory(data, curtain);
   }
 
   function paintBriefHero(data) {
@@ -1776,8 +2014,13 @@
     if (!lead) {
       hero.hidden = true;
       hero.innerHTML = "";
+      hero.classList.remove("is-entry-open");
       return;
     }
+    const entryOpen = String(c.verdict || "") === "Вход открыт"
+      || sit.posture === "WAITING_FILL"
+      || (!!data && data.actionable === true && sit.posture !== "IN_TRADE");
+    hero.classList.toggle("is-entry-open", !!entryOpen);
     hero.innerHTML = "<span class=\"signal-brief-hero-lead\">" + escHtml(lead) + "</span>";
     hero.hidden = false;
   }
@@ -1862,8 +2105,9 @@
       rangeAutoOn(data),
       "range-mode-hint",
       "Авто: планы уходят в журнал песочницы.",
-      "Ручная торговля: график без заявок."
+      "Ручная: клик по цене открывает пульт песочницы."
     );
+    syncManualTicketAvailability();
   }
   function brmAutoFlag(data) {
     if (!data) return null;
@@ -1889,8 +2133,9 @@
       !!on,
       "brm-mode-hint",
       "Авто: решения и сделки BRM пишутся в журнал и research-corpus.",
-      "Ручная торговля: график без заявок."
+      "Ручная: клик по цене открывает пульт песочницы."
     );
+    syncManualTicketAvailability();
   }
   function positionalAutoFlag(data) {
     if (!data) return null;
@@ -5434,6 +5679,14 @@
         },
         onChange: scheduleSaveDeskLayout,
         onScaleLayout: layoutMarketOverlays,
+        onIdleClick: function (param) {
+          if (!manualTicketAllowed()) return;
+          if (!param || !param.point || !candleSeries) return;
+          let px = null;
+          try { px = candleSeries.coordinateToPrice(param.point.y); } catch (_) {}
+          if (!(px > 0)) return;
+          openManualTicket(px, null);
+        },
         freezePrice: false,
         legendEl: $("signal-chart-legend")
       });
@@ -6183,6 +6436,7 @@
         + "</div>";
     }
     body.innerHTML = html;
+    body.classList.toggle("is-manual-armed", manualTicketAllowed());
     const tapePx = liveCandlePx(book);
     if (tapePx > 0) paintLastCandle(tapePx, book);
     if (firstPaint || domFollowMid) {
@@ -6565,6 +6819,7 @@
   bindRangeAutoSwitch();
   bindPositionalAutoSwitch();
   bindBrmAutoSwitch();
+  bindManualTicket();
   hydrateDeskModeSwitches();
   const fitBtn = $("signal-desk-fit");
   if (fitBtn) fitBtn.addEventListener("click", function () {
@@ -7576,7 +7831,252 @@
   document.addEventListener("trinity:theme", function () {
     applyDeskChartTheme();
   });
+  function manualLaneAutoOn() {
+    if (deskScope() === "brm") {
+      const tog = $("desk-brm-auto-execution");
+      return !!(tog && tog.checked);
+    }
+    if (deskScope() === "range") {
+      const tog = $("desk-range-auto-execution");
+      return !!(tog && tog.checked);
+    }
+    return true;
+  }
+  function manualTicketAllowed() {
+    return isRangeDesk() && !manualLaneAutoOn();
+  }
+  function manualInstrument() {
+    return String(wantedDeskInstrument() || lastDeskInstrument || "").trim().toUpperCase();
+  }
+  let manualTicketSide = "BUY";
+  let manualTicketType = "LIMIT";
+  let manualTicketArmed = false;
+  let manualBookSnap = null;
+  function syncManualTicketAvailability() {
+    const root = $("manual-ticket");
+    if (!manualTicketAllowed() && root && !root.hidden) closeManualTicket();
+    const body = $("signal-dom-body");
+    if (body) body.classList.toggle("is-manual-armed", manualTicketAllowed());
+  }
+  function closeManualTicket() {
+    const root = $("manual-ticket");
+    if (root) root.hidden = true;
+    manualTicketArmed = false;
+  }
+  function paintManualTicketState() {
+    const state = $("manual-ticket-state");
+    const cancelBtn = $("manual-ticket-cancel-order");
+    const flatBtn = $("manual-ticket-flatten");
+    const snap = manualBookSnap || {};
+    const bits = [];
+    if (snap.open) {
+      bits.push((snap.open.side === "BUY" ? "Лонг " : "Шорт ")
+        + snap.open.qty + " · вход " + Number(snap.open.entryPrice).toFixed(2)
+        + (snap.unrealizedRub != null ? (" · " + Number(snap.unrealizedRub).toFixed(0) + " ₽") : ""));
+    } else if (snap.working) {
+      bits.push("Лимит " + (snap.working.side === "BUY" ? "покупка " : "продажа ")
+        + snap.working.qty + " по " + Number(snap.working.price).toFixed(2));
+    } else {
+      bits.push("Позиции нет");
+    }
+    if (snap.bid || snap.ask) {
+      bits.push("bid " + (snap.bid != null ? Number(snap.bid).toFixed(2) : "—")
+        + " · ask " + (snap.ask != null ? Number(snap.ask).toFixed(2) : "—"));
+    }
+    if (state) state.textContent = bits.join(" · ");
+    if (cancelBtn) cancelBtn.hidden = !snap.working;
+    if (flatBtn) flatBtn.hidden = !snap.open;
+  }
+  function paintManualTicketControls() {
+    document.querySelectorAll("#manual-ticket [data-side]").forEach(function (btn) {
+      btn.classList.toggle("is-on", btn.getAttribute("data-side") === manualTicketSide);
+    });
+    document.querySelectorAll("#manual-ticket [data-type]").forEach(function (btn) {
+      btn.classList.toggle("is-on", btn.getAttribute("data-type") === manualTicketType);
+    });
+    const price = $("manual-ticket-price");
+    if (price) price.disabled = manualTicketType === "MARKET";
+    const submit = $("manual-ticket-submit");
+    if (submit) submit.textContent = manualTicketArmed ? "Подтвердить" : "Проверить";
+  }
+  async function refreshManualBook() {
+    const inst = manualInstrument();
+    if (!inst || !isRangeDesk()) return;
+    try {
+      const res = await fetch("/api/trend/manual?instrument=" + encodeURIComponent(inst), {
+        headers: deskAuthHeaders()
+      });
+      if (!res.ok) return;
+      manualBookSnap = await res.json();
+      if ($("manual-ticket") && !$("manual-ticket").hidden) paintManualTicketState();
+    } catch (_) {}
+  }
+  function openManualTicket(price, sideHint) {
+    if (!manualTicketAllowed()) return;
+    const root = $("manual-ticket");
+    if (!root) return;
+    const inst = manualInstrument();
+    $("manual-ticket-title").textContent = inst || "Приказ";
+    if (sideHint === "BUY" || sideHint === "SELL") manualTicketSide = sideHint;
+    manualTicketType = "LIMIT";
+    manualTicketArmed = false;
+    const px = $("manual-ticket-price");
+    if (px && price > 0) px.value = Number(price).toFixed(2);
+    const err = $("manual-ticket-error");
+    const conf = $("manual-ticket-confirm");
+    if (err) { err.hidden = true; err.textContent = ""; }
+    if (conf) { conf.hidden = true; conf.textContent = ""; }
+    root.hidden = false;
+    paintManualTicketControls();
+    paintManualTicketState();
+    refreshManualBook();
+  }
+  function manualTicketError(msg) {
+    const err = $("manual-ticket-error");
+    if (!err) return;
+    err.hidden = !msg;
+    err.textContent = msg || "";
+  }
+  async function submitManualTicket() {
+    manualTicketError("");
+    const priceEl = $("manual-ticket-price");
+    const qtyEl = $("manual-ticket-qty");
+    const qty = Math.round(Number(qtyEl && qtyEl.value));
+    const price = Number(priceEl && priceEl.value);
+    if (!(qty >= 1)) {
+      manualTicketError("Укажите лоты");
+      return;
+    }
+    if (manualTicketType === "LIMIT" && !(price > 0)) {
+      manualTicketError("Укажите цену лимита");
+      return;
+    }
+    const sideRu = manualTicketSide === "BUY" ? "покупка" : "продажа";
+    const typeRu = manualTicketType === "MARKET" ? "рынок" : ("лимит " + price.toFixed(2));
+    if (!manualTicketArmed) {
+      manualTicketArmed = true;
+      const conf = $("manual-ticket-confirm");
+      if (conf) {
+        conf.hidden = false;
+        conf.textContent = "Песочница: " + sideRu + " " + qty + " лот. · " + typeRu
+          + " · " + manualInstrument() + ". Брокер не вызывается.";
+      }
+      paintManualTicketControls();
+      return;
+    }
+    if (!hasDeskWriteAuth()) {
+      manualTicketError("Нужен вход в кабинет, чтобы записать приказ.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/trend/manual/order", {
+        method: "POST",
+        headers: deskAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          instrument: manualInstrument(),
+          side: manualTicketSide,
+          type: manualTicketType,
+          price: manualTicketType === "LIMIT" ? price : null,
+          qty: qty,
+          confirm: true
+        })
+      });
+      const body = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(body.message || ("HTTP " + res.status));
+      manualBookSnap = body;
+      manualTicketArmed = false;
+      const conf = $("manual-ticket-confirm");
+      if (conf) {
+        conf.hidden = false;
+        conf.textContent = body.open
+          ? "Исполнено в песочнице."
+          : "Лимит стоит в песочнице и ждёт цену.";
+      }
+      paintManualTicketControls();
+      paintManualTicketState();
+    } catch (e) {
+      manualTicketArmed = false;
+      paintManualTicketControls();
+      manualTicketError(e && e.message ? e.message : String(e));
+    }
+  }
+  async function postManualAction(path) {
+    manualTicketError("");
+    if (!hasDeskWriteAuth()) {
+      manualTicketError("Нужен вход в кабинет.");
+      return;
+    }
+    try {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: deskAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ instrument: manualInstrument() })
+      });
+      const body = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(body.message || ("HTTP " + res.status));
+      manualBookSnap = body;
+      paintManualTicketState();
+    } catch (e) {
+      manualTicketError(e && e.message ? e.message : String(e));
+    }
+  }
+  function bindManualTicket() {
+    const root = $("manual-ticket");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    $("manual-ticket-close").addEventListener("click", closeManualTicket);
+    root.addEventListener("click", function (ev) {
+      if (ev.target === root) closeManualTicket();
+    });
+    root.querySelectorAll("[data-side]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        manualTicketSide = btn.getAttribute("data-side");
+        manualTicketArmed = false;
+        paintManualTicketControls();
+      });
+    });
+    root.querySelectorAll("[data-type]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        manualTicketType = btn.getAttribute("data-type");
+        manualTicketArmed = false;
+        paintManualTicketControls();
+      });
+    });
+    $("manual-ticket-submit").addEventListener("click", function () { submitManualTicket(); });
+    $("manual-ticket-cancel-order").addEventListener("click", function () {
+      postManualAction("/api/trend/manual/cancel");
+    });
+    $("manual-ticket-flatten").addEventListener("click", function () {
+      postManualAction("/api/trend/manual/close");
+    });
+    const dom = $("signal-dom-body");
+    if (dom && dom.dataset.manualBound !== "1") {
+      dom.dataset.manualBound = "1";
+      dom.addEventListener("click", function (ev) {
+        if (!manualTicketAllowed()) return;
+        const row = ev.target.closest(".dom-row[data-px]");
+        if (!row) return;
+        const px = Number(row.getAttribute("data-px"));
+        if (!(px > 0)) return;
+        const side = row.classList.contains("dom-ask") ? "SELL"
+          : (row.classList.contains("dom-bid") ? "BUY" : null);
+        openManualTicket(px, side);
+      });
+    }
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") closeManualTicket();
+    });
+  }
+  function startManualTicketPoll() {
+    setInterval(function () {
+      if (!isRangeDesk()) return;
+      if (!manualTicketAllowed() && !(manualBookSnap && (manualBookSnap.open || manualBookSnap.working))) return;
+      refreshManualBook();
+    }, 2000);
+  }
+
   bootDesk();
+  startManualTicketPoll();
   window.addEventListener("resize", scheduleFlushReadToPaper);
   if (typeof ResizeObserver !== "undefined") {
     const paperRo = $("signal-paper-panel");
