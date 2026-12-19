@@ -1,5 +1,5 @@
 <section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261219-manual1">
+  <link rel="stylesheet" href="/css/operator.css?v=20261219-corner1">
   <div class="signal-desk-head">
     <div class="signal-desk-head-main">
       <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
@@ -106,6 +106,9 @@
           <p class="signal-curtain-now" id="signal-curtain-now"></p>
           <p class="signal-curtain-why meta" id="signal-curtain-why"></p>
           <p class="signal-curtain-leads meta" id="signal-curtain-leads" hidden></p>
+          <p class="signal-curtain-proof" id="signal-curtain-proof" hidden></p>
+          <p class="signal-curtain-robot meta" id="signal-curtain-robot"></p>
+          <p class="signal-curtain-quality meta" id="signal-curtain-quality" hidden></p>
           <div class="signal-curtain-history" id="signal-curtain-history" hidden>
             <p class="signal-curtain-history-kicker">История носителя</p>
             <ul class="signal-curtain-history-list" id="signal-curtain-history-list"></ul>
@@ -334,6 +337,20 @@
         <p class="meta signal-dom-legend">
           Зелёная зона — bids · красная — asks. Тики идут в свечу, цвет стакана не меняют.
         </p>
+        <div class="signal-book-changes-head">
+          <span>Изменения стакана</span>
+          <span class="meta" id="signal-book-changes-meta" hidden></span>
+        </div>
+        <div class="signal-book-changes" id="signal-book-changes" aria-label="Лента изменений стакана">
+          <div class="signal-book-changes-empty">срезы стакана ещё собираются</div>
+        </div>
+        <div class="signal-book-changes-head">
+          <span>Стакан за сессию</span>
+          <span class="meta" id="signal-book-session-meta" hidden></span>
+        </div>
+        <div class="signal-book-changes" id="signal-book-session" aria-label="След стены за сессию">
+          <div class="signal-book-changes-empty">след сессии ещё собирается</div>
+        </div>
         <div class="signal-tape-head">Лента сделок</div>
         <div class="signal-tape" id="signal-tape" aria-label="Time and Sales"></div>
         <style>
@@ -1032,6 +1049,6 @@
   </div>
 </div>
 
-<script src="/js/trinity-chart-kit.js?v=20261219-manual1"></script>
-<script src="/js/trinity-decision-frame.js?v=20261218-instrade2"></script>
-<script src="/js/trend-signal-desk.js?v=20261219-manual1"></script>
+<script src="/js/trinity-chart-kit.js?v=20261219-corner1"></script>
+<script src="/js/trinity-decision-frame.js?v=20261219-corner1"></script>
+<script src="/js/trend-signal-desk.js?v=20261219-corner1"></script>

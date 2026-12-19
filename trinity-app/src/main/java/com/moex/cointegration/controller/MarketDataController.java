@@ -85,6 +85,69 @@ public class MarketDataController {
         return ResponseEntity.ok(m);
     }
 
+    /** Recent L2 book changes: appeared / held / pulled / refill. Aggregated lots, not MBO. */
+    @GetMapping("/book-changes")
+    public ResponseEntity<?> bookChanges(@RequestParam(value = "instrument", required = false) String instrument) {
+        MarketDataResearchService svc = marketData.getIfAvailable();
+        if (svc == null) {
+            return ResponseEntity.ok(com.moex.trinity.marketdata.BookChangeTape.toDto(
+                    instrument == null ? "" : instrument, List.of()));
+        }
+        String id = instrument == null || instrument.isBlank() ? svc.defaultInstrument() : instrument.trim();
+        List<DomBook> ring = List.of();
+        if (svc.feed() != null) {
+            ring = svc.feed().recentBookRing(id, 60);
+            if (ring.isEmpty()) {
+                // Family alias BR shares the live front book (BRF7), not its own ring key.
+                var local = svc.resolveBookLocal(id);
+                if (local.isPresent() && local.get().instrumentId() != null
+                        && !local.get().instrumentId().equalsIgnoreCase(id)) {
+                    id = local.get().instrumentId();
+                    ring = svc.feed().recentBookRing(id, 60);
+                }
+            }
+        }
+        return ResponseEntity.ok(com.moex.trinity.marketdata.BookChangeTape.toDto(id, ring));
+    }
+
+    /** Session wall trail from minute L2 snapshots. Not MBO. */
+    @GetMapping("/book-session")
+    public ResponseEntity<?> bookSession(@RequestParam(value = "instrument", required = false) String instrument) {
+        MarketDataResearchService svc = marketData.getIfAvailable();
+        if (svc == null) {
+            return ResponseEntity.ok(com.moex.trinity.marketdata.BookSessionTrail.toDto(
+                    instrument == null ? "" : instrument, List.of()));
+        }
+        String id = instrument == null || instrument.isBlank() ? svc.defaultInstrument() : instrument.trim();
+        List<DomBook> books = svc.sessionDom(id);
+        if (books.isEmpty()) {
+            var local = svc.resolveBookLocal(id);
+            if (local.isPresent() && local.get().instrumentId() != null
+                    && !local.get().instrumentId().equalsIgnoreCase(id)) {
+                id = local.get().instrumentId();
+                books = svc.sessionDom(id);
+            }
+        }
+        if (!books.isEmpty() && books.get(books.size() - 1).instrumentId() != null) {
+            id = books.get(books.size() - 1).instrumentId();
+        }
+        if (svc.feed() != null) {
+            List<DomBook> ring = svc.feed().recentBookRing(id, 60);
+            if (ring != null && !ring.isEmpty()) {
+                java.util.ArrayList<DomBook> merged = new java.util.ArrayList<>(books);
+                Instant last = books.isEmpty() || books.get(books.size() - 1).asOf() == null
+                        ? Instant.EPOCH : books.get(books.size() - 1).asOf();
+                for (DomBook snap : ring) {
+                    if (snap != null && snap.asOf() != null && snap.asOf().isAfter(last)) {
+                        merged.add(snap);
+                    }
+                }
+                books = merged;
+            }
+        }
+        return ResponseEntity.ok(com.moex.trinity.marketdata.BookSessionTrail.toDto(id, books));
+    }
+
     private static Map<String, Map<String, Long>> tapeByPrice(MarketDataResearchService svc, String instrument) {
         try {
             List<TradePrint> prints = List.of();

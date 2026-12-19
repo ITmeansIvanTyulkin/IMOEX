@@ -39,6 +39,7 @@
   let showMacd = true; /* default on under chart */
   let fpToolActive = false;
   let fpPinned = [];
+  let curtainFocusPx = null;
   let fpHoverTime = null;
   let fpAnchor = null;
   let fpRangeFrom = null;
@@ -832,6 +833,7 @@
       clearTimeout(factFocusState.timer);
     }
     factFocusState = null;
+    curtainFocusPx = null;
     clearFactFocusLines();
     document.querySelectorAll(".is-df-focus").forEach(function (el) {
       el.classList.remove("is-df-focus");
@@ -994,6 +996,501 @@
     } else {
       repaintFactFocusLines();
     }
+    if (factFocusState.source === "curtain" && factFocusState.px > 0) {
+      flashDomPrice(factFocusState.px, false);
+    }
+  }
+
+  function escAttr(t) {
+    return escHtml(t).replace(/"/g, "&quot;");
+  }
+
+  function flashDomPrice(px, scroll) {
+    const body = $("signal-dom-body");
+    if (!body || !(px > 0)) return;
+    body.querySelectorAll(".dom-row.is-df-focus").forEach(function (el) {
+      el.classList.remove("is-df-focus");
+    });
+    let hit = null;
+    let bestD = Infinity;
+    body.querySelectorAll(".dom-row[data-px]").forEach(function (row) {
+      const p = Number(row.getAttribute("data-px"));
+      if (!(p > 0)) return;
+      const d = Math.abs(p - px);
+      if (d < bestD) {
+        bestD = d;
+        hit = row;
+      }
+    });
+    if (!hit || bestD > 0.02) return;
+    hit.classList.add("is-df-focus");
+    if (scroll !== false && hit.scrollIntoView) {
+      try { hit.scrollIntoView({ block: "nearest" }); } catch (_) {}
+    }
+  }
+
+  function curtainAbsorbNums(data) {
+    const curtain = curtainBag(data) || {};
+    const sit = (data && data.situation) || {};
+    const hunt = huntBag(data);
+    const cluster = sit.cluster || {};
+    const delta = Number(
+      hunt.delta != null ? hunt.delta
+        : (cluster.delta != null ? cluster.delta : NaN)
+    );
+    const lots = curtain.absorptionLots != null
+      ? Number(curtain.absorptionLots)
+      : Number(hunt.largePrintLots != null ? hunt.largePrintLots
+        : (cluster.largePrintLots != null ? cluster.largePrintLots : NaN));
+    return { delta: delta, lots: lots };
+  }
+
+  function curtainProofRu(kind, curtain, data, row) {
+    const c = curtain || {};
+    const bits = [];
+    if (kind === "iceberg") {
+      bits.push("Класс: прокси, не номер заявки");
+      const src = String((row && row.iceSource) || c.icebergSource || "");
+      if (src) {
+        bits.push(src.replace("TAPE_BOOK", "лента+стакан").replace("TAPE", "лента").replace("DOM", "стакан"));
+      }
+      const tape = c.tapeIceberg || {};
+      const traded = row && row.tradedLots != null ? row.tradedLots : tape.tradedLots;
+      const drop = row && row.bookDropLots != null ? row.bookDropLots : tape.bookDropLots;
+      const nowLots = row && row.bookLotsNow != null ? row.bookLotsNow : tape.bookLotsNow;
+      if (traded != null && isFinite(Number(traded))) bits.push("лента " + Math.round(Number(traded)) + "л");
+      if (drop != null && isFinite(Number(drop))) bits.push("стакан −" + Math.round(Number(drop)) + "л");
+      if (nowLots != null && isFinite(Number(nowLots))) bits.push("сейчас " + Math.round(Number(nowLots)) + "л");
+      else if (c.wallLots != null) bits.push("стена " + Math.round(Number(c.wallLots)) + "л");
+    } else if (kind === "holds") {
+      bits.push("Класс: стена в агрегированном стакане");
+      if (c.wallLots != null) bits.push(Math.round(Number(c.wallLots)) + "л");
+      if (c.wallSide) bits.push(String(c.wallSide).toLowerCase());
+    } else if (kind === "pulled") {
+      bits.push("Класс: стену сняли со стакана");
+      if (c.wallSide) bits.push(String(c.wallSide).toLowerCase());
+    } else if (kind === "absorb") {
+      bits.push("Класс: поглощение по ленте и дельте");
+      const nums = curtainAbsorbNums(data);
+      const dlt = row && row.absorbDelta != null ? Number(row.absorbDelta) : nums.delta;
+      const lots = row && row.absorbLots != null ? Number(row.absorbLots) : nums.lots;
+      if (isFinite(dlt)) bits.push("Δ" + (dlt >= 0 ? "+" : "") + Math.round(dlt));
+      if (isFinite(lots)) bits.push(Math.round(lots) + "л");
+      if (c.absorptionSide === "BUY") bits.push("спрос держит");
+      else if (c.absorptionSide === "SELL") bits.push("предложение держит");
+    } else {
+      bits.push("Класс: уровень ширмы");
+    }
+    if (c.nowRu) bits.push(String(c.nowRu).replace(/^Прямо сейчас:\s*/i, ""));
+    return bits.join(" · ");
+  }
+
+  let curtainEvidenceBound = false;
+
+  function bindCurtainEvidence() {
+    if (curtainEvidenceBound) return;
+    const board = $("signal-curtain-board");
+    if (!board) return;
+    curtainEvidenceBound = true;
+    board.addEventListener("click", function (ev) {
+      const el = ev.target && ev.target.closest
+        ? ev.target.closest("[data-curtain-kind][data-px]")
+        : null;
+      if (!el || !board.contains(el)) return;
+      focusCurtainEvidence(el);
+    });
+  }
+
+  function footprintTimeNearPrice(preferPx, aroundSec) {
+    const keys = Object.keys(footprintByTime).map(Number).filter(function (t) { return isFinite(t); });
+    if (!keys.length) return null;
+    const tol = 0.015;
+    let best = null;
+    let bestD = Infinity;
+    keys.forEach(function (t) {
+      const fb = footprintByTime[t];
+      const levels = (fb && fb.levels) || [];
+      let hit = preferPx == null;
+      if (preferPx != null) {
+        for (let i = 0; i < levels.length; i++) {
+          if (finitePrice(levels[i].price) && Math.abs(Number(levels[i].price) - preferPx) <= tol) {
+            hit = true;
+            break;
+          }
+        }
+      } else if (!levels.length) {
+        hit = false;
+      }
+      if (!hit) return;
+      const d = aroundSec == null ? -t : Math.abs(t - aroundSec);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    });
+    return best;
+  }
+
+  function revealFootprintBar(iso, preferPx) {
+    let sec = iso ? toChartTime(iso) : null;
+    if (sec != null) sec = nearestBarTime(sec);
+    else {
+      const times = barTimesSorted();
+      sec = times.length ? times[times.length - 1] : null;
+    }
+    const px = preferPx != null && isFinite(Number(preferPx)) ? Number(preferPx) : null;
+    const fbSec = footprintTimeNearPrice(px, sec);
+    if (fbSec != null) sec = nearestBarTime(fbSec) || fbSec;
+    if (sec == null) return;
+    if (fpPinned.indexOf(sec) < 0) {
+      fpPinned.push(sec);
+      if (fpPinned.length > FP_PIN_MAX) fpPinned = fpPinned.slice(fpPinned.length - FP_PIN_MAX);
+    }
+    scrollChartToBarSec(sec);
+    layoutFootprint();
+  }
+
+  function showCurtainProof(text) {
+    const el = $("signal-curtain-proof");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+
+  function focusCurtainEvidence(el) {
+    if (!el) return;
+    const kind = el.getAttribute("data-curtain-kind") || "";
+    const px = Number(el.getAttribute("data-px"));
+    if (!(px > 0)) return;
+    const at = el.getAttribute("data-at") || lastBarIso();
+    const proof = el.getAttribute("data-proof")
+      || curtainProofRu(kind, curtainBag(lastDeskSnapshot), lastDeskSnapshot, null);
+    clearFactFocusVisuals();
+    curtainFocusPx = px;
+    const board = $("signal-curtain-board");
+    if (board) {
+      board.querySelectorAll(".is-on").forEach(function (n) { n.classList.remove("is-on"); });
+    }
+    el.classList.add("is-on");
+    const title = kind === "iceberg" ? "айсберг"
+      : (kind === "absorb" ? "поглощение"
+        : (kind === "pulled" ? "спуф" : "стена"));
+    const color = kind === "absorb" ? "#0f766e" : (kind === "pulled" ? "#475569" : "#c2410c");
+    factFocusState = {
+      source: "curtain",
+      px: px,
+      lines: [{ price: px, title: title, color: color }],
+      barIso: at || null
+    };
+    repaintFactFocusLines();
+    flashDomPrice(px, true);
+    if (at) {
+      seekChartToBarIso(at, {
+        kind: "CURTAIN",
+        color: color,
+        mark: "·",
+        title: title,
+        text: proof
+      });
+    }
+    revealFootprintBar(at, px);
+    showCurtainProof(proof + (at ? (" " + frameOutcomeRu(at)) : ""));
+    factFocusState.timer = setTimeout(function () {
+      clearFactFocusVisuals();
+      curtainFocusPx = null;
+      if (board) board.querySelectorAll(".is-on").forEach(function (n) { n.classList.remove("is-on"); });
+    }, 20000);
+  }
+
+  function lastBarIso() {
+    const b = lastBarsRaw && lastBarsRaw.length ? lastBarsRaw[lastBarsRaw.length - 1] : null;
+    return b && b.time ? String(b.time) : "";
+  }
+
+  function bindBookChangesUi() {
+    const list = $("signal-book-changes");
+    if (!list || list.dataset.bound === "1") return;
+    list.dataset.bound = "1";
+    list.addEventListener("click", function (ev) {
+      const row = ev.target && ev.target.closest ? ev.target.closest("[data-px]") : null;
+      if (!row) return;
+      const px = Number(row.getAttribute("data-px"));
+      if (!(px > 0)) return;
+      clearFactFocusVisuals();
+      factFocusState = {
+        source: "curtain",
+        px: px,
+        lines: [{ price: px, title: "стакан", color: "#c4a35a" }]
+      };
+      repaintFactFocusLines();
+      flashDomPrice(px, true);
+    });
+  }
+
+  function paintBookChanges(payload) {
+    const list = $("signal-book-changes");
+    const meta = $("signal-book-changes-meta");
+    if (!list) return;
+    bindBookChangesUi();
+    if (meta) {
+      meta.textContent = "";
+      meta.hidden = true;
+    }
+    const rows = payload && Array.isArray(payload.changes) ? payload.changes : [];
+    if (!rows.length) {
+      const samples = payload && payload.samples != null ? Number(payload.samples) : 0;
+      list.innerHTML = "<div class=\"signal-book-changes-empty\">"
+        + (samples < 2
+          ? "срезы стакана ещё собираются"
+          : "за последние минуты крупных сдвигов нет")
+        + "</div>";
+      return;
+    }
+    list.innerHTML = rows.map(function (r) {
+      const side = String(r.side || "").toUpperCase();
+      const kind = String(r.kind || "").toLowerCase();
+      let t = "";
+      if (r.at) {
+        try {
+          t = new Date(r.at).toLocaleTimeString("ru-RU", {
+            hour: "2-digit", minute: "2-digit", second: "2-digit",
+            timeZone: "Europe/Moscow"
+          });
+        } catch (_) { t = ""; }
+      }
+      const px = Number(r.price);
+      const q0 = r.qtyBefore != null ? Math.round(Number(r.qtyBefore)) : "";
+      const q1 = r.qtyAfter != null ? Math.round(Number(r.qtyAfter)) : "";
+      return "<div class=\"signal-book-change is-" + (side === "ASK" ? "ask" : "bid")
+        + (kind ? (" is-" + kind) : "") + "\" data-px=\"" + (isFinite(px) ? px.toFixed(2) : "") + "\">"
+        + "<span>" + escHtml(t) + "</span>"
+        + "<span>" + escHtml(side === "ASK" ? "ask" : "bid") + "</span>"
+        + "<span>" + (isFinite(px) ? px.toFixed(2) : "—") + "</span>"
+        + "<span>" + escHtml(r.labelRu || kind) + " · " + q0 + "→" + q1 + "</span>"
+        + "</div>";
+    }).join("");
+  }
+
+  function bindBookSessionUi() {
+    const list = $("signal-book-session");
+    if (!list || list.dataset.bound === "1") return;
+    list.dataset.bound = "1";
+    list.addEventListener("click", function (ev) {
+      const row = ev.target && ev.target.closest ? ev.target.closest("[data-px]") : null;
+      if (!row) return;
+      const px = Number(row.getAttribute("data-px"));
+      if (!(px > 0)) return;
+      clearFactFocusVisuals();
+      factFocusState = {
+        source: "curtain",
+        px: px,
+        lines: [{ price: px, title: "сессия", color: "#c4a35a" }]
+      };
+      repaintFactFocusLines();
+      flashDomPrice(px, true);
+    });
+  }
+
+  function paintBookSession(payload) {
+    const list = $("signal-book-session");
+    const meta = $("signal-book-session-meta");
+    const head = list && list.previousElementSibling;
+    if (!list) return;
+    if (!isRangeDesk()) {
+      list.hidden = true;
+      if (head) head.hidden = true;
+      return;
+    }
+    list.hidden = false;
+    if (head) head.hidden = false;
+    bindBookSessionUi();
+    const samples = payload && payload.samples != null ? Number(payload.samples) : 0;
+    if (meta) {
+      meta.textContent = samples > 0 ? ("срезов " + samples) : "";
+      meta.hidden = !(samples > 0);
+    }
+    const walls = payload && Array.isArray(payload.walls) ? payload.walls : [];
+    if (!walls.length) {
+      list.innerHTML = "<div class=\"signal-book-changes-empty\">"
+        + (samples ? "за сессию крупных стен пока нет" : "след сессии ещё собирается")
+        + "</div>";
+      return;
+    }
+    list.innerHTML = walls.map(function (w) {
+      const side = String(w.side || "").toUpperCase();
+      const px = Number(w.price);
+      return "<div class=\"signal-book-change is-" + (side === "ASK" ? "ask" : "bid")
+        + "\" data-px=\"" + (isFinite(px) ? px.toFixed(2) : "") + "\">"
+        + "<span>" + escHtml(side === "ASK" ? "ask" : "bid") + "</span>"
+        + "<span>" + (isFinite(px) ? px.toFixed(2) : "—") + "</span>"
+        + "<span>" + Math.round(Number(w.maxLots) || 0) + "л</span>"
+        + "<span>" + escHtml(w.statusRu || w.status || "") 
+        + (w.refills ? (" · пополн. " + w.refills) : "")
+        + "</span></div>";
+    }).join("");
+  }
+
+  let bookSessionInFlight = false;
+  let bookSessionAt = 0;
+  let bookSessionQuery = "";
+  function hideBookSession() {
+    const list = $("signal-book-session");
+    const head = list && list.previousElementSibling;
+    if (list) list.hidden = true;
+    if (head) head.hidden = true;
+  }
+
+  async function loadBookSession(force) {
+    const list = $("signal-book-session");
+    if (!list || bookSessionInFlight) return;
+    if (!isRangeDesk()) {
+      hideBookSession();
+      return;
+    }
+    const query = deskInstrumentQuery();
+    if (!force && query === bookSessionQuery && Date.now() - bookSessionAt < 25000) return;
+    bookSessionInFlight = true;
+    try {
+      const res = await fetch("/api/marketdata/book-session" + query, {
+        headers: { Accept: "application/json" }
+      });
+      if (!res.ok) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">след сессии HTTP " + res.status + "</div>";
+        return;
+      }
+      bookSessionAt = Date.now();
+      bookSessionQuery = query;
+      const payload = await res.json();
+      const want = decodeURIComponent((query.split("instrument=")[1] || "")).toUpperCase();
+      const got = String((payload && payload.instrumentId) || "").toUpperCase();
+      if (want && got && instrumentFamily(want) !== instrumentFamily(got)) {
+        paintBookSession({ samples: 0, walls: [] });
+        return;
+      }
+      paintBookSession(payload);
+    } catch (_) {
+      if (!list.querySelector(".signal-book-change")) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">нет следа сессии</div>";
+      }
+    } finally {
+      bookSessionInFlight = false;
+    }
+  }
+
+  let bookChangesInFlight = false;
+  async function loadBookChanges() {
+    const list = $("signal-book-changes");
+    if (!list || bookChangesInFlight) return;
+    bookChangesInFlight = true;
+    try {
+      const res = await fetch("/api/marketdata/book-changes" + deskInstrumentQuery(), {
+        headers: { Accept: "application/json" }
+      });
+      if (!res.ok) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">лента стакана HTTP "
+          + res.status + "</div>";
+        return;
+      }
+      paintBookChanges(await res.json());
+    } catch (_) {
+      if (!list.querySelector(".signal-book-change")) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">нет ленты стакана</div>";
+      }
+    } finally {
+      bookChangesInFlight = false;
+    }
+  }
+
+  function frameOutcomeRu(iso) {
+    const sec = toChartTime(iso);
+    if (sec == null) return "Время кадра не читается.";
+    const bars = (lastBarsRaw || []).map(function (b) {
+      const t = toChartTime(b && b.time);
+      if (t == null || b.close == null || !isFinite(Number(b.close))) return null;
+      return { t: t, close: Number(b.close) };
+    }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
+    if (!bars.length) return "Свечей на графике ещё нет.";
+    let idx = 0;
+    let bestD = Math.abs(bars[0].t - sec);
+    for (let i = 1; i < bars.length; i++) {
+      const d = Math.abs(bars[i].t - sec);
+      if (d < bestD) {
+        bestD = d;
+        idx = i;
+      }
+    }
+    const base = bars[idx].close;
+    const pt = deskPointSize(lastDeskInstrument, 0.01) || 0.01;
+    let out = "На кадре закрытие " + base.toFixed(2) + ".";
+    [3, 6].forEach(function (n) {
+      if (idx + n < bars.length) {
+        const later = bars[idx + n].close;
+        const pts = Math.round((later - base) / pt);
+        out += " Через " + n + " свечи " + later.toFixed(2)
+          + " (" + (pts >= 0 ? "+" : "") + pts + " пт).";
+      } else {
+        out += " Через " + n + " свечи следующих баров ещё нет.";
+      }
+    });
+    return out;
+  }
+
+  function scrollChartToBarSec(sec) {
+    if (!chart || sec == null) return;
+    const times = barTimesSorted();
+    if (!times.length) return;
+    const target = nearestBarTime(sec);
+    let idx = times.indexOf(target);
+    if (idx < 0) idx = 0;
+    followLive = false;
+    userPinned = true;
+    const follow = $("signal-desk-follow");
+    if (follow) follow.checked = false;
+    const from = Math.max(0, idx - 10);
+    const to = Math.min(times.length + 2, idx + 14);
+    try {
+      chart.timeScale().setVisibleLogicalRange({ from: from, to: to });
+    } catch (_) {}
+    if (typeof syncGoLiveBtn === "function") {
+      try { syncGoLiveBtn(); } catch (_) {}
+    }
+  }
+
+  function reviewJournalFrame(item) {
+    if (!item) return;
+    let iso = item.getAttribute("data-bar-time") || "";
+    if (!iso) {
+      const member = item.querySelector("[data-bar-time]");
+      if (member) iso = member.getAttribute("data-bar-time") || "";
+    }
+    if (iso) {
+      seekChartToBarIso(iso, {
+        kind: "DF_FACT",
+        color: "#c4a35a",
+        mark: "·",
+        title: "Кадр журнала",
+        text: iso
+      });
+      const sec = toChartTime(iso);
+      if (sec != null) scrollChartToBarSec(sec);
+      revealFootprintBar(iso);
+    }
+    let details = null;
+    for (let i = 0; i < item.children.length; i++) {
+      if (item.children[i].classList
+          && item.children[i].classList.contains("signal-df-journal-details")) {
+        details = item.children[i];
+        break;
+      }
+    }
+    if (!details) return;
+    let note = details.querySelector(".signal-df-journal-review");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "signal-df-journal-review";
+      details.appendChild(note);
+    }
+    note.textContent = frameOutcomeRu(iso);
   }
 
   function focusDecisionFact(detail, ctx) {
@@ -1391,6 +1888,7 @@
       humanizeSummary: humanizeFrameSummary,
       shortTime: shortTime,
       onFactFocus: focusDecisionFact,
+      onFrameOpen: reviewJournalFrame,
       loadKind: loadDecisionFrameKind
     });
     return dfJournalUi;
@@ -1679,6 +2177,9 @@
         ? (" " + Number(curtain.absorptionPrice).toFixed(2)) : ""));
     }
     if (pulled) parts.push("спуф · сняли");
+    const kind = ice ? "iceberg" : (absorb ? "absorb" : (pulled ? "pulled" : "carrier"));
+    const nums = curtainAbsorbNums(data);
+    const tape = curtain.tapeIceberg || {};
     const row = {
       t: now.toISOString(),
       tLabel: tLabel,
@@ -1687,8 +2188,19 @@
       ice: ice,
       absorb: absorb,
       pulled: pulled,
-      px: px
+      px: px,
+      kind: kind,
+      iceSource: curtain.icebergSource || null,
+      tradedLots: tape.tradedLots != null ? tape.tradedLots : null,
+      bookDropLots: tape.bookDropLots != null ? tape.bookDropLots : null,
+      bookLotsNow: tape.bookLotsNow != null ? tape.bookLotsNow : null,
+      absorbDelta: isFinite(nums.delta) ? nums.delta : null,
+      absorbLots: isFinite(nums.lots) ? nums.lots : null,
+      absorbPx: finitePrice(curtain.absorptionPrice) ? Number(curtain.absorptionPrice) : null,
+      wallSide: curtain.wallSide || null,
+      absorbSide: curtain.absorptionSide || null
     };
+    rememberProxyMark(inst, row);
     const rows = loadCurtainHistory(inst);
     rows.push(row);
     saveCurtainHistory(inst, rows);
@@ -1706,9 +2218,22 @@
       return;
     }
     wrap.hidden = false;
+    const curtainNow = curtainBag(lastDeskSnapshot);
     list.innerHTML = rows.map(function (r) {
       const cls = r.ice ? "is-iceberg" : (r.absorb ? "is-absorb" : (r.pulled ? "is-pulled" : "is-carrier"));
-      return "<li class=\"signal-curtain-history-item " + cls + "\">"
+      const kind = r.kind || (r.ice ? "iceberg" : (r.absorb ? "absorb" : (r.pulled ? "pulled" : "")));
+      const px = r.px != null && finitePrice(Number(r.px)) ? Number(r.px) : null;
+      const clickable = !!(kind && px != null && kind !== "carrier");
+      const proof = clickable
+        ? curtainProofRu(kind, curtainNow, lastDeskSnapshot, r)
+        : "";
+      return "<li class=\"signal-curtain-history-item " + cls
+        + (clickable ? " is-clickable" : "") + "\""
+        + (clickable
+          ? (" data-curtain-kind=\"" + escAttr(kind) + "\" data-px=\"" + px.toFixed(2)
+            + "\" data-at=\"" + escAttr(r.t || "") + "\" data-proof=\"" + escAttr(proof) + "\"")
+          : "")
+        + ">"
         + "<span class=\"signal-curtain-history-time\">" + escHtml(r.tLabel || "") + "</span>"
         + "<span class=\"signal-curtain-history-text\">" + escHtml(r.text || "") + "</span>"
         + "</li>";
@@ -1879,6 +2404,7 @@
     const board = $("signal-curtain-board");
     if (!board) return;
     bindCurtainPrefs();
+    bindCurtainEvidence();
     const curtain = curtainBag(data);
     const sit = (data && data.situation) || {};
     syncChartMicroMarks(data);
@@ -1926,30 +2452,37 @@
           ? (" · " + String(curtain.icebergSource).replace("TAPE_BOOK", "лента+стакан")
             .replace("TAPE", "лента").replace("DOM", "стакан"))
           : "";
-        items.push({ cls: "is-iceberg", text: "АЙСБЕРГ"
+        items.push({ cls: "is-iceberg", kind: "iceberg",
+          px: curtain.wallPrice != null ? Number(curtain.wallPrice) : null,
+          text: "АЙСБЕРГ"
           + (curtain.wallPrice != null ? (" · " + fmtPx(Number(curtain.wallPrice))) : "")
           + (curtain.wallLots != null ? (" · " + Math.round(Number(curtain.wallLots)) + "л") : "")
           + src });
       } else if (wall === "HOLDS") {
-        items.push({ cls: "is-holds", text: "СТЕНА ДЕРЖИТСЯ"
+        items.push({ cls: "is-holds", kind: "holds",
+          px: curtain.wallPrice != null ? Number(curtain.wallPrice) : null,
+          text: "СТЕНА ДЕРЖИТСЯ"
           + (curtain.wallSide ? (" · " + String(curtain.wallSide).toLowerCase()) : "")
           + (curtain.wallPrice != null ? (" " + fmtPx(Number(curtain.wallPrice))) : "")
           + (curtain.wallLots != null ? (" · " + Math.round(Number(curtain.wallLots)) + "л") : "") });
       } else if (wall === "PULLED") {
-        items.push({ cls: "is-pulled", text: "СПУФ · стену сняли" });
+        let pulledPx = curtain.wallPrice != null && finitePrice(Number(curtain.wallPrice))
+          ? Number(curtain.wallPrice) : null;
+        if (pulledPx == null) {
+          const band = shelfBandForMicro(data);
+          if (band) pulledPx = (band.lo + band.hi) / 2;
+        }
+        items.push({ cls: "is-pulled", kind: "pulled", px: pulledPx, text: "СПУФ · стену сняли" });
       } else {
         items.push({ cls: "is-quiet", text: "без стены" });
       }
       if (absorb) {
-        const hunt = huntBag(data);
-        const cluster = sit.cluster || {};
-        const dlt = Number(hunt.delta != null ? hunt.delta
-          : (cluster.delta != null ? cluster.delta : NaN));
-        const lots = curtain.absorptionLots != null
-          ? Number(curtain.absorptionLots)
-          : Number(hunt.largePrintLots != null ? hunt.largePrintLots
-            : (cluster.largePrintLots != null ? cluster.largePrintLots : NaN));
-        items.push({ cls: "is-absorb", text: "ПОГЛОЩЕНИЕ"
+        const nums = curtainAbsorbNums(data);
+        const dlt = nums.delta;
+        const lots = nums.lots;
+        items.push({ cls: "is-absorb", kind: "absorb",
+          px: curtain.absorptionPrice != null ? Number(curtain.absorptionPrice) : null,
+          text: "ПОГЛОЩЕНИЕ"
           + (curtain.absorptionSide === "BUY" ? " · спрос"
             : (curtain.absorptionSide === "SELL" ? " · предложение" : ""))
           + (curtain.absorptionPrice != null && isFinite(Number(curtain.absorptionPrice))
@@ -1970,8 +2503,20 @@
         });
       }
       chips.innerHTML = items.map(function (it) {
-        return "<span class=\"signal-curtain-chip " + it.cls + "\" role=\"listitem\">"
-          + escHtml(it.text) + "</span>";
+        const clickable = !!(it.kind && it.px != null && isFinite(Number(it.px)) && Number(it.px) > 0);
+        if (!clickable) {
+          return "<span class=\"signal-curtain-chip " + it.cls + " is-inert\" role=\"listitem\">"
+            + escHtml(it.text) + "</span>";
+        }
+        const proof = curtainProofRu(it.kind, curtain, data, null);
+        const at = curtain.asOf || lastBarIso();
+        return "<button type=\"button\" class=\"signal-curtain-chip " + it.cls + "\" role=\"listitem\""
+          + " data-curtain-kind=\"" + escAttr(it.kind) + "\""
+          + " data-px=\"" + Number(it.px).toFixed(2) + "\""
+          + " data-at=\"" + escAttr(at) + "\""
+          + " data-proof=\"" + escAttr(proof) + "\""
+          + " title=\"Показать уровень и доказательство\">"
+          + escHtml(it.text) + "</button>";
       }).join("");
     }
 
@@ -1989,7 +2534,145 @@
       leadsEl.textContent = lead;
       leadsEl.hidden = !lead;
     }
+    paintCurtainRobotNote(data);
     pushCurtainHistory(data, curtain);
+    paintCurtainQuality(data);
+  }
+
+  function paintCurtainRobotNote(data) {
+    const el = $("signal-curtain-robot");
+    if (!el) return;
+    if (!isRangeDesk()) {
+      el.textContent = "";
+      el.hidden = true;
+      return;
+    }
+    const hunt = huntBag(data);
+    let text = "Робот: нож и ракета против стороны дают пропуск. Кит, спуф и стакан против режут размер вдвое. Айсберг и поглощение робот пока только показывает.";
+    if (hunt && hunt.softReason) text += " Сейчас размер уже срезан.";
+    if (hunt && (hunt.blocksNewArm || hunt.waitReason)) text += " Сейчас вход закрыт гейтом.";
+    el.hidden = false;
+    el.textContent = text;
+  }
+
+  function proxyStoreKey(inst) {
+    const id = String(inst || lastDeskInstrument || "BR").trim().toUpperCase() || "BR";
+    return "trinity.curtain.proxy." + id;
+  }
+
+  function loadProxyMarks(inst) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(proxyStoreKey(inst)) || "[]");
+      return Array.isArray(raw) ? raw.slice(-80) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function rememberProxyMark(inst, row) {
+    if (!row || (!row.ice && !row.absorb)) return;
+    const marks = loadProxyMarks(inst);
+    function push(kind, px, side) {
+      if (px == null || !isFinite(Number(px))) return;
+      const last = marks.length ? marks[marks.length - 1] : null;
+      if (last && last.kind === kind && Number(last.px) === Number(px)
+          && String(last.t || "").slice(0, 16) === String(row.t || "").slice(0, 16)) {
+        return;
+      }
+      marks.push({ t: row.t, kind: kind, px: Number(px), side: side || "" });
+    }
+    if (row.ice) push("iceberg", row.px, row.wallSide);
+    if (row.absorb) push("absorb", row.absorbPx != null ? row.absorbPx : row.px, row.absorbSide);
+    try { localStorage.setItem(proxyStoreKey(inst), JSON.stringify(marks.slice(-80))); } catch (_) {}
+  }
+
+  function proxyMarksForQuality(inst) {
+    const stored = loadProxyMarks(inst);
+    if (stored.length) return stored;
+    const marks = [];
+    loadCurtainHistory(inst).forEach(function (row) {
+      if (!row) return;
+      if (row.ice && row.px != null) {
+        marks.push({ t: row.t, kind: "iceberg", px: Number(row.px), side: row.wallSide || "" });
+      }
+      if (row.absorb) {
+        const px = row.absorbPx != null ? row.absorbPx : row.px;
+        if (px != null) marks.push({ t: row.t, kind: "absorb", px: Number(px), side: row.absorbSide || "" });
+      }
+    });
+    return marks.slice(-80);
+  }
+
+  function proxyVerdict(mark) {
+    const sec = toChartTime(mark && mark.t);
+    if (sec == null) return "wait";
+    const bars = (lastBarsRaw || []).map(function (b) {
+      const t = toChartTime(b && b.time);
+      if (t == null || b.close == null || !isFinite(Number(b.close))) return null;
+      return { t: t, close: Number(b.close) };
+    }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
+    if (!bars.length) return "wait";
+    let idx = 0;
+    let bestD = Math.abs(bars[0].t - sec);
+    for (let i = 1; i < bars.length; i++) {
+      const d = Math.abs(bars[i].t - sec);
+      if (d < bestD) {
+        bestD = d;
+        idx = i;
+      }
+    }
+    if (idx + 6 >= bars.length) return "wait";
+    const pt = deskPointSize(lastDeskInstrument, 0.01) || 0.01;
+    const move = (bars[idx + 6].close - bars[idx].close) / pt;
+    const side = String(mark.side || "").toUpperCase();
+    const bull = side === "BID" || side === "BUY";
+    const bear = side === "ASK" || side === "SELL";
+    if (!bull && !bear) return Math.abs(move) <= 2 ? "held" : "wait";
+    if (bull) {
+      if (move >= 3) return "ok";
+      if (move <= -3) return "false";
+      return "held";
+    }
+    if (move <= -3) return "ok";
+    if (move >= 3) return "false";
+    return "held";
+  }
+
+  function paintCurtainQuality(data) {
+    const el = $("signal-curtain-quality");
+    if (!el) return;
+    if (!isRangeDesk()) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    const inst = String((data && data.instrument) || lastDeskInstrument || "").trim().toUpperCase();
+    const marks = proxyMarksForQuality(inst);
+    if (!marks.length) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    const tally = { iceberg: { ok: 0, bad: 0, held: 0, wait: 0 }, absorb: { ok: 0, bad: 0, held: 0, wait: 0 } };
+    marks.forEach(function (m) {
+      const bucket = m.kind === "absorb" ? tally.absorb : tally.iceberg;
+      const v = proxyVerdict(m);
+      if (v === "ok") bucket.ok += 1;
+      else if (v === "false") bucket.bad += 1;
+      else if (v === "held") bucket.held += 1;
+      else bucket.wait += 1;
+    });
+    function line(name, b) {
+      const n = b.ok + b.bad + b.held + b.wait;
+      if (!n) return "";
+      return name + ": подтвердились " + b.ok + ", ложные " + b.bad
+        + ", у уровня " + b.held + ", ещё рано " + b.wait;
+    }
+    const text = [line("Айсберг", tally.iceberg), line("Поглощение", tally.absorb)].filter(Boolean).join(". ");
+    el.hidden = !text;
+    el.textContent = text
+      ? ("Прокси за сессию, через 6 свечей. " + text + ". Это проверка чтения, не сигнал робота.")
+      : "";
   }
 
   function paintBriefHero(data) {
@@ -4215,7 +4898,8 @@
       const labelEl = band.querySelector(".signal-zone-label");
       if (labelEl) {
         labelEl.textContent = item.title + " "
-          + Number(item.z.low).toFixed(2) + "–" + Number(item.z.high).toFixed(2);
+          + Number(item.z.low).toFixed(2) + "–" + Number(item.z.high).toFixed(2)
+          + absorbShelfSuffix(item.z);
         labelEl.hidden = height < 10;
       }
     });
@@ -4226,6 +4910,19 @@
     if (factFocusState && factFocusState.source === "shelf") {
       flashZoneBandsForFocus();
     }
+  }
+  function absorbShelfSuffix(z) {
+    const curtain = curtainBag(lastDeskSnapshot);
+    if (!curtain || !curtain.absorption || !finitePrice(curtain.absorptionPrice) || !z) return "";
+    const px = Number(curtain.absorptionPrice);
+    const lo = Math.min(Number(z.low), Number(z.high));
+    const hi = Math.max(Number(z.low), Number(z.high));
+    if (!(px >= lo - 0.05 && px <= hi + 0.05)) return "";
+    const nums = curtainAbsorbNums(lastDeskSnapshot);
+    let s = " · погл.";
+    if (isFinite(nums.delta)) s += " Δ" + (nums.delta >= 0 ? "+" : "") + Math.round(nums.delta);
+    if (isFinite(nums.lots)) s += " · " + Math.round(nums.lots) + "л";
+    return s;
   }
   function ensureProfileOverlay() {
     const el = $("signal-chart");
@@ -4887,6 +5584,7 @@
         ? Number(curtain.absorptionPrice) : null;
       const icePx = curtain && curtain.icebergSuspect && finitePrice(curtain.wallPrice)
         ? Number(curtain.wallPrice) : null;
+      const absorbNums = curtainAbsorbNums(lastDeskSnapshot);
       const markTol = 0.015;
       const levels = (fb.levels || []).slice(0, 18);
       levels.forEach(function (lv) {
@@ -4898,16 +5596,28 @@
         let mark = "";
         if (absorbPx != null && Math.abs(px - absorbPx) <= markTol) mark = " is-absorb";
         else if (icePx != null && Math.abs(px - icePx) <= markTol) mark = " is-iceberg";
+        if (curtainFocusPx != null && Math.abs(px - curtainFocusPx) <= markTol) mark += " is-df-focus";
         cell.className = "signal-fp-cell" + mark;
         cell.style.top = (y - 6) + "px";
         const buy = lv.buy || 0;
         const sell = lv.sell || 0;
+        const cellDelta = buy - sell;
+        const cellLots = buy + sell;
         cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell
-          + (mark.indexOf("absorb") >= 0 ? " · поглощение" : "")
+          + (mark.indexOf("absorb") >= 0
+            ? (" · поглощение Δ" + (cellDelta >= 0 ? "+" : "") + cellDelta + " · " + cellLots + "л")
+            : "")
           + (mark.indexOf("iceberg") >= 0 ? " · айсберг" : "");
         cell.innerHTML = "<span class=\"b\">" + buy + "</span>"
           + "<span class=\"x\">×</span>"
           + "<span class=\"s\">" + sell + "</span>";
+        if (mark.indexOf("is-absorb") >= 0) {
+          const dlt = isFinite(absorbNums.delta) ? absorbNums.delta : cellDelta;
+          const lots = isFinite(absorbNums.lots) ? absorbNums.lots : cellLots;
+          cell.innerHTML += "<span class=\"fp-absorb-proof\">Δ"
+            + (dlt >= 0 ? "+" : "") + Math.round(dlt)
+            + " · " + Math.round(lots) + "л</span>";
+        }
         col.appendChild(cell);
       });
       painted += 1;
@@ -6452,9 +7162,12 @@
   }
   function deskInstrumentQuery() {
     let inst = wantedDeskInstrument() || lastDeskInstrument;
+    const snapInst = lastDeskSnapshot && lastDeskSnapshot.instrument
+      ? String(lastDeskSnapshot.instrument).trim().toUpperCase() : "";
     if (isRangeDesk()) {
-      if (!inst || !isOilInstrument(inst)) {
-        inst = (lastDeskSnapshot && lastDeskSnapshot.instrument) || "BR";
+      const wantFam = deskScope() === "brm" ? "BRM" : "BR";
+      if (!inst || instrumentFamily(inst) !== wantFam) {
+        inst = (snapInst && instrumentFamily(snapInst) === wantFam) ? snapInst : wantFam;
       }
     }
     return inst ? ("?instrument=" + encodeURIComponent(inst)) : "";
@@ -6476,6 +7189,8 @@
         return;
       }
       renderDom(await res.json());
+      Promise.resolve(loadBookChanges()).catch(function () {});
+      Promise.resolve(loadBookSession(false)).catch(function () {});
     } catch (err) {
       if (body && !body.querySelector(".dom-row")) {
         const aborted = err && (err.name === "AbortError" || /abort/i.test(String(err)));
@@ -6650,6 +7365,9 @@
       const instrumentChanged = !!chartInst && chartInst !== lastDeskInstrument;
       if (instrumentChanged) {
         lastDeskInstrument = chartInst;
+        Promise.resolve(loadBook()).catch(function () {});
+        Promise.resolve(loadBookChanges()).catch(function () {});
+        Promise.resolve(loadBookSession(true)).catch(function () {});
         lastOverlayKey = "";
         lastCandleTime = null;
         lastCandlesLen = 0;
@@ -7795,6 +8513,8 @@
     tapeSubscribe(wantedDeskInstrument() || lastDeskInstrument);
     // DOM after pin/subscribe — exact SECID filter rejects other FORTS months.
     Promise.resolve(loadBook()).catch(function () {});
+    Promise.resolve(loadBookChanges()).catch(function () {});
+    Promise.resolve(loadBookSession(true)).catch(function () {});
     const hadCache = await paintCachedChart();
     try {
       await applyUrlPlaybookOnce();

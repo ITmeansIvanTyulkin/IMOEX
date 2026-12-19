@@ -4404,6 +4404,79 @@ html[data-theme-resolved="dark"] .signal-curtain-chip.is-seller {
   background: rgba(220, 38, 38, 0.22);
   color: #fca5a5;
 }
+button.signal-curtain-chip {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.signal-curtain-chip.is-inert {
+  cursor: default;
+}
+.signal-curtain-chip.is-on,
+.signal-curtain-history-item.is-on {
+  outline: 2px solid rgba(196, 163, 90, 0.85);
+  outline-offset: 1px;
+}
+.signal-curtain-proof {
+  margin: 0.4rem 0 0 !important;
+  padding: 0.35rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(196, 163, 90, 0.14);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ink, #1e2a32);
+}
+.signal-curtain-robot,
+.signal-curtain-quality {
+  margin: 0.35rem 0 0 !important;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+.signal-curtain-history-item.is-clickable {
+  cursor: pointer;
+}
+.signal-book-changes-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  align-items: baseline;
+  margin: 0.45rem 0 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.signal-book-changes {
+  max-height: 8.5rem;
+  overflow: auto;
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.signal-book-changes-empty {
+  opacity: 0.65;
+}
+.signal-book-change {
+  display: grid;
+  grid-template-columns: 3.4rem 2.2rem 3.2rem 1fr;
+  gap: 0.25rem;
+  cursor: pointer;
+  padding: 0.05rem 0;
+}
+.signal-book-change.is-bid { color: #15803d; }
+.signal-book-change.is-ask { color: #b91c1c; }
+.signal-book-change.is-pulled { opacity: 0.8; }
+.signal-fp-cell .fp-absorb-proof {
+  display: block;
+  font-size: 8px;
+  font-weight: 800;
+  color: #0f766e;
+  line-height: 1.1;
+}
+.signal-df-journal-review {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
 .signal-analytics-lead {
   margin: 0 0 0.55rem !important;
   font-size: 0.98rem;
@@ -4489,12 +4562,33 @@ html[data-theme-resolved="dark"] .signal-desk.is-dense .decision-frame.is-robot-
 }
 .signal-desk.is-dense .signal-desk-right .signal-dom {
   flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   height: 100%;
   max-height: none;
   min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder-wrap,
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder,
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder-head,
+.signal-desk.is-dense .signal-desk-right .dom-row {
+  min-width: 0;
+  max-width: 100%;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder-head,
+.signal-desk.is-dense .signal-desk-right .dom-row {
+  grid-template-columns:
+    minmax(0, 0.9fr)
+    minmax(0, 0.8fr)
+    minmax(0, 1.15fr)
+    minmax(0, 0.8fr)
+    minmax(0, 1.15fr)
+    minmax(0, 1fr);
 }
 .signal-desk.is-dense .signal-desk-right .signal-dom-ladder-wrap {
   flex: 1 1 auto;
@@ -6824,6 +6918,10 @@ html[data-theme-resolved="dark"] .signal-robot-fab.is-armed .signal-robot-fab-st
   position: sticky;
   top: 0.5rem;
   align-self: start;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: var(--panel);
   color: #1a2228;
   border-radius: 12px;

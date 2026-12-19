@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -315,6 +316,46 @@ public class MarketDataResearchService {
         }
     }
 
+    /** Minute DOM archive for the session. Family alias resolves to the live front. */
+    public List<DomBook> sessionDom(String instrumentId) {
+        String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (!looksLikeConcreteSecid(id)) {
+            String front = peekLiveFrontTicker(id);
+            if (front != null && !front.isBlank()) {
+                id = front;
+            }
+        }
+        id = preferMiniSessionTicker(instrumentId, id);
+        try {
+            List<DomBook> day = archive.loadDomDay(id, LocalDate.now(MSK));
+            List<DomBook> prev = archive.loadDomDay(id, LocalDate.now(MSK).minusDays(1));
+            if (day == null) {
+                day = List.of();
+            }
+            if (prev == null) {
+                prev = List.of();
+            }
+            if (day.size() < 8 && prev.size() > day.size()) {
+                List<DomBook> merged = new ArrayList<>(prev);
+                merged.addAll(day);
+                day = merged;
+            } else if (day.isEmpty()) {
+                day = prev;
+            }
+            if (day.isEmpty()) {
+                return List.of();
+            }
+            int cap = 900;
+            if (day.size() > cap) {
+                return List.copyOf(day.subList(day.size() - cap, day.size()));
+            }
+            return List.copyOf(day);
+        } catch (Exception ex) {
+            log.debug("sessionDom {}: {}", id, ex.toString());
+            return List.of();
+        }
+    }
+
     /** Last trade price from broker unary (works when MarketDataStream is down). */
     public Optional<Double> liveLastPrice(String instrumentId) {
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
@@ -353,6 +394,92 @@ public class MarketDataResearchService {
 
     private static boolean isEmpty(DomBook book) {
         return book == null || book.emptyLevels();
+    }
+
+    /**
+     * Mini oil ticker is BRM + month + year (BRMF7). BRM7 is June full-size oil:
+     * it starts with BRM, so a family scan must not treat it as the mini book.
+     */
+    static boolean looksLikeMiniOilSecid(String instrumentId) {
+        if (instrumentId == null) {
+            return false;
+        }
+        String u = instrumentId.trim().toUpperCase(Locale.ROOT);
+        return u.length() >= 5 && u.startsWith("BRM") && Character.isLetter(u.charAt(u.length() - 2))
+                && Character.isDigit(u.charAt(u.length() - 1));
+    }
+
+    private String preferMiniSessionTicker(String requested, String resolved) {
+        String hint = requested == null || requested.isBlank() ? resolved : requested.trim();
+        String fam = TInvestBrokerMarketData.familyOf(hint);
+        if (!"BRM".equalsIgnoreCase(fam)) {
+            return resolved;
+        }
+        if (looksLikeMiniOilSecid(resolved) && miniSessionLiquid(resolved)) {
+            return resolved;
+        }
+        String best = null;
+        long bestLots = -1;
+        if (feed != null) {
+            for (DomBook b : feed.snapshotBooks()) {
+                if (b == null || b.instrumentId() == null || !looksLikeMiniOilSecid(b.instrumentId())) {
+                    continue;
+                }
+                long lots = maxBookLots(b);
+                if (lots > bestLots) {
+                    bestLots = lots;
+                    best = b.instrumentId();
+                }
+            }
+        }
+        if (best != null && bestLots >= 40) {
+            return best.trim().toUpperCase(Locale.ROOT);
+        }
+        if (looksLikeMiniOilSecid(resolved)) {
+            return resolved;
+        }
+        return resolved;
+    }
+
+    private boolean miniSessionLiquid(String ticker) {
+        try {
+            List<DomBook> day = archive.loadDomDay(ticker, LocalDate.now(MSK));
+            if (day != null) {
+                for (int i = day.size() - 1; i >= 0 && i >= day.size() - 3; i--) {
+                    if (maxBookLots(day.get(i)) >= 40) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // fall through to the live book
+        }
+        if (feed == null) {
+            return false;
+        }
+        return feed.latestBook(ticker).map(MarketDataResearchService::maxBookLots).orElse(0L) >= 40;
+    }
+
+    private static long maxBookLots(DomBook book) {
+        if (book == null) {
+            return 0;
+        }
+        long max = 0;
+        if (book.bids() != null) {
+            for (DomBook.DomLevel lv : book.bids()) {
+                if (lv != null && lv.quantityLots() > max) {
+                    max = lv.quantityLots();
+                }
+            }
+        }
+        if (book.asks() != null) {
+            for (DomBook.DomLevel lv : book.asks()) {
+                if (lv != null && lv.quantityLots() > max) {
+                    max = lv.quantityLots();
+                }
+            }
+        }
+        return max;
     }
 
     /** Concrete FORTS ticker (BRV6), not family alias (BR). */

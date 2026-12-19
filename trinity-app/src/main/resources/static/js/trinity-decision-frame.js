@@ -1205,6 +1205,9 @@
           if (open) openIds[id] = true;
           else delete openIds[id];
         }
+        if (open && typeof opts.onFrameOpen === "function") {
+          try { opts.onFrameOpen(item, frameForJournalEl(item)); } catch (_) {}
+        }
       });
       if (onFactFocus) {
         bindFactFocus({
@@ -1344,7 +1347,9 @@
           var id = g.id;
           var open = !!openIds[id];
           var inst = latest.instrument || frame.instrument || "";
-          return "<li class=\"signal-df-journal-item is-group\" data-df-id=\"" + esc(id) + "\">"
+          var groupBar = latest.barTime || latest.recordedAt || frame.barTime || "";
+          return "<li class=\"signal-df-journal-item is-group\" data-df-id=\"" + esc(id) + "\""
+            + " data-bar-time=\"" + esc(groupBar) + "\">"
             + "<button type=\"button\" class=\"signal-df-journal-toggle\" data-df-toggle"
             + " aria-expanded=\"" + (open ? "true" : "false") + "\">"
             + "<span class=\"signal-df-journal-status\" data-status=\"" + esc(badge.status) + "\">"

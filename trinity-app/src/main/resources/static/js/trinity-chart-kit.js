@@ -3804,7 +3804,7 @@
             + (fromTape ? "" : " · по свече")
             + (isAbsorb ? " · поглощение" : "")
             + (isIce ? " · айсберг" : "");
-          if (isAbsorb && (showPair || showTot)) {
+          if (isAbsorb) {
             const dLab = (delta >= 0 ? "+" : "") + fmtClusterVol(Math.round(delta));
             cell.innerHTML = "<span class=\"t\">Δ" + dLab + "</span>"
               + "<span class=\"x\">·</span>"
