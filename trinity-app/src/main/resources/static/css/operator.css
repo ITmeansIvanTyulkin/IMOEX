@@ -4496,6 +4496,34 @@ button.signal-curtain-chip {
 .signal-analytics-sec .signal-dom-pressure {
   list-style: none;
 }
+.signal-memory-cases {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin: 0.35rem 0 0.2rem;
+}
+.signal-memory-case {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(196, 163, 90, 0.35);
+  background: rgba(196, 163, 90, 0.08);
+  color: inherit;
+  border-radius: 8px;
+  padding: 0.28rem 0.45rem;
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.signal-memory-case:hover {
+  border-color: rgba(196, 163, 90, 0.7);
+  background: rgba(196, 163, 90, 0.16);
+}
+html[data-theme-resolved="dark"] .signal-memory-case {
+  background: rgba(196, 163, 90, 0.12);
+  border-color: rgba(212, 181, 106, 0.35);
+}
 html[data-theme-resolved="dark"] .signal-analytics-lead {
   color: var(--ink);
 }

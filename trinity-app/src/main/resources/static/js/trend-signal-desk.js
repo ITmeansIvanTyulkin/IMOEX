@@ -4217,6 +4217,8 @@
     }
     expect += "</section>";
 
+    const memory = buildMarketMemorySection(data, esc);
+
     // ——— 4. Фундамент ———
     const fa = clarityFaHtml(data, esc);
 
@@ -4240,8 +4242,199 @@
     }
 
     return "<div class=\"signal-brief-keep-brief signal-analytics\">"
-      + what + why + expect + robotBlock
+      + what + why + expect + memory + robotBlock
       + "</div>" + fa + paperHtml;
+  }
+
+  let marketMemory = null;
+  let marketMemoryAt = 0;
+  let marketMemoryKey = "";
+  let marketMemoryInFlight = false;
+  let marketMemoryBound = false;
+
+  function marketMemoryStamp(data) {
+    const bars = deskBars(data);
+    const last = bars.length ? bars[bars.length - 1] : null;
+    return [
+      (data && data.instrument) || "",
+      viewPlaybookId(),
+      (last && last.time) || "",
+      deskScope()
+    ].join("|");
+  }
+
+  function marketMemoryMatches(data) {
+    if (!marketMemory || !data) return false;
+    const inst = String(data.instrument || "").toUpperCase();
+    const memInst = String(marketMemory.instrument || "").toUpperCase();
+    if (inst && memInst && inst !== memInst) return false;
+    const pb = String(data.playbookId || viewPlaybookId());
+    const memPb = String(marketMemory.playbookId || "");
+    if (pb && memPb && pb !== memPb) return false;
+    return true;
+  }
+
+  function buildMarketMemorySection(data, esc) {
+    if (!isRangeDesk()) return "";
+    let html = "<section class='signal-analytics-sec signal-memory' data-sec='memory'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Память рынка</p>";
+    if (!marketMemoryMatches(data)) {
+      html += "<p class='signal-analytics-lead'>Считаем прошлые случаи по этой полке…</p></section>";
+      return html;
+    }
+    const mem = marketMemory;
+    if (mem.shown === false) {
+      return "";
+    }
+    if (mem.error) {
+      html += "<p class='signal-analytics-lead'>" + esc(mem.error) + "</p></section>";
+      return html;
+    }
+    const n = Number(mem.n) || 0;
+    const shelf = mem.shelfRu || "полка";
+    const where = shelf === "верхняя полка" ? "верхней полки"
+      : (shelf === "нижняя полка" ? "нижней полки"
+        : (shelf === "между полками" ? "середины между полками" : shelf));
+    const matched = Array.isArray(mem.matchedBy) ? mem.matchedBy.join(", ") : shelf;
+    let lead = "Цена у " + where + ". Нашлось " + n + " прошлых случаев";
+    if (matched) lead += ". Совпало: " + matched;
+    lead += ".";
+    html += "<p class='signal-analytics-lead'>" + esc(lead) + "</p>";
+    html += "<ul class='signal-brief-list'>";
+    html += "<li>" + esc(mem.note || "Счёт прошлых случаев. Это не прогноз и не сигнал робота.") + "</li>";
+    if (mem.weak) {
+      html += "<li>Случаев мало — смотрите каждый отдельно и не считайте долю.</li>";
+    }
+    if (mem.relaxed) {
+      html += "<li>Точных совпадений по часу мало, поэтому в счёт вошли и другие часы на той же полке.</li>";
+    }
+    const outcomes = mem.outcomes && typeof mem.outcomes === "object" ? mem.outcomes : {};
+    const keys = Object.keys(outcomes);
+    if (n > 0 && keys.length) {
+      let bits = [];
+      keys.forEach(function (k) {
+        bits.push(k + " — " + outcomes[k]);
+      });
+      html += "<li>Через " + (mem.horizonBars || 8) + " свечей: " + esc(bits.join("; ")) + ".</li>";
+    } else if (n === 0) {
+      html += "<li>В истории нет законченных случаев с такой полкой.</li>";
+    }
+    if (mem.contextRu) {
+      html += "<li>" + esc(String(mem.contextRu)) + "</li>";
+    }
+    html += "</ul>";
+    const cases = Array.isArray(mem.cases) ? mem.cases : [];
+    if (cases.length) {
+      html += "<div class='signal-memory-cases'>";
+      cases.forEach(function (c) {
+        if (!c || !c.barTime) return;
+        const when = formatChartTimeMsk(toChartTime(c.barTime)) || String(c.barTime).slice(0, 16).replace("T", " ");
+        const px = c.close != null ? fmtPx(Number(c.close)) : "—";
+        const move = (typeof c.movePts === "number")
+          ? ((c.movePts > 0 ? "+" : "") + c.movePts + "п")
+          : "";
+        const label = when + " · " + (c.instrument || "") + " · " + px
+          + " · " + (c.outcomeRu || "")
+          + (move ? (" · " + move) : "");
+        html += "<button type='button' class='signal-memory-case' data-memory-at='"
+          + esc(String(c.barTime)) + "' data-memory-inst='" + esc(String(c.instrument || "")) + "'>"
+          + esc(label) + "</button>";
+      });
+      html += "</div>";
+      html += "<p class='signal-brief-note' id='signal-memory-seek-note'>Случай открывает свечу, если она есть на текущем графике.</p>";
+    }
+    html += "</section>";
+    return html;
+  }
+
+  function bindMarketMemoryClicks() {
+    if (marketMemoryBound) return;
+    const root = $("signal-desk-brief");
+    if (!root) return;
+    marketMemoryBound = true;
+    root.addEventListener("click", function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-memory-at]") : null;
+      if (!btn) return;
+      const iso = btn.getAttribute("data-memory-at");
+      const inst = String(btn.getAttribute("data-memory-inst") || "").toUpperCase();
+      const cur = String((lastDeskSnapshot && lastDeskSnapshot.instrument) || "").toUpperCase();
+      const sec = toChartTime(iso);
+      const times = barTimesSorted();
+      const note = $("signal-memory-seek-note");
+      let onChart = false;
+      if (sec != null && times.length && (!inst || !cur || inst === cur)) {
+        const near = nearestBarTime(sec);
+        onChart = Math.abs(near - sec) <= 180;
+      }
+      if (!onChart) {
+        if (note) note.textContent = "Эта свеча не на открытом графике: другой день или контракт.";
+        return;
+      }
+      seekChartToBarIso(iso, {
+        kind: "FACT",
+        title: "Прошлый случай",
+        mark: "·",
+        text: btn.textContent || iso,
+        color: "#c4a35a"
+      });
+      if (note) note.textContent = "График отмечен на свече прошлого случая.";
+    });
+  }
+
+  function repaintBriefFromMemory() {
+    const briefBody = $("signal-desk-brief-body");
+    if (!briefBody || !lastDeskSnapshot) return;
+    briefBody.innerHTML = buildOperatorBrief(lastDeskSnapshot);
+    briefBody.classList.toggle("is-collapsed-dense", briefDensity() === "brief");
+  }
+
+  async function loadMarketMemory(data) {
+    if (!isRangeDesk() || !data) return;
+    bindMarketMemoryClicks();
+    const key = marketMemoryStamp(data);
+    const now = Date.now();
+    const sameInst = marketMemoryMatches(data);
+    if (marketMemoryInFlight) return;
+    if (sameInst && key === marketMemoryKey && marketMemory && now - marketMemoryAt < 30000) return;
+    if (sameInst && marketMemory && now - marketMemoryAt < 8000 && key !== marketMemoryKey) return;
+    marketMemoryInFlight = true;
+    const inst = data.instrument || wantedDeskInstrument() || "";
+    const q = [];
+    if (inst) q.push("instrument=" + encodeURIComponent(inst));
+    q.push("playbook=" + encodeURIComponent(viewPlaybookId()));
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, DESK_FETCH_MS) : null;
+      const res = await fetch("/api/trend/market-memory?" + q.join("&"), {
+        headers: { Accept: "application/json" },
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const payload = await res.json();
+      const prev = marketMemory ? JSON.stringify({
+        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu, relaxed: marketMemory.relaxed
+      }) : "";
+      marketMemory = payload || { error: "Пустой ответ памяти рынка." };
+      marketMemoryAt = Date.now();
+      marketMemoryKey = key;
+      const next = JSON.stringify({
+        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu, relaxed: marketMemory.relaxed
+      });
+      if (prev !== next) repaintBriefFromMemory();
+    } catch (err) {
+      marketMemory = {
+        shown: true,
+        instrument: inst,
+        playbookId: viewPlaybookId(),
+        error: "Прошлые случаи сейчас не посчитались."
+      };
+      marketMemoryAt = Date.now();
+      marketMemoryKey = key;
+      repaintBriefFromMemory();
+    } finally {
+      marketMemoryInFlight = false;
+    }
   }
 
   function buildOperatorBrief(data) {
@@ -7328,6 +7521,8 @@
       if (briefBody) {
         briefBody.innerHTML = buildOperatorBrief(data);
         briefBody.classList.toggle("is-collapsed-dense", briefDensity() === "brief");
+        bindMarketMemoryClicks();
+        loadMarketMemory(data);
       }
       applyBriefDensity(briefDensity());
       syncDomPressureFab(data);
