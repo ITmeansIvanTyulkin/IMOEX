@@ -389,14 +389,14 @@ public class ManualPaperBookService {
     }
 
     private boolean autoOn(String instrument) {
-        if (instrument != null && instrument.toUpperCase(Locale.ROOT).startsWith("BRM")) {
+        if (instrument != null && com.moex.trinity.marketdata.MiniOilTicker.isMini(instrument)) {
             return settings.brmAutoExecution();
         }
         return settings.autoExecution();
     }
 
     private static String playbookFor(String instrument) {
-        return instrument.startsWith("BRM") ? "retail-brm-m5" : "levels-profile-br-m5";
+        return com.moex.trinity.marketdata.MiniOilTicker.isMini(instrument) ? "retail-brm-m5" : "levels-profile-br-m5";
     }
 
     private static String normalizeInstrument(String raw) {
@@ -404,7 +404,10 @@ public class ManualPaperBookService {
             throw new IllegalArgumentException("Нужен инструмент");
         }
         String id = raw.trim().toUpperCase(Locale.ROOT);
-        if (!(id.startsWith("BRM") || id.startsWith("BR"))) {
+        if (com.moex.trinity.marketdata.MiniOilTicker.isMini(id)) {
+            return com.moex.trinity.marketdata.MiniOilTicker.brokerTicker(id);
+        }
+        if (com.moex.trinity.marketdata.MiniOilTicker.isFamilyAlias(id) || !id.startsWith("BR")) {
             throw new IllegalArgumentException("Пульт только для BR и BRM");
         }
         return id;

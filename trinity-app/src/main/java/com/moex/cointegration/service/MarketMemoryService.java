@@ -202,9 +202,9 @@ public class MarketMemoryService {
         }
         String u = instrument.trim().toUpperCase(Locale.ROOT);
         if (mini) {
-            return u.length() >= 5 && u.startsWith("BRM");
+            return com.moex.trinity.marketdata.MiniOilTicker.isMini(u);
         }
-        return u.startsWith("BR") && !u.startsWith("BRM");
+        return u.startsWith("BR") && !com.moex.trinity.marketdata.MiniOilTicker.isMini(u);
     }
 
     private static String idOf(JsonNode n) {

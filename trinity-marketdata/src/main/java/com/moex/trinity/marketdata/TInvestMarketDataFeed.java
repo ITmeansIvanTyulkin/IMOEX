@@ -312,10 +312,11 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
             return;
         }
         try (TInvestBrokerMarketData md = new TInvestBrokerMarketData(creds)) {
-            String figi = md.resolveFigi(instrumentId);
-            start(creds.token(), creds.sandbox(), Map.of(instrumentId, figi));
-            DomBook book = md.fetchOrderBook(instrumentId, figi, orderbookDepth);
-            storeBook(instrumentId, book);
+            String mapped = MiniOilTicker.brokerTicker(instrumentId);
+            String figi = md.resolveFigi(mapped);
+            start(creds.token(), creds.sandbox(), Map.of(mapped, figi));
+            DomBook book = md.fetchOrderBook(mapped, figi, orderbookDepth);
+            storeBook(mapped, book);
         }
     }
 
@@ -432,7 +433,7 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
             if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()) {
                 continue;
             }
-            String inst = e.getKey().trim().toUpperCase(Locale.ROOT);
+            String inst = MiniOilTicker.brokerTicker(e.getKey());
             String figi = e.getValue().trim();
             String prev = figiByInstrument.put(inst, figi);
             instrumentByFigi.put(figi, inst);
@@ -596,7 +597,7 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
         if (instrumentId == null) {
             return Optional.empty();
         }
-        String key = instrumentId.trim().toUpperCase(Locale.ROOT);
+        String key = MiniOilTicker.brokerTicker(instrumentId);
         DomBook b = books.get(key);
         if (b != null) {
             return Optional.of(b);

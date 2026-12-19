@@ -3076,6 +3076,10 @@
   function readStoredPlaybook() {
     try { return (localStorage.getItem(PB_STORE) || "").trim(); } catch (_) { return ""; }
   }
+  function isMiniOilSecid(secid) {
+    const u = String(secid || "").trim().toUpperCase();
+    return /^(BM|BRM)[FGHJKMNQUVXZ]\d$/.test(u);
+  }
   function instrumentFamily(secid) {
     const u = String(secid || "").trim();
     if (!u) return "";
@@ -3091,7 +3095,7 @@
       return "RI";
     }
     if (up.indexOf("NG") === 0) return "NG";
-    if (up === "BRM" || up.indexOf("BRM") === 0) return "BRM";
+    if (up === "BRM" || isMiniOilSecid(up)) return "BRM";
     if (up.indexOf("BR") === 0) return "BR";
     return up.slice(0, 2);
   }
@@ -3356,7 +3360,7 @@
     if (String(a).toUpperCase() === String(b).toUpperCase()) return true;
     function fam(x) {
       const s = String(x).toUpperCase();
-      if (s.indexOf("BRM") === 0) return "BRM";
+      if (s === "BRM" || isMiniOilSecid(s)) return "BRM";
       if (s.indexOf("BR") === 0) return "BR";
       if (s.indexOf("RI") === 0 || s.indexOf("RTS") === 0) return "RI";
       if (s.indexOf("SI") === 0) return "SI";

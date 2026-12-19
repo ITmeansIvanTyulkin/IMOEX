@@ -219,6 +219,9 @@ public class MarketDataResearchService {
     /** Fire-and-forget unary GetOrderBook (deduped per instrument). */
     public void requestBookRefreshAsync(String instrumentId) {
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id) || MiniOilTicker.isFamilyAlias(id)) {
+            id = MiniOilTicker.isFamilyAlias(id) ? id.trim().toUpperCase(Locale.ROOT) : MiniOilTicker.brokerTicker(id);
+        }
         String key = id.toUpperCase(Locale.ROOT);
         if (System.currentTimeMillis() < bookRestCooldownUntilMs.get()) {
             return;
@@ -226,9 +229,10 @@ public class MarketDataResearchService {
         if (bookRefreshQueued.putIfAbsent(key, Boolean.TRUE) != null) {
             return;
         }
+        final String refreshId = id;
         bookRefreshExec.execute(() -> {
             try {
-                refreshBookRest(id);
+                refreshBookRest(refreshId);
             } finally {
                 bookRefreshQueued.remove(key);
             }
@@ -237,6 +241,9 @@ public class MarketDataResearchService {
 
     private Optional<DomBook> resolveBook(String instrumentId, boolean allowRest) {
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
         // Family alias (BR) may resolve to live front. Concrete SECID (BRV6) must keep its own book —
         // remapping to a peeked next month showed the wrong DOM on the desk (2026-09-10).
         if (!looksLikeConcreteSecid(id)) {
@@ -294,6 +301,9 @@ public class MarketDataResearchService {
     public List<DomBook> recentDom(String instrumentId, int max) {
         int cap = Math.max(2, Math.min(max <= 0 ? 12 : max, 40));
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
         // Concrete SECID keeps its own DOM history — do not remap to peeked next month.
         if (!looksLikeConcreteSecid(id)) {
             String front = peekLiveFrontTicker(id);
@@ -319,6 +329,9 @@ public class MarketDataResearchService {
     /** Minute DOM archive for the session. Family alias resolves to the live front. */
     public List<DomBook> sessionDom(String instrumentId) {
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
         if (!looksLikeConcreteSecid(id)) {
             String front = peekLiveFrontTicker(id);
             if (front != null && !front.isBlank()) {
@@ -326,6 +339,9 @@ public class MarketDataResearchService {
             }
         }
         id = preferMiniSessionTicker(instrumentId, id);
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
         try {
             List<DomBook> day = archive.loadDomDay(id, LocalDate.now(MSK));
             List<DomBook> prev = archive.loadDomDay(id, LocalDate.now(MSK).minusDays(1));
@@ -397,16 +413,11 @@ public class MarketDataResearchService {
     }
 
     /**
-     * Mini oil ticker is BRM + month + year (BRMF7). BRM7 is June full-size oil:
-     * it starts with BRM, so a family scan must not treat it as the mini book.
+     * Mini oil ticker is BM + month + year (BMF7). BRMF7 is the old desk alias.
+     * BRM7 is June full-size oil and is not the mini book.
      */
     static boolean looksLikeMiniOilSecid(String instrumentId) {
-        if (instrumentId == null) {
-            return false;
-        }
-        String u = instrumentId.trim().toUpperCase(Locale.ROOT);
-        return u.length() >= 5 && u.startsWith("BRM") && Character.isLetter(u.charAt(u.length() - 2))
-                && Character.isDigit(u.charAt(u.length() - 1));
+        return MiniOilTicker.isMini(instrumentId);
     }
 
     private String preferMiniSessionTicker(String requested, String resolved) {
@@ -415,8 +426,8 @@ public class MarketDataResearchService {
         if (!"BRM".equalsIgnoreCase(fam)) {
             return resolved;
         }
-        if (looksLikeMiniOilSecid(resolved) && miniSessionLiquid(resolved)) {
-            return resolved;
+        if (looksLikeMiniOilSecid(resolved) && miniSessionLiquid(MiniOilTicker.brokerTicker(resolved))) {
+            return MiniOilTicker.brokerTicker(resolved);
         }
         String best = null;
         long bestLots = -1;
@@ -433,10 +444,10 @@ public class MarketDataResearchService {
             }
         }
         if (best != null && bestLots >= 40) {
-            return best.trim().toUpperCase(Locale.ROOT);
+            return MiniOilTicker.brokerTicker(best);
         }
         if (looksLikeMiniOilSecid(resolved)) {
-            return resolved;
+            return MiniOilTicker.brokerTicker(resolved);
         }
         return resolved;
     }
@@ -522,7 +533,7 @@ public class MarketDataResearchService {
         if (now < bookRestCooldownUntilMs.get()) {
             return Optional.empty();
         }
-        String key = instrumentId == null ? "" : instrumentId.trim().toUpperCase();
+        String key = instrumentId == null ? "" : MiniOilTicker.brokerTicker(instrumentId);
         Long prev = lastBookRestMs.get(key);
         if (prev != null && now - prev < BOOK_REST_MIN_GAP_MS) {
             return Optional.empty();
@@ -534,9 +545,15 @@ public class MarketDataResearchService {
             return Optional.empty();
         }
         try (TInvestBrokerMarketData md = new TInvestBrokerMarketData(creds)) {
-            String figi = md.resolveFigi(instrumentId);
+            if (!looksLikeConcreteSecid(key)) {
+                Optional<TInvestBrokerMarketData.FrontMonth> front = md.resolveFrontMonth(key);
+                if (front.isPresent() && front.get().ticker() != null && !front.get().ticker().isBlank()) {
+                    key = MiniOilTicker.brokerTicker(front.get().ticker());
+                }
+            }
+            String figi = md.resolveFigi(key);
             int depth = feed instanceof TInvestMarketDataFeed t ? t.orderbookDepth() : 50;
-            DomBook book = md.fetchOrderBook(instrumentId, figi, depth);
+            DomBook book = md.fetchOrderBook(key, figi, depth);
             bookRestCooldownUntilMs.set(0);
             if (feed instanceof TInvestMarketDataFeed t) {
                 t.putBook(book);

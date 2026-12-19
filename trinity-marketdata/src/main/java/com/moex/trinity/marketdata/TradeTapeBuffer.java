@@ -84,8 +84,12 @@ public final class TradeTapeBuffer {
             if (buf.isEmpty()) {
                 return null;
             }
-            String u = instrumentId == null ? "" : instrumentId.trim().toUpperCase();
+            String u = instrumentId == null ? "" : MiniOilTicker.brokerTicker(instrumentId);
+            if (MiniOilTicker.isFamilyAlias(instrumentId)) {
+                u = "BRM";
+            }
             boolean brFamily = "BR".equals(u);
+            boolean miniFamily = "BRM".equals(u);
             for (int i = buf.size() - 1; i >= 0; i--) {
                 TradePrint p = buf.get(i);
                 if (p == null) {
@@ -94,8 +98,10 @@ public final class TradeTapeBuffer {
                 if (u.isEmpty()) {
                     return p;
                 }
-                String id = p.instrumentId() == null ? "" : p.instrumentId().toUpperCase();
-                if (id.equals(u) || (brFamily && id.startsWith("BR"))) {
+                String id = p.instrumentId() == null ? "" : MiniOilTicker.brokerTicker(p.instrumentId());
+                if (id.equals(u)
+                        || (brFamily && id.startsWith("BR") && !MiniOilTicker.isMini(id))
+                        || (miniFamily && MiniOilTicker.isMini(id))) {
                     return p;
                 }
             }
@@ -114,8 +120,12 @@ public final class TradeTapeBuffer {
             if (buf.isEmpty()) {
                 return List.of();
             }
-            String u = instrumentId == null ? "" : instrumentId.trim().toUpperCase();
+            String u = instrumentId == null ? "" : MiniOilTicker.brokerTicker(instrumentId);
+            if (MiniOilTicker.isFamilyAlias(instrumentId)) {
+                u = "BRM";
+            }
             boolean brFamily = "BR".equals(u);
+            boolean miniFamily = "BRM".equals(u);
             List<TradePrint> out = new ArrayList<>();
             for (TradePrint p : buf) {
                 if (p == null || p.time() == null) {
@@ -128,8 +138,10 @@ public final class TradeTapeBuffer {
                     continue;
                 }
                 if (!u.isEmpty()) {
-                    String id = p.instrumentId() == null ? "" : p.instrumentId().toUpperCase();
-                    if (!id.equals(u) && !(brFamily && id.startsWith("BR"))) {
+                    String id = p.instrumentId() == null ? "" : MiniOilTicker.brokerTicker(p.instrumentId());
+                    if (!id.equals(u)
+                            && !(brFamily && id.startsWith("BR") && !MiniOilTicker.isMini(id))
+                            && !(miniFamily && MiniOilTicker.isMini(id))) {
                         continue;
                     }
                 }

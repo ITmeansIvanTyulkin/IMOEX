@@ -67,7 +67,7 @@ public class MarketDataController {
             empty.put("instrumentId", id);
             empty.put("bids", List.of());
             empty.put("asks", List.of());
-            empty.put("tapeByPrice", tapeByPrice(svc, id));
+            empty.put("tapeByPrice", tapeByPrice(svc, tapeId(id)));
             empty.put("summary", "Нет DOM (стрим/архив пуст)");
             return ResponseEntity.ok(empty);
         }
@@ -81,7 +81,7 @@ public class MarketDataController {
         List<DomBook.DomLevel> asks = b.asks() == null ? List.of() : b.asks();
         m.put("bids", bids.stream().limit(DOM_DEPTH).map(l -> Map.of("p", l.price(), "q", l.quantityLots())).toList());
         m.put("asks", asks.stream().limit(DOM_DEPTH).map(l -> Map.of("p", l.price(), "q", l.quantityLots())).toList());
-        m.put("tapeByPrice", tapeByPrice(svc, id));
+        m.put("tapeByPrice", tapeByPrice(svc, tapeId(b.instrumentId() == null ? id : b.instrumentId())));
         return ResponseEntity.ok(m);
     }
 
@@ -146,6 +146,17 @@ public class MarketDataController {
             }
         }
         return ResponseEntity.ok(com.moex.trinity.marketdata.BookSessionTrail.toDto(id, books));
+    }
+
+    /** Legacy BRMF7 and family BRM resolve to the exchange mini ticker before tape lookup. */
+    private static String tapeId(String instrument) {
+        if (instrument == null || instrument.isBlank()) {
+            return "";
+        }
+        if (com.moex.trinity.marketdata.MiniOilTicker.isFamilyAlias(instrument)) {
+            return "BRM";
+        }
+        return com.moex.trinity.marketdata.MiniOilTicker.brokerTicker(instrument);
     }
 
     private static Map<String, Map<String, Long>> tapeByPrice(MarketDataResearchService svc, String instrument) {

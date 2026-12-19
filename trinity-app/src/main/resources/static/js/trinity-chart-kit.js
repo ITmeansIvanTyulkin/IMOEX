@@ -4351,7 +4351,7 @@
         || (raw.length >= 2 && raw.charAt(0) === "R" && raw.charAt(1) === "i")) return "RI";
     if (u.indexOf("NG") === 0) return "NG";
     // BRM before BR — otherwise BRMV6 collapses into Exclusive BR.
-    if (u === "BRM" || u.indexOf("BRM") === 0) return "BRM";
+    if (u === "BRM" || /^(BM|BRM)[FGHJKMNQUVXZ]\d$/.test(u)) return "BRM";
     if (u.indexOf("BR") === 0) return "BR";
     return u.slice(0, 2);
   }
