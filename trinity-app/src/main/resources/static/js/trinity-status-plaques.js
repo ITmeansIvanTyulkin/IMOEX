@@ -90,6 +90,9 @@
       host = document.createElement("div");
       host.id = "trinity-plaque-host";
       host.className = "trinity-plaque-host";
+      host.addEventListener("scroll", function () {
+        host.dataset.userScrolled = host.scrollTop > 4 ? "1" : "0";
+      }, { passive: true });
       host.setAttribute("aria-live", "off");
       host.innerHTML =
         '<div class="trinity-plaque-rail" id="trinity-wind-rail" hidden></div>'
@@ -118,9 +121,41 @@
     el.classList.add(toneClass(tone));
   }
 
+  function plaqueTextRu(text) {
+    let s = text == null ? "" : String(text);
+    if (!s) return s;
+    s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
+      "В истории есть похожий убыточный случай — ");
+    s = s.replace(/soft lesson[^—]*—\s*/ig, "В истории есть похожий случай — ");
+    s = s.replace(/\bLOSS\b/g, "убыток");
+    s = s.replace(/Последняя:\s*PATH\b/g, "Последняя: выход по ходу бара");
+    s = s.replace(/Последняя:\s*SL sweep\b/g, "Последняя: стоп после выноса");
+    s = s.replace(/Последняя:\s*SL\b/g, "Последняя: стоп");
+    s = s.replace(/Последняя:\s*TP\d?\b/g, "Последняя: цель");
+    s = s.replace(/в зоне BOT/g, "в нижней полке");
+    s = s.replace(/в зоне TOP/g, "в верхней полке");
+    s = s.replace(/к BOT\b/g, "к нижней полке");
+    s = s.replace(/к TOP\b/g, "к верхней полке");
+    s = s.replace(/Фаза дня:\s*фаза:\s*/gi, "Фаза дня: ");
+    s = s.replace(/рынок в диапазоне,\s*без ясного импульса/gi, "рынок в диапазоне");
+    s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
+    s = s.replace(/^\s*SKIP_ROLL\s*$/i, "Переход на следующий контракт пропущен — ждём условия входа");
+    s = s.replace(/\bMTM\b/g, "текущий результат");
+    s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
+      "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
+    s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
+    s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
   function setText(el, text) {
     if (!el) return false;
-    const next = text == null ? "" : String(text);
+    const next = plaqueTextRu(text);
     if (el.textContent === next) return false;
     el.textContent = next;
     return true;
@@ -204,7 +239,7 @@
     }
     changed = setText(btn.querySelector(".signal-robot-fab-detail"), detail) || changed;
     btn.setAttribute("aria-label", "Робот · " + status + (scope ? (" · " + scope) : ""));
-    btn.title = status + (scope ? (" · " + scope) : "") + " — " + detail;
+    btn.title = plaqueTextRu(status + (scope ? (" · " + scope) : "") + " — " + detail);
     return changed;
   }
 
@@ -245,7 +280,7 @@
     }
     changed = paintWindLegs(btn.querySelector(".signal-wind-rows-host"), wind) || changed;
     changed = setText(btn.querySelector(".signal-robot-fab-detail"), explain) || changed;
-    btn.title = explain;
+    btn.title = plaqueTextRu(explain);
     btn.setAttribute("aria-label", "Ветер (тренд) · " + inst);
     return changed;
   }
@@ -339,11 +374,14 @@
       const ph = Math.round(pressure.getBoundingClientRect().height || 0);
       padBottom = Math.max(padBottom, Math.max(ph, 48) + 18);
     }
-    const key = [docked ? "dock" : "float", clipTop, padBottom, host.scrollHeight, host.clientHeight].join("|");
+    const narrow = window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+    const pressureVisible = !!(pressure && !pressure.hidden && pressure.getBoundingClientRect().height > 0);
+    const key = [docked ? "dock" : "float", narrow ? "narrow" : "wide", pressureVisible ? "pressure" : "nopressure",
+      clipTop, padBottom, host.scrollHeight, host.clientHeight, window.innerHeight].join("|");
     if (!force && key === lastLayoutKey) return;
     lastLayoutKey = key;
 
-    if (docked) {
+    if (docked || narrow) {
       host.style.top = "";
       host.style.right = "";
       host.style.bottom = "";
@@ -354,7 +392,18 @@
       host.style.right = "0";
       host.style.bottom = "0";
       host.style.width = "12.2rem";
-      host.style.paddingBottom = padBottom + "px";
+      host.style.paddingBottom = "22px";
+    }
+    host.classList.toggle("is-narrow", narrow && !docked);
+
+    /* The book-pressure button joins the plaque column, so it cannot cover a robot plaque. */
+    const stack = $("trinity-robot-stack");
+    if (pressure && stack && pressure.parentNode !== stack) {
+      stack.insertBefore(pressure, stack.firstChild);
+      pressure.style.position = "relative";
+      pressure.style.right = "auto";
+      pressure.style.bottom = "auto";
+      pressure.style.left = "auto";
     }
 
     const robots = host.querySelectorAll(".trinity-plaque-robot");
@@ -370,10 +419,8 @@
       rail.style.bottom = "";
       rail.style.maxHeight = "";
     }
-    /* Floating rail: keep lower plaques in view. Docked under DOM: natural top-down. */
-    if (!docked && host.scrollHeight > host.clientHeight) {
-      host.scrollTop = host.scrollHeight;
-    } else {
+    /* Start at the top so the upper plaques stay visible; the column scrolls down to the rest. */
+    if (host.dataset.userScrolled !== "1") {
       host.scrollTop = 0;
     }
   }

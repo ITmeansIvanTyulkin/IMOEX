@@ -164,7 +164,16 @@
     s = s.replace(/positional:\s*need\s*[≥>=]+\s*3\s*volume ranges on trend window/gi,
       "на окне тренда нужно не меньше трёх объёмных диапазонов");
     s = s.replace(/positional:\s*need clear H1 HH\/HL or LH\/LL trend/gi,
-      "нужен ясный часовой тренд (серия повышающихся или понижающихся экстремумов)");
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/На часе нет явного тренда[^.]*\.[^.]*\./gi,
+      "Лесенка экстремумов на окне позиционного входа пока не подтверждена.");
+    s = s.replace(/На выбранном инструменте мало часовых свечей для структуры[^.]*\./gi,
+      "Структура позиционного входа по выбранному инструменту пока не собрана.");
+    s = s.replace(/недостаточно часовой структуры для позиционного сетапа/gi,
+      "структура позиционного входа по выбранному инструменту пока не собрана");
+    s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
     s = s.replace(/positional:\s*need H1 trend \+\s*[≥>=]+\s*3 volume ranges/gi,
       "нужны часовой тренд и не меньше трёх объёмных диапазонов");
     s = s.replace(/positional:\s*/gi, "");
@@ -172,6 +181,31 @@
     s = s.replace(/\bneed\s*[≥>=]+\s*3 volume ranges on trend window/gi,
       "на окне тренда нужно не меньше трёх объёмных диапазонов");
     s = s.replace(/\bfootprint\b/gi, "лента");
+    s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
+      "В истории есть похожий убыточный случай — ");
+    s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
+      "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
+    s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");
+    s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
+    s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
+    s = s.replace(/объём футпринта/gi, "объём профиля ленты");
+    s = s.replace(/в футпринте/gi, "в профиле ленты");
+    s = s.replace(/Полка BOT\b/g, "Нижняя полка");
+    s = s.replace(/Полка TOP\b/g, "Верхняя полка");
+    s = s.replace(/\(LIQUIDITY\)/g, "(ликвидность)");
+    s = s.replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется");
+    s = s.replace(/айсберг-прокси у ([^(]+)\(DOM\)/gi, "айсберг-прокси у $1(стакан)");
+    s = s.replace(/перевес bid\b/gi, "перевес спроса");
+    s = s.replace(/перевес ask\b/gi, "перевес предложения");
+    s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
+    s = s.replace(/\bfront-month\b/gi, "ближайший контракт");
+    s = s.replace(/пока qty живой/gi, "пока заявку продолжают пополнять");
+    s = s.replace(/\(источник TAPE_BOOK\)/g, "(источник: лента и стакан)");
+    s = s.replace(/без Exclusive M5 \/ CL/g, "без диапазонной стратегии и контекста CL");
+    s = s.replace(/не ждать close\b/gi, "не ждать закрытия свечи");
     return s.replace(/\s{2,}/g, " ").trim();
   }
 
@@ -216,7 +250,7 @@
       if (!d || !d.text || out.length >= 2) return;
       var src = String(d.source || "");
       if (src === "delta" || src === "dom" || src === "poc") return;
-      var chip = shortenChip(d.text, 64);
+      var chip = shortenChip(d.text, 400);
       if (!chip) return;
       var key = chip.toLowerCase();
       if (seen[key]) return;
@@ -879,14 +913,14 @@
         .replace(/^Робот\s+(?:пропускает|ждёт|входит)[:：]\s*/i, "")
         .replace(/\.$/, "");
       if (/окн[оа].*закрыт|правил[оа] сессии/i.test(t)) t = "окно закрыто";
-      if (t.length > 42) t = t.slice(0, 41) + "…";
+      t = t.replace(/\s+/g, " ").trim();
       if (t && bits.indexOf(t) < 0) bits.push(t);
       if (bits.length >= 3) break;
     }
     if (!bits.length) {
       var s = scrubPairs(e.summary || frame.summary || "");
       s = s.replace(/^Робот\s+(?:пропускает|ждёт)[:：]\s*/i, "").replace(/\.$/, "");
-      if (s) bits.push(s.length > 52 ? s.slice(0, 51) + "…" : s);
+      if (s) bits.push(s);
     }
     return bits.join(" · ") || "тот же итог";
   }
@@ -1001,7 +1035,6 @@
       .replace(/\s+/g, " ")
       .trim();
     if (/окн[оа].*закрыт|правил[оа] сессии/i.test(pick)) pick = "окно входов закрыто";
-    if (pick.length > 96) pick = pick.slice(0, 95).replace(/\s+\S*$/, "") + "…";
     return pick;
   }
 
@@ -1248,7 +1281,11 @@
       if (!daySummaryEl) return;
       var brief = payload && payload.dayBrief;
       var line = brief && brief.line ? String(brief.line) : "";
-      if (!line) line = buildDayBriefLine(payload, kindsFallback);
+      if (!line || /…/.test(line)) {
+        var rebuilt = buildDayBriefLine(payload, kindsFallback);
+        if (rebuilt && (line ? !/…/.test(rebuilt) : true)) line = rebuilt;
+      }
+      line = scrubOperatorText(line);
       if (!line) {
         daySummaryEl.hidden = true;
         daySummaryEl.textContent = "";

@@ -1,5 +1,5 @@
 <section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261221-consistent4">
+  <link rel="stylesheet" href="/css/operator.css?v=20261221-layout5">
   <div class="signal-desk-head">
     <div class="signal-desk-head-main">
       <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
@@ -47,12 +47,12 @@
           <select id="sig-instrument" aria-label="Инструмент робота"></select>
         </label>
       </div>
-      <div class="signal-chip"><span class="k">Delivery</span><strong id="sig-delivery">—</strong></div>
-      <div class="signal-chip"><span class="k">Side</span><strong id="sig-side">—</strong></div>
-      <div class="signal-chip"><span class="k">Mode</span><strong id="sig-mode">—</strong></div>
+      <div class="signal-chip"><span class="k">Исполнение сигнала</span><strong id="sig-delivery">—</strong></div>
+      <div class="signal-chip"><span class="k">Сторона</span><strong id="sig-side">—</strong></div>
+      <div class="signal-chip"><span class="k">Режим</span><strong id="sig-mode">—</strong></div>
       <div class="signal-chip"><span class="k">Потенциал</span><strong id="sig-potential">—</strong></div>
-      <div class="signal-chip"><span class="k">Paper сегодня</span><strong id="sig-paper-today">—</strong></div>
-      <div class="signal-chip"><span class="k">Statement</span>
+      <div class="signal-chip"><span class="k">Бумага сегодня</span><strong id="sig-paper-today">—</strong></div>
+      <div class="signal-chip"><span class="k">Журнал</span>
         <strong><a id="sig-paper-total" href="/view/statement#trend">—</a></strong>
       </div>
       <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="range-auto-wrap" hidden>
@@ -172,8 +172,8 @@
             только аномалии
           </label>
           <label class="signal-sync-preset check-label" title="Порядок peers в контексте">
-            peers
-            <select id="signal-sync-preset" aria-label="Preset peers">
+            соседние рынки
+            <select id="signal-sync-preset" aria-label="Порядок соседних рынков">
               <option value="oil">BR · Si · RI</option>
               <option value="index-oil">RI · BR · Si</option>
             </select>
@@ -193,7 +193,7 @@
           </button>
           <label class="signal-capital-live check-label">
             <input type="checkbox" id="signal-capital-live">
-            live-rebalance
+            пересчёт весов
           </label>
           <span class="meta" id="signal-capital-meta">—</span>
         </div>
@@ -331,7 +331,7 @@
     <div class="signal-desk-right" id="signal-desk-right">
       <aside class="signal-dom" aria-label="Стакан">
         <div class="signal-dom-head">
-          <h3>Стакан · DOM</h3>
+          <h3>Стакан</h3>
           <p class="meta" id="signal-dom-meta">—</p>
         </div>
         <div class="signal-dom-imbalance" id="signal-dom-imbalance" hidden>
@@ -340,19 +340,19 @@
         </div>
         <div class="signal-dom-ladder-wrap">
           <div class="signal-dom-ladder-head">
-            <span title="Лимиты на покупку">Bid</span>
-            <span title="Объём в стакане">Qty</span>
+            <span title="Лимиты на покупку">Спрос</span>
+            <span title="Объём в стакане">Лоты</span>
             <span>Цена</span>
-            <span title="Объём в стакане">Qty</span>
-            <span title="Лимиты на продажу">Ask</span>
-            <span title="Проторговано: buy × sell">Tape</span>
+            <span title="Объём в стакане">Лоты</span>
+            <span title="Лимиты на продажу">Предложение</span>
+            <span title="Проторговано: покупки × продажи">Лента</span>
           </div>
           <div class="signal-dom-ladder" id="signal-dom-body" role="table" aria-label="Биржевой стакан">
             <div class="signal-dom-empty">грузим стакан…</div>
           </div>
         </div>
         <p class="meta signal-dom-legend">
-          Зелёная зона — bids · красная — asks. Тики идут в свечу, цвет стакана не меняют.
+          Зелёная зона — заявки на покупку · красная — заявки на продажу. Тики идут в свечу, цвет стакана не меняют.
         </p>
         <div class="signal-book-changes-head">
           <span>Изменения стакана</span>
@@ -387,7 +387,7 @@
       <p class="meta" id="signal-paper-meta">—</p>
       <div class="signal-paper-scroll">
         <table class="signal-paper-table">
-          <thead><tr><th>Дата</th><th>Вход</th><th>Выход</th><th>Side</th><th>Qty</th><th>Reason</th><th>PnL</th><th>Tag</th></tr></thead>
+          <thead><tr><th>Дата</th><th>Вход</th><th>Выход</th><th>Сторона</th><th>Лоты</th><th>Причина</th><th>Результат</th><th>Счёт</th></tr></thead>
           <tbody id="signal-paper-body"></tbody>
         </table>
       </div>
@@ -462,7 +462,7 @@
         </p>
         <p>
           Узкая специализация: <strong>только нефтяной фьючерс BR на пятиминутках (M5)</strong>,
-          текущий front-month. Середину канала не ловит и не дёргается на каждое касание «на всякий».
+          текущий ближайший контракт. Середину канала не ловит и не дёргается на каждое касание «на всякий».
         </p>
         <p class="signal-guide-note">
           Это не прогноз «нефть вырастет». Это дисциплина:
@@ -529,22 +529,22 @@
         </div>
         <ol class="signal-guide-steps">
           <li><strong>Утро.</strong> Ночной гэп на графике может быть виден, но
-            <em>отдельный рукав «закрытие гэпа» сейчас выключен</em> — bounce от полки
-            из‑за гэпа больше не усыпляем.</li>
+            <em>отдельный рукав «закрытие гэпа» сейчас выключен</em> — отскок от полки
+            из‑за гэпа больше не откладываем.</li>
           <li><strong>Раз в закрытый час.</strong> Крутит семьи (BR / RI / NG / Si / GD / MIX),
             ищет явную структуру, три объёмные полки, берёт <em>среднюю</em>,
             меряет ширину и куда воткнуть стоп в объёме.</li>
-          <li><strong>Близость к цене.</strong> Если last уже улетел далеко от mid полки
-            (дальше порога unlock) — эту семью не армим: pending всё равно сняли бы.
+          <li><strong>Близость к цене.</strong> Если цена уже ушла далеко от середины полки
+            (дальше допустимого расстояния) — эту семью не готовим к входу: отложенные заявки всё равно сняли бы.
             Слот ротации уходит тому, у кого полка под рукой.</li>
           <li><strong>Перед лимитками.</strong> Стакан у полки, лента, кластеры:
-            толпа с нами или против; не «воздушная» ли стена (spoof).</li>
+            толпа с нами или против; не «воздушная» ли стена (ложные заявки).</li>
           <li><strong>Вход.</strong> Четыре лимитки в зоне, объёмы <strong>1 : 1 : 2 : 4</strong>.
             Стоп в ближайшем объёме за зоной. Цель — следующий экстремум по тренду
             (или 2R, если экстремума нет).</li>
           <li><strong>Набор и трейл.</strong> Пока сетка копится — стоп на полке не двигаем.
             Набрали или уже в БУ — стоп за закрытый час <em>с нами</em>, назад не отпускаем.</li>
-          <li><strong>После 16:00 МСК.</strong> Новых bounce нет (анти-овернайт);
+          <li><strong>После 16:00 МСК.</strong> Новых отскоков нет (без переноса через ночь);
             уже висящая сетка живёт своим стопом и целью.</li>
         </ol>
       </article>
@@ -560,8 +560,8 @@
             Вход — в <em>средний</em>: не в дальний край тренда и не в ближайший «нос».</li>
           <li><strong>Ширина полки</strong> — слишком узкая или жирно широкая зона не торгуется.
             Стоп должен жить в объёме, не «в воздухе».</li>
-          <li><strong>Близость last к полке</strong> — далеко улетела цена → не вешаем мёртвую сетку.</li>
-          <li><strong>Стакан у полки</strong> — где толпа, живая ли стена, не spoof.</li>
+          <li><strong>Близость цены к полке</strong> — далеко ушла цена → не вешаем мёртвую сетку.</li>
+          <li><strong>Стакан у полки</strong> — где толпа, живая ли стена, нет ли ложных заявок.</li>
           <li><strong>Лента и кластеры</strong> — крупный объём у полки с нами или против.</li>
           <li><strong>По нефти</strong> ещё WTI, запасы EIA и COT. Нет данных — не выдумывает,
             чек-лист идёт как есть.</li>
@@ -586,8 +586,8 @@
           </div>
         </div>
         <p>
-          На графике зона входа — средняя полка. Подписи HI/LO на позиционной —
-          ориентиры хода на видимом отрезке часа, не дневные TOP/BOT диапазонного робота.
+          На графике зона входа — средняя полка. Подписи максимума и минимума на позиционной —
+          ориентиры хода на видимом отрезке часа, не дневные верхняя и нижняя полки диапазонного робота.
         </p>
       </article>
 
@@ -595,28 +595,28 @@
         <h4>Ночной гэп: рукав сейчас выключен</h4>
         <p>
           Раньше у позиционной был <strong>отдельный утренний рукав</strong> «закрытие гэпа»
-          (до 10:00, не пирамида 1:1:2:4) — и пока гэп висел, обычный bounce от средней полки
-          <em>спал</em>, чтобы не купить нож в незакрытый разрыв.
+          (до 10:00, не пирамида 1:1:2:4) — и пока гэп висел, обычный отскок от средней полки
+          <em>ждал</em>, чтобы не купить нож в незакрытый разрыв.
         </p>
         <p>
-          На практике рукав мешал основному чек-листу HVN: утром часто тишина по bounce,
-          а gap-сделки давали шум. Поэтому <strong>GAP_FILL и bounce-sleep выключены по умолчанию</strong>
-          (<code>positionalGapTrade=false</code>). На графике гэп всё ещё можно увидеть —
+          На практике рукав мешал основному чек-листу полок объёма: утром часто тишина по отскоку,
+          а сделки на закрытие гэпа давали шум. Поэтому <strong>закрытие гэпа и ожидание отскока из-за гэпа выключены по умолчанию</strong>.
+          На графике гэп всё ещё можно увидеть —
           это ориентир, не боевой сценарий.
         </p>
         <div class="signal-guide-cards">
           <div class="signal-guide-card">
             <p class="signal-guide-card-kicker">Сейчас</p>
             <p>
-              Позиционная торгует <strong>чистый H1 bounce</strong> от средней полки объёма.
-              Открытый overnight-гэп сам по себе вход не блокирует и не запускает gap-arm.
+              Позиционная торгует <strong>отскок на часовом графике</strong> от средней полки объёма.
+              Открытый ночной гэп сам по себе вход не блокирует и не запускает вход на закрытие гэпа.
             </p>
           </div>
           <div class="signal-guide-card">
             <p class="signal-guide-card-kicker">Если вернуть</p>
             <p>
-              Рукав можно снова включить флагом — тогда снова появятся gap-входы до 10:00
-              и sleep bounce до касания prior close. Без явного go оператора — не трогаем.
+              Рукав можно снова включить флагом — тогда снова появятся входы на закрытие гэпа до 10:00
+              и ожидание отскока до касания вчерашнего закрытия. Без явного решения оператора — не трогаем.
             </p>
           </div>
         </div>
@@ -728,8 +728,8 @@
         <h4>Карта дня на графике — что означают линии</h4>
         <ul class="signal-guide-list">
           <li><span class="lg-hi">HI / LO</span> — максимум и минимум текущего дня.</li>
-          <li><span class="lg-zone">TOP</span> — полка под HI (обычно 15–20 пунктов по BR): «потолок» объёма.</li>
-          <li><span class="lg-zone">BOT</span> — полка над LO той же ширины: «пол» объёма.</li>
+          <li><span class="lg-zone">Верхняя полка</span> — полка под максимумом дня (обычно 15–20 пунктов по BR): «потолок» объёма.</li>
+          <li><span class="lg-zone">Нижняя полка</span> — полка над минимумом дня той же ширины: «пол» объёма.</li>
           <li><strong>AVG / SL / TP</strong> — пока робот <em>в сделке</em> (факт. вход).
             Пока план только armed — линии с подписью <em>план BUY/SELL</em>, это ещё не закрытая сделка.</li>
         </ul>
@@ -908,7 +908,7 @@
         <p>
           <strong>BRM мини</strong> — не «другая стратегия вверх», а тот же чеклист диапазонной нефти
           на контракте <strong>BRM</strong>: 1 баррель, примерно в 10 раз мельче по ₽ за пункт, чем полный BR.
-          День — тот же коридор TOP/BOT, те же bounce и retest, тот же ветер часа —
+          День — тот же коридор верхней и нижней полки, те же отскок и ретест, тот же ветер часа —
           другой размер шага под небольшой счёт.
         </p>
         <p class="signal-guide-note">
@@ -922,17 +922,17 @@
         <div class="signal-guide-flow" aria-hidden="true">
           <span>карта дня BRM</span><i>→</i>
           <span>ветер H1</span><i>→</i>
-          <span>касание TOP/BOT</span><i>→</i>
-          <span>лимит · стоп · TP</span>
+          <span>касание верхней или нижней полки</span><i>→</i>
+          <span>лимит · стоп · цель</span>
         </div>
         <ol class="signal-guide-steps">
-          <li>Строит полки на front-month <strong>BRM</strong> (не подмешивает полный BR).</li>
-          <li>Ждёт отскок с reject или ретест после пробоя — те же фильтры ветра, фазы,
-            узкого micro-veto, окна сессии ≈ 10:20–18:30 (вечерка после 19:00 — новых сетапов нет).</li>
+          <li>Строит полки на ближайшем контракте <strong>BRM</strong> (не подмешивает полный BR).</li>
+          <li>Ждёт отскок с отказом или ретест после пробоя — те же фильтры ветра, фазы,
+            узкого микрофильтра, окна сессии ≈ 10:20–18:30 (вечерка после 19:00 — новых сетапов нет).</li>
           <li>Ставит лимиты у зоны; на малом счёте обычно <strong>1 контракт</strong>
             (редко 2 на верхней границе капитала). Сетку как на BR не раздуваем.</li>
-          <li>Fair-paper по <em>закрытым</em> M5; решения пишет в корпус <code>retail-brm-m5</code> —
-            отдельно от BR, чтобы soft-уроки не смешивались.</li>
+          <li>Бумажная торговля по <em>закрытым</em> пятиминуткам; решения пишет в журнал BRM —
+            отдельно от BR, чтобы уроки из истории не смешивались.</li>
         </ol>
       </article>
 
@@ -1066,6 +1066,6 @@
   </div>
 </div>
 
-<script src="/js/trinity-chart-kit.js?v=20261221-consistent4"></script>
-<script src="/js/trinity-decision-frame.js?v=20261219-bmf7"></script>
-<script src="/js/trend-signal-desk.js?v=20261221-consistent4"></script>
+<script src="/js/trinity-chart-kit.js?v=20261221-layout5"></script>
+<script src="/js/trinity-decision-frame.js?v=20261221-layout5"></script>
+<script src="/js/trend-signal-desk.js?v=20261221-layout5"></script>

@@ -395,9 +395,16 @@
     pctInput("cap-w-pos", uw.positional);
     pctInput("cap-w-arb", uw.arb);
     if (meta) {
-      meta.textContent = (cw.focusSlot || "—")
+      const focusRu = {
+        BALANCED: "сбалансировано",
+        TREND_M5: "диапазонная M5",
+        TREND_POSITIONAL: "позиционная",
+        ARB: "арбитраж",
+        PAIRS: "пары"
+      }[String(cw.focusSlot || "").toUpperCase()] || (cw.focusSlot || "—");
+      meta.textContent = focusRu
         + (cw.multiFocusOk ? "" : " · один рукав до 300к")
-        + (cw.liveRebalance ? " · live" : "");
+        + (cw.liveRebalance ? " · пересчёт включён" : "");
     }
     if (eff) {
       eff.textContent = "Эффективно: " + (cw.effectiveSummary || "—")
@@ -881,8 +888,8 @@
     });
     const bestBid = Number(domSnap.bestBid);
     const bestAsk = Number(domSnap.bestAsk);
-    if (bestBid > 0) addFactFocusLine(bestBid, "DOM bid·кадр", "#15803d");
-    if (bestAsk > 0) addFactFocusLine(bestAsk, "DOM ask·кадр", "#b91c1c");
+    if (bestBid > 0) addFactFocusLine(bestBid, "спрос в стакане·кадр", "#15803d");
+    if (bestAsk > 0) addFactFocusLine(bestAsk, "предложение в стакане·кадр", "#b91c1c");
     const body = $("signal-dom-body");
     if (!body || !prices.length) {
       if (!prices.length) flashDomTopLevels();
@@ -1267,7 +1274,7 @@
       return "<div class=\"signal-book-change is-" + (side === "ASK" ? "ask" : "bid")
         + (kind ? (" is-" + kind) : "") + "\" data-px=\"" + (isFinite(px) ? px.toFixed(2) : "") + "\">"
         + "<span>" + escHtml(t) + "</span>"
-        + "<span>" + escHtml(side === "ASK" ? "ask" : "bid") + "</span>"
+        + "<span>" + escHtml(side === "ASK" ? "предложение" : "спрос") + "</span>"
         + "<span>" + (isFinite(px) ? px.toFixed(2) : "—") + "</span>"
         + "<span>" + escHtml(r.labelRu || kind) + " · " + q0 + "→" + q1 + "</span>"
         + "</div>";
@@ -1324,7 +1331,7 @@
       const px = Number(w.price);
       return "<div class=\"signal-book-change is-" + (side === "ASK" ? "ask" : "bid")
         + "\" data-px=\"" + (isFinite(px) ? px.toFixed(2) : "") + "\">"
-        + "<span>" + escHtml(side === "ASK" ? "ask" : "bid") + "</span>"
+        + "<span>" + escHtml(side === "ASK" ? "предложение" : "спрос") + "</span>"
         + "<span>" + (isFinite(px) ? px.toFixed(2) : "—") + "</span>"
         + "<span>" + Math.round(Number(w.maxLots) || 0) + "л</span>"
         + "<span>" + escHtml(w.statusRu || w.status || "") 
@@ -1599,10 +1606,10 @@
       const domSnap = (snap && snap.dom && typeof snap.dom === "object") ? snap.dom : null;
       if (domSnap) {
         if (Number(domSnap.bestBid) > 0) {
-          keep.push({ price: Number(domSnap.bestBid), title: "DOM bid·кадр", color: "#15803d" });
+          keep.push({ price: Number(domSnap.bestBid), title: "спрос в стакане·кадр", color: "#15803d" });
         }
         if (Number(domSnap.bestAsk) > 0) {
-          keep.push({ price: Number(domSnap.bestAsk), title: "DOM ask·кадр", color: "#b91c1c" });
+          keep.push({ price: Number(domSnap.bestAsk), title: "предложение в стакане·кадр", color: "#b91c1c" });
         }
       }
       factFocusState = { source: source, lines: keep, barIso: barIso, domSnap: domSnap };
@@ -2481,7 +2488,7 @@
     if (marks && isFinite(Number(marks.pulledPx)) && marks.pulledPx != null) {
       let t = "СПУФ · сняли " + Number(marks.pulledPx).toFixed(2);
       const sd = sideRu(marks.pulledSide);
-      if (sd) t += " · " + (sd === "спрос" ? "bid" : "ask");
+      if (sd) t += " · " + sd;
       items.push("<span class=\"signal-chart-mark is-pulled\">" + escHtml(t) + "</span>");
     }
     ((marks && marks.whales) || []).slice(0, 2).forEach(function (w) {
@@ -2597,7 +2604,7 @@
       if (isFinite(skew) && Math.abs(skew) >= 40) {
         items.push({
           cls: skew > 0 ? "is-buyer" : "is-seller",
-          text: "стакан " + (skew > 0 ? "bid+" : "ask+") + Math.round(Math.abs(skew))
+          text: "стакан " + (skew > 0 ? "спрос +" : "предложение +") + Math.round(Math.abs(skew))
         });
       }
       chips.innerHTML = items.map(function (it) {
@@ -2622,13 +2629,22 @@
     if (nowEl) nowEl.textContent = curtain.nowRu || "Прямо сейчас: срез микро ещё собирается.";
     const whyEl = $("signal-curtain-why");
     if (whyEl) {
-      const w = curtain.whyRu || "";
+      const w = String(curtain.whyRu || "")
+        .replace(/\(источник TAPE_BOOK\)/g, "(источник: лента и стакан)")
+        .replace(/\(источник TAPE\)/g, "(источник: лента)")
+        .replace(/\(источник DOM\)/g, "(источник: стакан)")
+        .replace(/перевес bid\b/gi, "перевес спроса")
+        .replace(/перевес ask\b/gi, "перевес предложения")
+        .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
+        .replace(/\(DOM\)/g, "(стакан)");
       whyEl.textContent = w;
       whyEl.hidden = !w;
     }
     const leadsEl = $("signal-curtain-leads");
     if (leadsEl) {
-      const lead = curtain.leadsToRu || "";
+      const lead = String(curtain.leadsToRu || "")
+        .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
+        .replace(/и ask схлопнется/gi, "и предложение в стакане схлопнется");
       leadsEl.textContent = lead;
       leadsEl.hidden = !lead;
     }
@@ -3353,10 +3369,12 @@
     const rb = sit.robotBar ? shortTime(sit.robotBar) : "";
     const cb = sit.chartBar ? shortTime(sit.chartBar) : "";
     if (rb && cb && rb !== cb) {
-      return " · робот " + rb + " · график " + cb + " · SL по ходу бара";
+      return " · робот " + rb + " · график " + cb + " · стоп по ходу бара";
     }
-    if (rb) return " · робот " + rb + " · SL по ходу бара";
-    if (sit.fillModeRu) return " · " + sit.fillModeRu;
+    if (rb) return " · робот " + rb + " · стоп по ходу бара";
+    if (sit.fillModeRu) return " · " + String(sit.fillModeRu)
+      .replace(/\bSL и TP\b/g, "Стоп и цель")
+      .replace(/не ждать close\b/gi, "не ждать закрытия свечи");
     return "";
   }
   function lastCloseBit(sit, fp, pbId) {
@@ -3365,8 +3383,16 @@
     if (!lc || !lc.exitReason) return "";
     const when = shortCloseWhen(lc.closedAt);
     const pnl = typeof lc.pnlRub === "number" ? (" " + fmtPnl(lc.pnlRub)) : "";
-    return "Последняя: " + lc.exitReason
-      + (lc.slKind === "SWEEP" ? " sweep" : "")
+    const reasonRu = {
+      PATH: "выход по ходу бара",
+      SL: "стоп",
+      TP: "цель",
+      TP1: "цель 1",
+      TP2: "цель 2",
+      TP3: "цель 3"
+    }[String(lc.exitReason).toUpperCase()] || lc.exitReason;
+    return "Последняя: " + reasonRu
+      + (lc.slKind === "SWEEP" ? " после выноса" : "")
       + pnl + (when ? (" " + when) : "");
   }
   function renderPaper(paper, desk) {
@@ -3443,8 +3469,8 @@
       const laneRu = deskScope() === "positional" ? "позиционная"
         : (deskScope() === "brm" ? "BRM мини" : "диапазонная");
       meta.textContent = "Сегодня · " + laneRu + " · " + ruDeals(rows.length)
-        + " · PnL " + fmtPnl(rowPnl)
-        + " · полный журнал — Statement в меню";
+        + " · результат " + fmtPnl(rowPnl)
+        + " · полный журнал — «Отчёт» в меню";
     }
     body.innerHTML = rows.map(function (t) {
       const pnl = t.pnlRub;
@@ -3455,11 +3481,18 @@
         + (t.entryPrice != null ? " · " + fmtPx(t.entryPrice) : "") + "</td>"
         + "<td>" + shortTime(t.closedAt)
         + (t.exitPrice != null ? " · " + fmtPx(t.exitPrice) : "") + "</td>"
-        + "<td>" + (t.side || "—") + "</td>"
+        + "<td>" + (t.side === "BUY" ? "покупка" : (t.side === "SELL" ? "продажа" : (t.side || "—"))) + "</td>"
         + "<td>" + fmtQtyFilledPlanned(t) + "</td>"
-        + "<td>" + (t.exitReason || "—") + "</td>"
+        + "<td>" + escHtml(({
+          PATH: "по ходу бара",
+          SL: "стоп",
+          TP: "цель",
+          TP1: "цель 1",
+          TP2: "цель 2",
+          TP3: "цель 3"
+        })[String(t.exitReason || "").toUpperCase()] || t.exitReason || "—") + "</td>"
         + "<td class='" + cls + "'>" + fmtPnl(pnl) + "</td>"
-        + "<td>" + (t.tag || "—") + "</td>"
+        + "<td>" + escHtml(String(t.tag || "—") === "SANDBOX_FAIR" ? "бумага" : (t.tag || "—")) + "</td>"
         + "</tr>";
     }).join("");
     scheduleFlushReadToPaper();
@@ -3592,9 +3625,9 @@
     }
 
     if (whale === "WITH") {
-      lines.push("В ленте у полки крупный объём с нашей стороны — футпринт вход не отменяет.");
+      lines.push("В ленте у полки крупный объём с нашей стороны — профиль ленты вход не отменяет.");
     } else if (whale === "AGAINST") {
-      lines.push("В футпринте у полки крупный объём против сетапа.");
+      lines.push("В профиле ленты у полки крупный объём против сетапа.");
     } else if (crowd === "AGAINST") {
       lines.push("В стакане у зоны толпа стоит против отскока.");
     } else if (whale === "NEUTRAL" && crowd === "NEUTRAL" && !lines.length) {
@@ -3664,8 +3697,8 @@
     const ex = sit && sit.contractExpiry;
     if (!ex || !ex.headline) return "";
     const cls = ex.isToday ? "signal-brief-expiry signal-brief-expiry--today" : "signal-brief-expiry";
-    let html = "<p class='" + cls + "'><strong>" + esc(ex.headline) + "</strong>";
-    if (ex.detail) html += " — " + esc(ex.detail);
+    let html = "<p class='" + cls + "'><strong>" + esc(humanizeDeskReason(ex.headline)) + "</strong>";
+    if (ex.detail) html += " — " + esc(humanizeDeskReason(ex.detail));
     html += "</p>";
     return html;
   }
@@ -3710,7 +3743,7 @@
     } else if (htf === "DOWN") {
       html += "<li>Тренд на часе <strong>вниз</strong>: хаи и лои снижаются. Сторона только шорт, лонг против тренда не берём.</li>";
     } else {
-      html += "<li>На часе нет явного тренда — ни восходящей лесенки (хаи/лои выше), ни нисходящей. Флэт или пила: в лонг и в шорт не лезем, ждём структуру.</li>";
+      html += "<li>Лесенка экстремумов на окне позиционного входа пока не подтверждена, поэтому вход по этому инструменту не берём.</li>";
     }
     if (range.low != null && range.high != null) {
       html += "<li>Зона входа — промежуточная полка объёма: " + fmtPx(range.low) + "–" + fmtPx(range.high)
@@ -3767,9 +3800,10 @@
       html += "<p>Ждём подход к промежуточной полке " + fmtPx(range.low) + "–" + fmtPx(range.high)
         + " и подтверждение микро у зоны.</p>";
     } else if (htf === "UP" || htf === "DOWN") {
-      html += "<p>Ждём набор структуры на часе и полку объёма по стороне тренда.</p>";
+      html += "<p>Часовой тренд уже есть: " + (htf === "DOWN" ? "вниз" : "вверх")
+        + ". Ждём подход к рабочей промежуточной полке объёма по стороне этого тренда.</p>";
     } else {
-      html += "<p>Ждём явный тренд на часе (лесенка хаёв/лоёв) — во флэте не лезем.</p>";
+      html += "<p>Ждём, пока лесенка экстремумов на окне позиционного входа подтвердится и появится рабочая промежуточная полка объёма.</p>";
     }
     html += "</section>";
 
@@ -3788,7 +3822,9 @@
               : (sit.autoExecution || data.autoExecution)) ? "песочница (бумага на H1)" : "только сигнал"))
         + ".</p>";
       html += "<p>" + esc(reason || "Робот включён и смотрит час. По чеклисту входа сейчас нет.") + "</p>";
-      html += "<p class='signal-brief-note'>" + esc(sit.fillModeRu || "Стоп и тейк — по ходу бара, как у брокера.") + "</p>";
+      html += "<p class='signal-brief-note'>" + esc(String(sit.fillModeRu || "Стоп и цель — по ходу бара, как у брокера.")
+        .replace(/\bSL и TP\b/g, "Стоп и цель")
+        .replace(/не ждать close\b/gi, "не ждать закрытия свечи")) + "</p>";
       if (grid && grid.totalQty) {
         html += "<p class='signal-brief-note'>Сетка усреднения 1:1:2:4, всего " + grid.totalQty + " лот."
           + (grid.avg != null ? (" Средняя " + fmtPx(grid.avg) + ".") : "")
@@ -3824,19 +3860,25 @@
     html += "<section class='signal-analytics-sec signal-brief-dense' data-sec='fa'>"
       + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Фундамент</p>";
     html += contractExpiryBriefHtml(sit, esc);
-    const upcoming = events.filter(isDeskEventUpcoming).slice(0, 3);
+    const expiryHeadline = sit.contractExpiry && sit.contractExpiry.headline
+      ? String(sit.contractExpiry.headline).trim() : "";
+    const upcoming = events.filter(isDeskEventUpcoming)
+      .filter(function (e) {
+        return !(expiryHeadline && String(e.title || "").trim() === expiryHeadline);
+      })
+      .slice(0, 3);
     if (upcoming.length) {
       html += "<p>Скоро: " + upcoming.map(function (e) {
         return "<strong>" + esc(e.title) + "</strong> " + esc(e.date || "") + " " + esc(e.time || "");
       }).join("; ") + ".</p>";
     } else {
-      html += "<p class='signal-brief-note'>Календарь этого инструмента пуст в горизонте desk — это не Exclusive EIA по нефти.</p>";
+      html += "<p class='signal-brief-note'>В календаре этого инструмента других ближайших событий нет.</p>";
     }
     if (sit.sessionBlock) {
       html += "<p class='signal-brief-note'>Сессия: " + esc(humanizeDeskReason(sit.sessionBlock)) + "</p>";
     }
     if (sit.newsDisclaimer) {
-      html += "<p class='signal-brief-note'>" + esc(sit.newsDisclaimer) + "</p>";
+      html += "<p class='signal-brief-note'>" + esc(humanizeDeskReason(sit.newsDisclaimer)) + "</p>";
     }
     html += "</section></div>";
 
@@ -3891,8 +3933,8 @@
     else if (crowd === "WITH") parts.push("толпа в стакане на стороне отскока");
     if (isFinite(skew) && Math.abs(skew) >= 40) {
       parts.push(skew > 0
-        ? ("стакан давит покупками (перевес bid ~" + Math.round(skew) + " лот)")
-        : ("стакан давит продажами (перевес ask ~" + Math.round(Math.abs(skew)) + " лот)"));
+        ? ("стакан давит покупками (перевес спроса ~" + Math.round(skew) + " лот)")
+        : ("стакан давит продажами (перевес предложения ~" + Math.round(Math.abs(skew)) + " лот)"));
     } else if (sit.domBidLots5 != null) {
       parts.push("стакан около баланса");
     }
@@ -4223,9 +4265,9 @@
     }
     const htf = sit.htf || st.htf || "";
     if (htf === "UP") {
-      lines.push("Ветер часа вверх: с ветром смотрим покупки у низа; продажи только после сильного отбоя у TOP.");
+      lines.push("Ветер часа вверх: с ветром смотрим покупки у низа; продажи только после сильного отбоя у верхней полки.");
     } else if (htf === "DOWN") {
-      lines.push("Ветер часа вниз: с ветром смотрим продажи у верха; покупки только после сильного отбоя у BOT.");
+      lines.push("Ветер часа вниз: с ветром смотрим продажи у верха; покупки только после сильного отбоя у нижней полки.");
     } else {
       lines.push("Час без ясного хода — приоритет отбоя у полок, не пробой «на эмоциях».");
     }
@@ -4233,7 +4275,8 @@
     if (leadsMerged) {
       // The shelf expectation above already includes this iceberg.
     } else if (curtainEx && curtainEx.leadsToRu) {
-      lines.push(String(curtainEx.leadsToRu).replace(/^К чему ведёт:\s*/i, ""));
+      lines.push(String(curtainEx.leadsToRu).replace(/^К чему ведёт:\s*/i, "")
+        .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется"));
     } else if (curtainEx && curtainEx.icebergSuspect) {
       lines.push("Пока айсберг/стена у уровня жива — не ломимся сквозь скрытый объём; ждём снятие или отбой с лентой.");
     } else if (curtainEx && curtainEx.absorption) {
@@ -4346,7 +4389,7 @@
         + Math.round(Number(sit.dayMovePoints)) + "п — возможная реакция (прокси, не факт surprise).</p>";
     }
     html += "<p class='signal-brief-note'>"
-      + esc(sit.newsDisclaimer || "FA = CL/календарь + связка peers, не лента новостей.")
+      + esc(humanizeDeskReason(sit.newsDisclaimer || "Фундамент: CL, календарь и связка соседних рынков."))
       + "</p>";
     html += "</section>";
     return html;
@@ -4415,8 +4458,8 @@
       + "<ul class='signal-brief-list'>";
 
     if (sit.contractExpiry && sit.contractExpiry.headline) {
-      what += "<li><strong class='signal-brief-expiry-inline'>" + esc(sit.contractExpiry.headline)
-        + "</strong>" + (sit.contractExpiry.detail ? (" — " + esc(sit.contractExpiry.detail)) : "") + "</li>";
+      what += "<li><strong class='signal-brief-expiry-inline'>" + esc(humanizeDeskReason(sit.contractExpiry.headline))
+        + "</strong>" + (sit.contractExpiry.detail ? (" — " + esc(humanizeDeskReason(sit.contractExpiry.detail))) : "") + "</li>";
     }
     let priceLine = esc(instrumentTitle(data)) + " <strong>" + (close != null ? fmtPx(close) : "—") + "</strong>";
     const topRel = relZone(st.zoneTop, close, "TOP");
@@ -4494,7 +4537,7 @@
       why += "<li><strong>Айсберг:</strong> уровень "
         + (curtain.wallPrice != null ? fmtPx(Number(curtain.wallPrice)) : "у полки")
         + " пополняется — это не разовая стена. Новичку: «заявку докладывают». "
-        + "Профи: якорь держим, пока qty живой.</li>";
+        + "Профи: якорь держим, пока заявку продолжают пополнять.</li>";
     }
 
     if (sit.domBidLots5 != null) {
@@ -4503,8 +4546,8 @@
       if (skew > 40) pressure = "давление покупателей";
       else if (skew < -40) pressure = "давление продавцов";
       why += "<li class='signal-dom-pressure " + (skew > 40 ? "is-bid" : (skew < -40 ? "is-ask" : "is-flat"))
-        + "' id='signal-dom-pressure'>Стакан топ-5: bid <strong>" + Math.round(sit.domBidLots5)
-        + "</strong> / ask <strong>" + Math.round(sit.domAskLots5 || 0)
+        + "' id='signal-dom-pressure'>Стакан, ближние 5 уровней: спрос <strong>" + Math.round(sit.domBidLots5)
+        + "</strong> / предложение <strong>" + Math.round(sit.domAskLots5 || 0)
         + "</strong> — " + pressure + ".</li>";
     }
 
@@ -4517,7 +4560,7 @@
         && ((skewCluster > 40 && clusterDelta < 0) || (skewCluster < -40 && clusterDelta > 0));
       if (String(hunt.whale || "").toUpperCase() === "AGAINST") {
         clusterText = clusterText
-          .replace(" — это может быть крупный игрок, но по одной сделке «кита» не объявляем.", ". Сама по себе одна сделка кита не определяет; отметка «Кит против» ниже смотрит на объём футпринта у полки.")
+          .replace(" — это может быть крупный игрок, но по одной сделке «кита» не объявляем.", ". Сама по себе одна сделка кита не определяет; отметка «Кит против» ниже смотрит на объём профиля ленты у полки.")
           .replace("лента сетап не усиливает и не отменяет", "очки кластера сетап не усиливают");
       }
       if (clusterDiffers) {
@@ -4549,7 +4592,7 @@
     }
     const whale = String(hunt.whale || "").toUpperCase();
     if (whale === "AGAINST") {
-      why += "<li><strong>Кит против:</strong> в футпринте у полки крупный объём против сетапа — "
+      why += "<li><strong>Кит против:</strong> в профиле ленты у полки крупный объём против сетапа — "
         + "не догоняем, сторону часа не переворачиваем.</li>";
     } else if (whale === "WITH") {
       why += "<li><strong>Кит с нами:</strong> крупный объём в ленте поддерживает сторону отскока.</li>";
@@ -4594,7 +4637,7 @@
         z += (st.zoneTop ? "; " : "") + pictureLevelName(st.zoneBottom, false, "nom")
           + " " + fmtPx(st.zoneBottom.low) + "–" + fmtPx(st.zoneBottom.high);
       }
-      if (st.lookbackHigh != null) z += ". Хай/лой " + fmtPx(st.lookbackHigh) + " / " + fmtPx(st.lookbackLow);
+      if (st.lookbackHigh != null) z += ". Максимум и минимум дня " + fmtPx(st.lookbackHigh) + " / " + fmtPx(st.lookbackLow);
       why += "<li>" + z + ".</li>";
     }
     if (sit.structureNote && !isRangeDesk()) {
@@ -4968,8 +5011,8 @@
     let html = "";
     if (!cands.length) {
       html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Выбор инструмента</p>";
-      html += "<p class='signal-brief-note'>Ротация по семьям ещё не в кэше — обновите desk "
-        + "или подождите следующий тик (BR · RI · NG · SI · GD · MX).</p>";
+      html += "<p class='signal-brief-note'>Сравнение семей BR, RI, NG, SI, GD и MX ещё считается. "
+        + "Результат появится при следующем обновлении.</p>";
       return html;
     }
     const reasons = cands.map(function (c) { return humanizeDeskReason(c.reason || ""); });
@@ -5031,8 +5074,33 @@
     return st || "";
   }
   function humanizeDeskReason(raw) {
-    const s = deMark(raw || "");
+    let s = deMark(raw || "");
     if (!s) return "";
+    s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
+      "В истории есть похожий убыточный случай — ");
+    s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
+      "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
+    s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");
+    s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
+    s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
+    s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
+    s = s.replace(/объём футпринта/gi, "объём профиля ленты");
+    s = s.replace(/в футпринте/gi, "в профиле ленты");
+    s = s.replace(/Полка BOT\b/g, "Нижняя полка");
+    s = s.replace(/Полка TOP\b/g, "Верхняя полка");
+    s = s.replace(/\(LIQUIDITY\)/g, "(ликвидность)");
+    s = s.replace(/Пауза после стопа \(cooldown\)/g, "Пауза после стопа");
+    s = s.replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется");
+    s = s.replace(/\bfront-month\b/gi, "ближайший контракт");
+    s = s.replace(/без Exclusive M5 \/ CL/g, "без диапазонной стратегии и контекста CL");
+    s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/На часе нет явного тренда[^.]*\.[^.]*\./gi,
+      "Лесенка экстремумов на окне позиционного входа пока не подтверждена.");
+    s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
     const u = s.toUpperCase();
     // Exclusive M5 session edge (English from TrendSessionEdge) — never show raw to operator.
     if (u.indexOf("SESSION EDGE") >= 0) {
@@ -5147,8 +5215,7 @@
         + (d ? (" до " + d[1]) : "") + " — не мстим рынку сразу тем же инструментом.";
     }
     if (u.indexOf("INSUFFICIENT H1") >= 0 || u.indexOf("NEED MORE BARS") >= 0) {
-      return "На выбранном инструменте мало часовых свечей для структуры — "
-        + "это про график в селекте, не про ротацию семей выше.";
+      return "Структура позиционного входа по выбранному инструменту пока не собрана.";
     }
     if (u.indexOf("STRUCTURE") >= 0 && u.indexOf("MIN") >= 0) {
       return "Тренд на часе слабоват (лесенка хаёв/лоёв нечёткая) — в ротацию эту семью не берём.";
@@ -5174,7 +5241,7 @@
       return "проходит — кандидат на вход";
     }
     if (u.indexOf("HH/HL") >= 0 || u.indexOf("LH/LL") >= 0 || u.indexOf("NEED CLEAR H1") >= 0) {
-      return "На часе нет явного тренда: ни восходящей лесенки (хаи и лои выше), ни нисходящей. Флэт или пила — в лонг/шорт не лезем.";
+      return "Лесенка экстремумов на окне позиционного входа пока не подтверждена, поэтому вход по этому инструменту не берём.";
     }
     if (u.indexOf("VOLUME RANGE") >= 0 || (u.indexOf("POSITIONAL") >= 0 && u.indexOf("NEED") >= 0)) {
       return "Нужен явный тренд на часе и минимум три полки объёма. Пока этого нет — сетапа нет.";
@@ -5222,10 +5289,10 @@
       return "Цена у зоны — ждём закрытую свечу-отбой (rejection), чтобы подтвердить bounce.";
     }
     if (exclusiveDesk && (u.indexOf("WAITING RETURN TO SHELF") >= 0 || u.indexOf("PRICE ABOVE BOT") >= 0)) {
-      return "Цена ещё не в зоне BOT — ждём возврат к полке для входа.";
+      return "Цена ещё не в нижней полке — ждём возврат к полке для входа.";
     }
     if (exclusiveDesk && u.indexOf("PRICE BELOW TOP") >= 0) {
-      return "Цена ещё не в зоне TOP — ждём возврат к полке для входа.";
+      return "Цена ещё не в верхней полке — ждём возврат к полке для входа.";
     }
     if (u.indexOf("MAX SETUPS") >= 0 || u.indexOf("MAX FILLS") >= 0) {
       return "Дневной лимит сделок исчерпан — новых входов сегодня не будет.";
@@ -5273,15 +5340,13 @@
         .replace(/\bin play\b/gi, "")
         .replace(/\bfocus\b/gi, "смотрим")
         .replace(/\s*\|\s*/g, ". ")
-        .replace(/\s+/g, " ")
-        .slice(0, 220);
+        .replace(/\s+/g, " ");
     }
     return s
       .replace(/\bACCUM\b/gi, "накопление")
       .replace(/\bNO_TRADE\b/gi, "без входа")
       .replace(/\bZONE_READY\b/gi, "зона готова")
-      .replace(/\s*\|\s*/g, ". ")
-      .slice(0, 220);
+      .replace(/\s*\|\s*/g, ". ");
   }
   function complianceRows(data) {
     const cc = data && data.checklistCompliance;
@@ -5305,7 +5370,9 @@
       core = Number(cc.implemented) || core;
     }
     const lines = [];
-    lines.push("Правила: вход только от полок дня. Против часа — только после сильного отбоя.");
+    lines.push(deskScope() === "positional"
+      ? "Правила: вход от промежуточной полки объёма по стороне часового тренда."
+      : "Правила: вход только от полок дня. Против часа — только после сильного отбоя.");
     const fills = data.setupsToday != null ? data.setupsToday : (data.situation && data.situation.setupsToday);
     if (fills != null) {
       const max = (data.situation && data.situation.maxSetupsPerDay) || 0;
@@ -5323,10 +5390,12 @@
       return "<span class='signal-compliance-line'>" + escHtml(line) + "</span>";
     }).join("");
   }
+  let priceLineLabels = [];
   function clearLines() {
     if (!candleSeries) return;
     priceLines.forEach(function (l) { try { candleSeries.removePriceLine(l); } catch (_) {} });
     priceLines = [];
+    priceLineLabels = [];
   }
   function addLine(price, color, title, opts) {
     if (!candleSeries || !(price > 0)) return;
@@ -5336,10 +5405,54 @@
       color: color,
       lineWidth: o.lineWidth != null ? o.lineWidth : 1,
       lineStyle: o.lineStyle != null ? o.lineStyle : 2,
-      axisLabelVisible: o.axisLabelVisible !== false,
-      title: title
+      // Titles are drawn inside the chart. On the price axis they covered neighbouring prices.
+      axisLabelVisible: false,
+      title: ""
     });
     priceLines.push(line);
+    if (title) priceLineLabels.push({ price: price, color: color, title: title });
+  }
+  function layoutPriceLineLabels() {
+    const chartEl = $("signal-chart");
+    if (!chartEl || !candleSeries) return;
+    let layer = $("signal-line-labels");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.id = "signal-line-labels";
+      layer.className = "signal-line-labels";
+      chartEl.appendChild(layer);
+    }
+    const plotW = chart && chart.timeScale ? (chart.timeScale().width() || chartEl.clientWidth) : chartEl.clientWidth;
+    const chartH = chartEl.clientHeight || 0;
+    const placed = [];
+    const items = priceLineLabels
+      .map(function (item) {
+        return { item: item, y: candleSeries.priceToCoordinate(item.price) };
+      })
+      .filter(function (row) { return row.y != null && row.y >= 0 && row.y <= chartH; })
+      .sort(function (a, b) { return a.y - b.y; });
+    layer.innerHTML = "";
+    items.forEach(function (row) {
+      const el = document.createElement("span");
+      el.className = "signal-line-label";
+      el.textContent = row.item.title + " " + Number(row.item.price).toFixed(2);
+      el.style.color = row.item.color;
+      el.style.borderColor = row.item.color;
+      layer.appendChild(el);
+      const h = el.offsetHeight || 16;
+      let top = row.y - h - 2;
+      if (top < 0) top = row.y + 2;
+      for (let i = 0; i < placed.length; i++) {
+        const prev = placed[i];
+        if (top < prev.bottom + 2 && top + h > prev.top - 2) {
+          top = prev.bottom + 2;
+        }
+      }
+      if (top + h > chartH) top = Math.max(0, chartH - h);
+      placed.push({ top: top, bottom: top + h });
+      el.style.top = top + "px";
+      el.style.right = Math.max(6, chartEl.clientWidth - plotW + 8) + "px";
+    });
   }
   function finitePrice(v) {
     return typeof v === "number" && isFinite(v) && v > 0;
@@ -5439,10 +5552,11 @@
   }
   function zoneBandTitle(role, z) {
     if (!z) return role;
-    if (isSoftZone(z)) return role + "·кандидат";
+    const side = role === "TOP" ? "верхняя полка" : (role === "BOT" ? "нижняя полка" : role);
+    if (isSoftZone(z)) return side + " · кандидат";
     const src = String(z.source || "");
-    if (/\+DAY|\bDAY\b|PRIOR/i.test(src)) return role + "·день";
-    return role;
+    if (/\+DAY|\bDAY\b|PRIOR/i.test(src)) return side + " · день";
+    return side;
   }
   function ensureZoneOverlay() {
     const el = $("signal-chart");
@@ -5470,7 +5584,11 @@
         const hi = Number(l.rangeHigh);
         if (!finitePrice(lo) || !finitePrice(hi)) return;
         if (pricesNearlyEqual(lo, hi, hi)) return;
-        const tag = l.role === "ENTRY_ZONE" ? "HVN вход" : (l.role || "HVN");
+        const roleName = String(l.role || "");
+        const hvnNum = roleName.match(/^HVN_(\d+)$/);
+        const tag = roleName === "ENTRY_ZONE" ? "полка входа"
+          : (hvnNum ? ("полка " + hvnNum[1]) : (roleName === "POS_SHORT" ? "полка для шорта"
+            : (roleName === "POS_LONG" ? "полка для лонга" : (roleName || "полка объёма"))));
         items.push({
           z: { low: Math.min(lo, hi), high: Math.max(lo, hi) },
           role: "hvn-" + i,
@@ -5923,7 +6041,7 @@
           position: "aboveBar",
           color: "#c4a35a",
           shape: "arrowDown",
-          text: "Bear Div"
+          text: "расх."
         });
       }
     }
@@ -5936,7 +6054,7 @@
           position: "belowBar",
           color: "#16a34a",
           shape: "arrowUp",
-          text: "Bull Div"
+          text: "расх."
         });
       }
     }
@@ -6094,10 +6212,10 @@
                       priceScaleId: "right"
                     });
                     macdLineSeries = macdChart.addLineSeries({
-                      color: "#2563eb", lineWidth: 1, title: "MACD"
+                      color: "#2563eb", lineWidth: 1, title: "MACD", lastValueVisible: false
                     });
                     macdSignalSeries = macdChart.addLineSeries({
-                      color: "#c4a35a", lineWidth: 1, title: "Signal"
+                      color: "#c4a35a", lineWidth: 1, title: "сигнал", lastValueVisible: false
                     });
                     if (chart && !macdSynced) {
                       macdSynced = true;
@@ -6490,6 +6608,7 @@
   let overlayRaf = 0;
   function layoutMarketOverlaysNow() {
     layoutZoneBands();
+    layoutPriceLineLabels();
     layoutProfile(lastProfile);
     layoutTimelineMarkers();
     if (chartTools) {
@@ -6560,23 +6679,23 @@
       if (!positionalChart && finitePrice(st.historicalHigh)
           && st.historicalHigh !== st.lookbackHigh
           && nearVisiblePrice(st.historicalHigh, candles)) {
-        addLine(st.historicalHigh, "#94a3b8", "HIST↑·серия", { lineWidth: 1, lineStyle: 2 });
+        addLine(st.historicalHigh, "#94a3b8", "история ↑", { lineWidth: 1, lineStyle: 2 });
       }
       if (!positionalChart && finitePrice(st.historicalLow)
           && st.historicalLow !== st.lookbackLow
           && nearVisiblePrice(st.historicalLow, candles)) {
-        addLine(st.historicalLow, "#94a3b8", "HIST↓·серия", { lineWidth: 1, lineStyle: 2 });
+        addLine(st.historicalLow, "#94a3b8", "история ↓", { lineWidth: 1, lineStyle: 2 });
       }
       // §4 Exclusive ZERO — playbook #2 has no session zero point
       if (!positionalChart && finitePrice(st.previousZeroPoint) && nearVisiblePrice(st.previousZeroPoint, candles)) {
-        addLine(st.previousZeroPoint, "#ca8a04", "ZERO", { lineWidth: 1, lineStyle: 2 });
+        addLine(st.previousZeroPoint, "#ca8a04", "ноль", { lineWidth: 1, lineStyle: 2 });
       }
       // §5 Exclusive: day HI/LO. Playbook #2 has no daily min/max overlay — only HVN.
       if (!positionalChart && finitePrice(st.lookbackHigh)) {
-        addLine(st.lookbackHigh, HI_LO_COLOR, "HI", { lineWidth: 2, lineStyle: 0 });
+        addLine(st.lookbackHigh, HI_LO_COLOR, "макс.", { lineWidth: 2, lineStyle: 0 });
       }
       if (!positionalChart && finitePrice(st.lookbackLow)) {
-        addLine(st.lookbackLow, HI_LO_COLOR, "LO", { lineWidth: 2, lineStyle: 0 });
+        addLine(st.lookbackLow, HI_LO_COLOR, "мин.", { lineWidth: 2, lineStyle: 0 });
       }
       // Zone edges as thin purple guides (fill = HTML band)
       if (positionalChart) {
@@ -6586,7 +6705,11 @@
           if (!l) return;
           const lo = Number(l.rangeLow);
           const hi = Number(l.rangeHigh);
-          const tag = l.role === "ENTRY_ZONE" ? "HVN вход" : (l.role || "HVN");
+          const roleName = String(l.role || "");
+          const hvnNum = roleName.match(/^HVN_(\d+)$/);
+          const tag = roleName === "ENTRY_ZONE" ? "полка входа"
+            : (hvnNum ? ("полка " + hvnNum[1]) : (roleName === "POS_SHORT" ? "полка для шорта"
+              : (roleName === "POS_LONG" ? "полка для лонга" : "полка объёма")));
           if (finitePrice(hi) && finitePrice(lo) && pricesNearlyEqual(lo, hi, hi)) {
             if (nearVisiblePrice(hi, candles)) {
               addLine((lo + hi) / 2, ZONE_EDGE, tag, { lineWidth: 1, lineStyle: 0 });
@@ -6622,18 +6745,18 @@
       const pt = deskPointSize(lastDeskInstrument, 0);
       if (st.zoneTop && !softFarFromLast(st.zoneTop, lastPx, pt)) {
         if (finitePrice(st.zoneTop.high) && (!isSoftZone(st.zoneTop) || nearVisiblePrice(st.zoneTop.high, candles))) {
-          addLine(st.zoneTop.high, ZONE_EDGE, "TOP↑", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneTop.high, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
         if (finitePrice(st.zoneTop.low) && (!isSoftZone(st.zoneTop) || nearVisiblePrice(st.zoneTop.low, candles))) {
-          addLine(st.zoneTop.low, ZONE_EDGE, "TOP↓", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneTop.low, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
       }
       if (st.zoneBottom && !softFarFromLast(st.zoneBottom, lastPx, pt)) {
         if (finitePrice(st.zoneBottom.high) && (!isSoftZone(st.zoneBottom) || nearVisiblePrice(st.zoneBottom.high, candles))) {
-          addLine(st.zoneBottom.high, ZONE_EDGE, "BOT↑", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneBottom.high, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
         if (finitePrice(st.zoneBottom.low) && (!isSoftZone(st.zoneBottom) || nearVisiblePrice(st.zoneBottom.low, candles))) {
-          addLine(st.zoneBottom.low, ZONE_EDGE, "BOT↓", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneBottom.low, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
       }
       }
@@ -6663,23 +6786,25 @@
           : "";
         if (finitePrice(entry)) {
           addLine(entry, "#0f766e",
-            working ? ("В СДЕЛКЕ " + sideTag + qtyTag) : ("ждём " + sideTag),
+            working ? ("в сделке " + (buy ? "покупка" : "продажа") + qtyTag) : ("ждём " + (buy ? "покупку" : "продажу")),
             { lineWidth: 2, lineStyle: 0 });
         }
         if (finitePrice(sl)) {
-          addLine(sl, "#b91c1c", working ? "SL" : "ждём SL", { lineWidth: 1, lineStyle: 2 });
+          addLine(sl, "#b91c1c", working ? "стоп" : "ждём стоп", { lineWidth: 1, lineStyle: 2 });
         }
         if (finitePrice(tp1)) {
-          addLine(tp1, "#16a34a", working ? "TP1" : "ждём TP1", { lineWidth: 1, lineStyle: 2 });
+          addLine(tp1, "#16a34a", working ? "цель 1" : "ждём цель 1", { lineWidth: 1, lineStyle: 2 });
         }
         if (finitePrice(tp2)) {
-          addLine(tp2, "#15803d", working ? "TP2" : "ждём TP2", { lineWidth: 1, lineStyle: 2 });
+          addLine(tp2, "#15803d", working ? "цель 2" : "ждём цель 2", { lineWidth: 1, lineStyle: 2 });
         }
         if (finitePrice(tp3)) {
-          addLine(tp3, "#166534", working ? "TP3" : "ждём TP3", { lineWidth: 1, lineStyle: 2 });
+          addLine(tp3, "#166534", working ? "цель 3" : "ждём цель 3", { lineWidth: 1, lineStyle: 2 });
         }
       }
-      if ((working || waitingFill) && candles && candles.length) {
+      // A waiting order belongs to its entry price line. A marker on the latest candle
+      // put «ждём BUY» beside the current price, above the lower shelf.
+      if (working && candles && candles.length) {
         const last = candles[candles.length - 1];
         const buy = working
           ? tradeOpen.side === "BUY"
@@ -6690,7 +6815,7 @@
           position: buy ? "belowBar" : "aboveBar",
           color: buy ? "#16a34a" : "#dc2626",
           shape: buy ? "arrowUp" : "arrowDown",
-          text: working ? ("в сделке " + sideTag) : ("ждём " + sideTag)
+          text: working ? ("в сделке " + (buy ? "покупка" : "продажа")) : ("ждём " + (buy ? "покупку" : "продажу"))
         }];
       } else {
         lastSignalMarkers = [];
@@ -7959,12 +8084,12 @@
       imbAsk.title = "Ask";
     }
     if (meta) {
-      const age = book.asOf ? " · live" : "";
+      const age = book.asOf ? " · онлайн" : "";
       const spr = (bestBid != null && bestAsk != null)
-        ? (" · spr " + (bestAsk - bestBid).toFixed(2))
+        ? (" · спред " + (bestAsk - bestBid).toFixed(2))
         : "";
       meta.textContent = (book.instrumentId || book.instrument || "BR")
-        + " · bid " + bids.length + " · ask " + asks.length
+        + " · спрос " + bids.length + " · предложение " + asks.length
         + spr + age;
     }
     let maxQ = 1;
@@ -8007,7 +8132,7 @@
       const mid = ((bestBid + bestAsk) / 2).toFixed(2);
       const spr = (bestAsk - bestBid).toFixed(2);
       html += "<div class=\"dom-row dom-spread\">"
-        + "<span class=\"dom-spread-label\">SPREAD " + spr + " · mid " + mid + "</span>"
+        + "<span class=\"dom-spread-label\">спред " + spr + " · середина " + mid + "</span>"
         + "</div>";
     }
     for (let i = 0; i < bids.length; i++) {
@@ -8142,10 +8267,10 @@
         meta.textContent = (data.playbookName || data.playbookId || "playbook")
           + " · " + formatSecidWithMonth(data.instrument || "BR")
           + " · " + (data.timeframe || "M5")
-          + " · bars=" + (data.barCount || 0)
-          + " · source=" + (data.barsSource || "?")
-          + " · " + (data.engineState || "")
-          + (followLive && !userPinned ? " · follow" : " · zoom locked")
+          + " · свечей " + (data.barCount || 0)
+          + " · " + h1SourceRu(String(data.barsSource || "").replace(/broker-tail/gi, "брокер").replace(/tape/gi, "лента"))
+          + " · " + engineStateRu(data.engineState || "")
+          + (followLive && !userPinned ? " · следим за свечой" : " · масштаб зафиксирован")
           + clockMeta((data.situation) || {})
           + " · " + Math.round((Date.now() - startedAt) / 100) / 10 + "s";
       }
@@ -8169,13 +8294,26 @@
         const parts = [];
         if (oil.brief) parts.push(oil.brief);
         if (oil.waitReason) parts.push(oil.waitReason);
-        const full = parts.length
+        const full = (parts.length
           ? parts.join(" ")
-          : "Ночной ход CL часто уже сидит в утреннем гэпе BR. Exclusive: BOT = покупка, TOP = продажа — CL сторону не переворачивает.";
+          : "Ночной ход CL часто уже сидит в утреннем гэпе BR. Диапазонный робот: нижняя полка — покупка, верхняя полка — продажа. CL сторону не переворачивает.")
+          .replace(/к prev close\b/gi, "к вчерашнему закрытию")
+          .replace(/\bprev close\b/gi, "вчерашнее закрытие")
+          .replace(/\bUP\b/g, "вверх")
+          .replace(/\bDOWN\b/g, "вниз")
+          .replace(/\bExclusive сторону не меняем\b/gi, "Диапазонный робот сторону не меняет")
+          .replace(/\bExclusive\b/g, "Диапазонный робот")
+          .replace(/диапазонный робот сторону не меняем/gi, "Диапазонный робот сторону не меняет");
         oilBan.textContent = full;
         if (oilBanWrap) oilBanWrap.setAttribute("title", full);
       }
-      $("sig-delivery").textContent = data.delivery || "—";
+      const deliveryRaw = String(data.delivery || "");
+      const deliveryRu = {
+        SIGNAL_ONLY: "только сигнал",
+        SANDBOX_FAIR: "бумажная торговля",
+        PAPER: "бумажная торговля"
+      }[deliveryRaw.toUpperCase()] || deliveryRaw;
+      $("sig-delivery").textContent = deliveryRu || "—";
       const sig = data.signal || {};
       const plan = data.plan || {};
       const openChip = deskOpenTrade(data);
@@ -8187,8 +8325,9 @@
         || sig.mode
         || plan.mode
         || "—";
-      $("sig-side").textContent = sideChip;
-      $("sig-mode").textContent = modeChip;
+      $("sig-side").textContent = sideChip === "BUY" ? "покупка" : (sideChip === "SELL" ? "продажа" : sideChip);
+      $("sig-mode").textContent = String(modeChip).toUpperCase() === "BOUNCE" ? "отбой"
+        : (String(modeChip).toUpperCase() === "BREAKOUT" ? "пробой" : modeChip);
       let potVal = data.potentialPnlRub;
       if ((potVal == null || !isFinite(Number(potVal))) && openChip) {
         potVal = openRemainingPotentialRub(openChip, data);
@@ -8294,9 +8433,7 @@
       }).filter(Boolean);
       const livePx = livePxFromBook(data.book);
       if (meta && rawBars.length && !candles.length) {
-        meta.textContent = (meta.textContent || "") + " · chart: bad bar times";
-      } else if (meta && candles.length) {
-        meta.textContent = (meta.textContent || "") + " · candles=" + candles.length;
+        meta.textContent = (meta.textContent || "") + " · время свечей на графике не распознано";
       }
       const sit = data.situation || {};
       const fp = sit.fairPaper || data.fairPaper || {};

@@ -109,7 +109,7 @@ public class AnalysisHtmlRenderer {
                 document.documentElement.style.colorScheme = dark ? "dark" : "light";
               })();
               </script>
-              <link rel="stylesheet" href="/css/operator.css?v=20261218-theme7">
+              <link rel="stylesheet" href="/css/operator.css?v=20261221-layout5">
               <script>
               (function () {
                 var E = "trinity.desk.entered";
@@ -229,10 +229,10 @@ public class AnalysisHtmlRenderer {
                 <div id="trinity-toast-stack" class="toast-stack" aria-live="assertive"></div>
                 <div id="trinity-upsell-host" class="upsell-host" aria-live="polite"></div>
                 <div id="strategy-lock-host" class="strategy-lock-host" aria-live="assertive"></div>
-                <p class="footnote">TRINITY — research / decision-support. Не индивидуальная инвестиционная рекомендация. Statement PnL — research-метрика (qty×цена, не брокерский отчёт). Проприетарное ПО · регистрация в Роспатенте · см. LICENSE.</p>
+                <p class="footnote">TRINITY — аналитика и поддержка решений. Не индивидуальная инвестиционная рекомендация. Результат в отчёте — исследовательская метрика (количество × цена, это не брокерский отчёт). Проприетарное ПО · регистрация в Роспатенте · см. LICENSE.</p>
               </main>
               <script src="/js/operator.js?v=20261221-consistent1"></script>
-              <script src="/js/trinity-status-plaques.js?v=20261218-trader1"></script>
+              <script src="/js/trinity-status-plaques.js?v=20261221-layout5"></script>
             </body>
             </html>
             """;
@@ -3348,7 +3348,7 @@ public class AnalysisHtmlRenderer {
                 <nav class="topnav topnav-hub" aria-label="Основное меню" data-page-strategy="%s">
                   <div class="topnav-shared">
                     <a href="/view" class="%s">Дашборд</a>
-                    <a href="/view/statement" class="%s">Statement</a>
+                    <a href="/view/statement" class="%s">Отчёт</a>
                     <a href="/view/settings" class="%s">Настройки</a>
                     <a href="/view/guide" class="%s">Справка</a>
                   </div>
