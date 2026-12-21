@@ -181,12 +181,48 @@
     s = s.replace(/\bneed\s*[≥>=]+\s*3 volume ranges on trend window/gi,
       "на окне тренда нужно не меньше трёх объёмных диапазонов");
     s = s.replace(/\bfootprint\b/gi, "лента");
+    s = s.replace(/§1:\s*playbook #1 is BR futures only \(got ([^)]+)\)/gi,
+      "диапазонная стратегия рассчитана на фьючерс BR, а здесь передан контракт $1");
+    s = s.replace(/§1:\s*playbook BRM is mini futures only \(got ([^)]+)\)/gi,
+      "стратегия BRM рассчитана на мини-контракт, а здесь передан контракт $1");
+    s = s.replace(/ракета в ленте — не шортить в импульс вверх/gi, "ракета в ленте — не продавать в импульс вверх");
+    s = s.replace(/плейбук рассчитан только на фьючерс на нефть BR/gi,
+      "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
+    s = s.replace(/ломиться лонгом/gi, "ломиться покупкой");
+    s = s.replace(/шортить в него/gi, "продавать в него");
+    s = s.replace(/Полка BOTTOM\b/g, "Нижняя полка");
+    s = s.replace(/Полка TOP\b/g, "Верхняя полка");
     s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
     s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
     s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
       "В истории есть похожий убыточный случай — ");
     s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
       "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
+      function (m, sd, sh) {
+        return "Прежняя заявка на " + (/buy/i.test(sd) ? "покупку" : "продажу")
+          + " от ретеста отменена: цена закрылась обратно внутри "
+          + (/top/i.test(sh) ? "верхней" : "нижней") + " полки.";
+      });
+    s = s.replace(/day (TOP|BOT) shelf cleared(?: after break)?\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня снята — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (TOP|BOT) re-locked elsewhere\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня перенесена на другой уровень — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (HI|LO) superseded locked (TOP|BOT)\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, ext, sh, sd, md) {
+        return (ext.toUpperCase() === "HI" ? "Максимум дня" : "Минимум дня")
+          + " ушёл дальше " + (/top/i.test(sh) ? "верхней" : "нижней") + " полки — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
     s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
     s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");
     s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
@@ -1018,12 +1054,22 @@
     var details = Array.isArray(frame.details) ? frame.details : [];
     var pick = "";
     var i;
+    // The robot's own decision is the reason. Session norm is market context, not why it skipped.
     for (i = 0; i < details.length; i++) {
-      var d = details[i];
-      if (!d || !d.text) continue;
-      if (d.source === "sessionNorm" || d.source === "robot" || d.source === "leadLag") {
-        pick = scrubPairs(d.text);
-        if (d.source === "sessionNorm" || d.source === "robot") break;
+      var robotDetail = details[i];
+      if (robotDetail && robotDetail.text && robotDetail.source === "robot") {
+        pick = scrubPairs(robotDetail.text);
+        break;
+      }
+    }
+    if (!pick) {
+      for (i = 0; i < details.length; i++) {
+        var d = details[i];
+        if (!d || !d.text) continue;
+        if (d.source === "leadLag" || d.source === "sessionNorm") {
+          pick = scrubPairs(d.text);
+          if (d.source === "leadLag") break;
+        }
       }
     }
     if (!pick) pick = scrubPairs(e.summary || frame.summary || "");
@@ -1281,10 +1327,8 @@
       if (!daySummaryEl) return;
       var brief = payload && payload.dayBrief;
       var line = brief && brief.line ? String(brief.line) : "";
-      if (!line || /…/.test(line)) {
-        var rebuilt = buildDayBriefLine(payload, kindsFallback);
-        if (rebuilt && (line ? !/…/.test(rebuilt) : true)) line = rebuilt;
-      }
+      var rebuilt = buildDayBriefLine(payload, kindsFallback);
+      if (rebuilt && (!line || /…/.test(line))) line = rebuilt;
       line = scrubOperatorText(line);
       if (!line) {
         daySummaryEl.hidden = true;
@@ -1395,7 +1439,6 @@
             + (inst ? ("<span class=\"signal-df-journal-inst\">" + esc(inst) + "</span> ") : "")
             + esc(g.label)
             + (g.why ? (" <span class=\"signal-df-journal-group-why\">— " + esc(g.why) + "</span>") : "")
-            + "<span class=\"signal-df-journal-group-count\">" + g.count + "</span>"
             + "</span>"
             + "<span class=\"signal-df-journal-time\">" + esc(g.range || "") + "</span>"
             + "</button>"

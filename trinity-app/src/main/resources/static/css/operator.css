@@ -8886,3 +8886,88 @@ html[data-theme-resolved="dark"] .signal-fp-cell .t { color: #e2e8f0; }
 #calendar-arb-desk #arb-journal {
   color: #0b7a66;
 }
+
+/* Desktop plaque column: use the full gutter and tighter spacing so the lower plaques stay in view. */
+@media (min-width: 901px) {
+  .trinity-plaque-host .signal-pressure-fab,
+  .trinity-plaque-host .signal-robot-fab,
+  .trinity-plaque-host .signal-wind-fab {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.42rem 0.55rem;
+  }
+  .trinity-plaque-host .trinity-plaque-stack,
+  .trinity-plaque-host .trinity-plaque-rail {
+    gap: 0.35rem;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
+  .trinity-plaque-host .trinity-plaque-stack {
+    padding-bottom: 0.3rem;
+  }
+  .trinity-plaque-host {
+    padding-top: 0.25rem;
+    padding-bottom: 0.15rem;
+  }
+  .trinity-plaque-host .signal-robot-fab-detail {
+    font-size: 0.64rem;
+    line-height: 1.28;
+  }
+  .trinity-plaque-host .signal-robot-fab-body {
+    gap: 0.06rem;
+  }
+  /* The robot name is already on the next line, so the repeated «Робот» label can give its row back. */
+  .trinity-plaque-host .signal-robot-fab .signal-robot-fab-kicker {
+    display: none;
+  }
+}
+
+/* Shorter desktop windows: tighter plaque spacing so more of the column stays visible. */
+@media (min-width: 901px) and (max-height: 920px) {
+  .trinity-plaque-host .signal-pressure-fab,
+  .trinity-plaque-host .signal-robot-fab,
+  .trinity-plaque-host .signal-wind-fab {
+    padding: 0.28rem 0.45rem;
+  }
+  .trinity-plaque-host .trinity-plaque-stack,
+  .trinity-plaque-host .trinity-plaque-rail {
+    gap: 0.22rem;
+  }
+  .trinity-plaque-host .signal-robot-fab-detail {
+    font-size: 0.62rem;
+    line-height: 1.22;
+  }
+  .trinity-plaque-host .signal-wind-row {
+    line-height: 1.15;
+  }
+  .trinity-plaque-host::before {
+    min-height: 0.15rem;
+  }
+}
+
+/* The strategy guide keeps a light background in the dark theme, so its text stays dark. */
+html[data-theme-resolved="dark"] .signal-guide-modal {
+  color: #243038;
+}
+html[data-theme-resolved="dark"] .signal-guide-section p,
+html[data-theme-resolved="dark"] .signal-guide-list,
+html[data-theme-resolved="dark"] .signal-guide-steps,
+html[data-theme-resolved="dark"] .signal-guide-flow,
+html[data-theme-resolved="dark"] .signal-guide-card,
+html[data-theme-resolved="dark"] .signal-guide-card p {
+  color: #243038;
+}
+html[data-theme-resolved="dark"] .signal-guide-section h4,
+html[data-theme-resolved="dark"] .signal-guide-head h3,
+html[data-theme-resolved="dark"] .signal-guide-toc a {
+  color: #1e2a32;
+}
+html[data-theme-resolved="dark"] .signal-guide-lead,
+html[data-theme-resolved="dark"] .signal-guide-flow i {
+  color: #5c6870;
+}
+html[data-theme-resolved="dark"] .signal-guide-close {
+  color: #1e2a32;
+  background: rgba(255, 255, 255, 0.85);
+}

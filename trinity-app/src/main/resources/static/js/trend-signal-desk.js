@@ -234,20 +234,20 @@
       if (gtitle) gtitle.textContent = "Как торгует позиционная";
       if (lead) {
         lead.textContent = "Часовой тренд → средняя полка объёма → пирамида 1:1:2:4, стоп в объёме. "
-          + "Гэп-рукав выключен. Далеко от полки не армим — слот уходит другой семье. "
+          + "Рукав закрытия гэпа выключен. Далеко от полки вход не готовим — слот уходит другой семье. "
           + "«Сканирует» = робот живой, сетапа сейчас нет.";
       }
     } else if (brm) {
       if (gtitle) gtitle.textContent = "Как торгует BRM мини";
       if (lead) {
         lead.textContent = "Тот же чеклист полок, что у диапазонной, на мини-контракте BRM (~50–150 тыс. ₽): "
-          + "TOP/BOT, bounce/retest, узкий micro-veto, TP1→TP2→TP3, обычно 1 лот, mutex с полным BR.";
+          + "верхняя и нижняя полки, отскок или ретест, узкий микрофильтр, цели 1, 2 и 3, обычно 1 лот, одновременно с полным BR не торгует.";
       }
     } else {
       if (gtitle) gtitle.textContent = "Как торгует диапазонная";
       if (lead) {
-        lead.textContent = "Нефть BR на M5: дневные полки TOP/BOT, отскок или ретест после пробоя, "
-          + "ветер часа и узкий micro-veto — потом лимитки, стоп за зоной, лестница TP1 → TP2 → TP3 (хвост).";
+        lead.textContent = "Нефть BR на M5: дневные верхняя и нижняя полки, отскок или ретест после пробоя, "
+          + "ветер часа и узкий микрофильтр — потом лимитки, стоп за зоной, лестница целей 1, 2 и 3.";
       }
     }
     // Stuck reset is automatic in the engine (soft ~20 мин) — no manual kick button.
@@ -614,7 +614,7 @@
       + "есть ли сетап по чеклисту. При желании включите профиль ленты на отмеченной свече — кто купил/продал.";
     if (k === "RI_LAGS" || k === "RI_DIVERGE" || k === "RI_HOUR_AGAINST") {
       core = "Не догоняйте нефть только потому, что она уже ушла. Дождитесь либо подтяжки RI, "
-        + "либо своего сетапа на полке (касание + подтверждение). Footprint на свече — чтобы увидеть, "
+        + "либо своего сетапа на полке (касание + подтверждение). Профиль ленты на свече — чтобы увидеть, "
         + "была ли агрессия или тонкий ход.";
     } else if (k === "VOL_ANOMALY" || k === "RANGE_ANOMALY") {
       core = "Сверьте со стаканом и профилем ленты: аномальна ли лента у полки, или просто «тихий/шумный» час. "
@@ -2626,7 +2626,17 @@
     }
 
     const nowEl = $("signal-curtain-now");
-    if (nowEl) nowEl.textContent = curtain.nowRu || "Прямо сейчас: срез микро ещё собирается.";
+    if (nowEl) {
+      nowEl.textContent = String(curtain.nowRu || "Прямо сейчас: срез микро ещё собирается.")
+        .replace(/перевесом bid\b/gi, "перевесом спроса")
+        .replace(/перевесом ask\b/gi, "перевесом предложения")
+        .replace(/перевес bid\b/gi, "перевес спроса")
+        .replace(/перевес ask\b/gi, "перевес предложения")
+        .replace(/стена на bid\b/gi, "стена на стороне спроса")
+        .replace(/стена на ask\b/gi, "стена на стороне предложения")
+        .replace(/топ-5 bid\b/gi, "ближние 5 уровней: спрос")
+        .replace(/\/ ask\b/gi, "/ предложение");
+    }
     const whyEl = $("signal-curtain-why");
     if (whyEl) {
       const w = String(curtain.whyRu || "")
@@ -2635,6 +2645,8 @@
         .replace(/\(источник DOM\)/g, "(источник: стакан)")
         .replace(/перевес bid\b/gi, "перевес спроса")
         .replace(/перевес ask\b/gi, "перевес предложения")
+        .replace(/стена на bid\b/gi, "стена на стороне спроса")
+        .replace(/стена на ask\b/gi, "стена на стороне предложения")
         .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
         .replace(/\(DOM\)/g, "(стакан)");
       whyEl.textContent = w;
@@ -2644,7 +2656,15 @@
     if (leadsEl) {
       const lead = String(curtain.leadsToRu || "")
         .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
-        .replace(/и ask схлопнется/gi, "и предложение в стакане схлопнется");
+        .replace(/и ask схлопнется/gi, "и предложение в стакане схлопнется")
+        .replace(/стена на bid\b/gi, "стена на стороне спроса")
+        .replace(/стена на ask\b/gi, "стена на стороне предложения")
+        .replace(/ломиться лонгом/gi, "ломиться покупкой")
+        .replace(/шортить в него/gi, "продавать в него")
+        .replace(/шорт в узкий ход опасен/gi, "продажа в узкий ход опасна")
+        .replace(/лонг в узкий ход опасен/gi, "покупка в узкий ход опасна")
+        .replace(/шорт против перевеса/gi, "продажа против перевеса")
+        .replace(/лонг против перевеса/gi, "покупка против перевеса");
       leadsEl.textContent = lead;
       leadsEl.hidden = !lead;
     }
@@ -3369,7 +3389,7 @@
     const rb = sit.robotBar ? shortTime(sit.robotBar) : "";
     const cb = sit.chartBar ? shortTime(sit.chartBar) : "";
     if (rb && cb && rb !== cb) {
-      return " · робот " + rb + " · график " + cb + " · стоп по ходу бара";
+      return " · робот решает по закрытой свече " + rb + " · на графике текущая свеча " + cb + " · стоп по ходу бара";
     }
     if (rb) return " · робот " + rb + " · стоп по ходу бара";
     if (sit.fillModeRu) return " · " + String(sit.fillModeRu)
@@ -3739,11 +3759,11 @@
     html += "<li>" + esc(title) + " · <strong>" + (close != null ? fmtPx(close) : "—")
       + "</strong> · " + (tf === "H1" ? "час" : esc(tf)) + "</li>";
     if (htf === "UP") {
-      html += "<li>Тренд на часе <strong>вверх</strong>: хаи и лои растут лесенкой. Сторона только лонг, шорт против тренда не берём.</li>";
+      html += "<li>Тренд на часе <strong>вверх</strong>: максимумы и минимумы растут лесенкой. Сторона только покупка, продажу против тренда не берём.</li>";
     } else if (htf === "DOWN") {
-      html += "<li>Тренд на часе <strong>вниз</strong>: хаи и лои снижаются. Сторона только шорт, лонг против тренда не берём.</li>";
+      html += "<li>Тренд на часе <strong>вниз</strong>: максимумы и минимумы снижаются. Сторона только продажа, покупку против тренда не берём.</li>";
     } else {
-      html += "<li>Лесенка экстремумов на окне позиционного входа пока не подтверждена, поэтому вход по этому инструменту не берём.</li>";
+      html += "<li>Плашка ветра показывает направление текущего часа, четырёх часов и дня. Для позиционного входа отдельно проверяется лесенка экстремумов на его окне, и она пока не подтверждена, поэтому вход по этому инструменту не берём.</li>";
     }
     if (range.low != null && range.high != null) {
       html += "<li>Зона входа — промежуточная полка объёма: " + fmtPx(range.low) + "–" + fmtPx(range.high)
@@ -5055,6 +5075,7 @@
     const s = String(src || "").trim();
     if (!s) return "";
     return s
+      .replace(/disk-archive-h1/gi, "часовой архив")
       .replace(/disk-archive/gi, "архив")
       .replace(/broker-h1/gi, "брокерский H1")
       .replace(/iss-h1/gi, "ISS H1")
@@ -5071,7 +5092,29 @@
     if (u === "ZONE_READY") return "зона готова — ждём подход цены";
     if (u === "IN_POSITION" || u === "IN_TRADE") return "в позиции";
     if (u === "ABORT") return "сброс сетапа";
+    if (u === "WORKING_ORDERS") return "заявки выставлены";
+    if (u === "ARMED_RETEST") return "ждём возврата к полке";
+    if (u === "ARMED_GAP_FILL") return "ждём закрытия гэпа";
+    if (u === "MANAGE") return "ведём позицию";
+    if (u === "FLAT") return "без позиции";
     return st || "";
+  }
+  function translateStaleShelfReason(text) {
+    let s = String(text || "");
+    const side = (v) => (/buy/i.test(v) ? "покупку" : "продажу");
+    const mode = (v) => (/retest/i.test(v) ? "ретеста" : "отскока");
+    const shelf = (v) => (/top/i.test(v) ? "Верхняя" : "Нижняя");
+    const shelfGen = (v) => (/top/i.test(v) ? "верхней" : "нижней");
+    s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
+      (m, sd, sh) => "Прежняя заявка на " + side(sd) + " от ретеста отменена: цена закрылась обратно внутри " + shelfGen(sh) + " полки.");
+    s = s.replace(/day (TOP|BOT) shelf cleared(?: after break)?\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)\.?/gi,
+      (m, sh, sd, md) => shelf(sh) + " полка дня снята — прежняя заявка на " + side(sd) + " от " + mode(md) + " отменена.");
+    s = s.replace(/day (TOP|BOT) re-locked elsewhere\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      (m, sh, sd, md) => shelf(sh) + " полка дня перенесена на другой уровень — прежняя заявка на " + side(sd) + " от " + mode(md) + " отменена.");
+    s = s.replace(/day (HI|LO) superseded locked (TOP|BOT)\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      (m, ext, sh, sd, md) => (ext.toUpperCase() === "HI" ? "Максимум дня" : "Минимум дня")
+        + " ушёл дальше " + shelfGen(sh) + " полки — прежняя заявка на " + side(sd) + " от " + mode(md) + " отменена.");
+    return s;
   }
   function humanizeDeskReason(raw) {
     let s = deMark(raw || "");
@@ -5082,6 +5125,7 @@
       "В истории есть похожий убыточный случай — ");
     s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
       "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = translateStaleShelfReason(s);
     s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
     s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");
     s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
@@ -5096,6 +5140,14 @@
     s = s.replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется");
     s = s.replace(/\bfront-month\b/gi, "ближайший контракт");
     s = s.replace(/без Exclusive M5 \/ CL/g, "без диапазонной стратегии и контекста CL");
+    s = s.replace(/^\s*:\s*/, "");
+    s = s.replace(/§1:\s*playbook #1 is BR futures only \(got ([^)]+)\)/gi,
+      "диапазонная стратегия рассчитана на фьючерс BR, а здесь передан контракт $1");
+    s = s.replace(/§1:\s*playbook BRM is mini futures only \(got ([^)]+)\)/gi,
+      "стратегия BRM рассчитана на мини-контракт, а здесь передан контракт $1");
+    s = s.replace(/ракета в ленте — не шортить в импульс вверх/gi, "ракета в ленте — не продавать в импульс вверх");
+    s = s.replace(/плейбук рассчитан только на фьючерс на нефть BR/gi,
+      "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
     s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
       "лесенка экстремумов на окне позиционного входа пока не подтверждена");
     s = s.replace(/На часе нет явного тренда[^.]*\.[^.]*\./gi,
@@ -5241,7 +5293,7 @@
       return "проходит — кандидат на вход";
     }
     if (u.indexOf("HH/HL") >= 0 || u.indexOf("LH/LL") >= 0 || u.indexOf("NEED CLEAR H1") >= 0) {
-      return "Лесенка экстремумов на окне позиционного входа пока не подтверждена, поэтому вход по этому инструменту не берём.";
+      return "Плашка ветра показывает направление текущего часа, четырёх часов и дня. Для позиционного входа отдельно проверяется лесенка экстремумов на его окне, и она пока не подтверждена, поэтому вход по этому инструменту не берём.";
     }
     if (u.indexOf("VOLUME RANGE") >= 0 || (u.indexOf("POSITIONAL") >= 0 && u.indexOf("NEED") >= 0)) {
       return "Нужен явный тренд на часе и минимум три полки объёма. Пока этого нет — сетапа нет.";
@@ -8232,7 +8284,7 @@
         || meta.textContent.indexOf("локальный архив") === 0
         || meta.textContent.indexOf("Ошибка") === 0
         || meta.textContent.indexOf("грузим") === 0)) {
-      meta.textContent = "грузим desk… " + formatSecidWithMonth(wantInst || "BR");
+      meta.textContent = "грузим экран… " + formatSecidWithMonth(wantInst || "BR");
     }
     try {
       const q = [];
@@ -8264,7 +8316,7 @@
         writeStoredInstrument(stillWant);
       }
       if (meta) {
-        meta.textContent = (data.playbookName || data.playbookId || "playbook")
+        meta.textContent = (data.playbookName || data.playbookId || "стратегия")
           + " · " + formatSecidWithMonth(data.instrument || "BR")
           + " · " + (data.timeframe || "M5")
           + " · свечей " + (data.barCount || 0)
@@ -8379,7 +8431,7 @@
         chartSource = "interval-guard";
         if (meta) {
           meta.textContent = (meta.textContent || "")
-            + " · chart: H1 payload looked like M5 (~" + medianMin + "m)";
+            + " · на часовом графике пришли пятиминутные свечи (~" + medianMin + " мин)";
         }
       }
       lastChartTf = chartTf;
@@ -8844,40 +8896,42 @@
     const bits = [];
     const scope = (data && (data.deskScope || (data.situation && data.situation.deskScope))) || deskScope();
     if (scope === "positional") bits.push("позиционный");
+    else if (scope === "brm") bits.push("BRM мини");
     else bits.push("диапазонный");
-    if (open.side === "BUY") bits.push("BUY");
-    else if (open.side === "SELL") bits.push("SELL");
+    if (open.side === "BUY") bits.push("покупка");
+    else if (open.side === "SELL") bits.push("продажа");
     const modeWord = modeRu(open.mode) || String(open.mode || "").toUpperCase();
     if (modeWord) bits.push(modeWord);
-    if (open.avg != null) bits.push("avg " + fmtStatusPx(open.avg));
+    if (open.avg != null) bits.push("средняя " + fmtStatusPx(open.avg));
     if (open.qty != null) {
       const pq = open.plannedQty != null ? ("/" + open.plannedQty) : "";
-      bits.push("qty " + open.qty + pq);
+      bits.push("лотов " + open.qty + pq);
     }
     const hasTp3 = Number(open.tp3) > 0;
     if (open.tp1Done) {
-      bits.push(open.tp2Done ? "TP2 ядро 75%" : "TP1 снят");
+      bits.push(open.tp2Done ? "цель 2, осталось ядро 75%" : "цель 1 снята");
       if (open.sl != null) {
         const gapFill = String(open.mode || "").toUpperCase() === "GAP_FILL";
         const trailed = !!open.candleTrail;
         const nearBe = Number(open.avg) > 0 && Math.abs(Number(open.sl) - Number(open.avg)) < 1e-6;
         const slLabel = trailed
-          ? "SL trail "
-          : (gapFill && !nearBe ? "SL " : "SL в БУ/trail ");
+          ? "стоп по ходу бара "
+          : (gapFill && !nearBe ? "стоп " : "стоп в безубытке ");
         bits.push(slLabel + fmtStatusPx(open.sl));
       }
-      if (!open.tp2Done && open.tp2 != null) bits.push("TP2 " + fmtStatusPx(open.tp2));
-      else if (hasTp3 && open.tp3 != null) bits.push("TP3 хвост " + fmtStatusPx(open.tp3));
-      else if (open.tp2 != null) bits.push("TP2 " + fmtStatusPx(open.tp2));
+      if (!open.tp2Done && open.tp2 != null) bits.push("цель 2 " + fmtStatusPx(open.tp2));
+      else if (hasTp3 && open.tp3 != null) bits.push("цель 3, хвост " + fmtStatusPx(open.tp3));
+      else if (open.tp2 != null) bits.push("цель 2 " + fmtStatusPx(open.tp2));
     } else {
-      if (open.sl != null) bits.push("SL " + fmtStatusPx(open.sl));
-      if (open.tp1 != null) bits.push("TP1 " + fmtStatusPx(open.tp1));
-      if (open.tp2 != null) bits.push("TP2 " + fmtStatusPx(open.tp2));
-      if (hasTp3) bits.push("TP3 " + fmtStatusPx(open.tp3));
+      if (open.sl != null) bits.push("стоп " + fmtStatusPx(open.sl));
+      if (open.tp1 != null) bits.push("цель 1 " + fmtStatusPx(open.tp1));
+      if (open.tp2 != null) bits.push("цель 2 " + fmtStatusPx(open.tp2));
+      if (hasTp3) bits.push("цель 3 " + fmtStatusPx(open.tp3));
     }
     const pot = openRemainingPotentialRub(open, data);
     if (pot != null) {
-      bits.push("до " + nextOpenTpLabel(open) + " ~"
+      const nextTarget = ({ TP1: "цели 1", TP2: "цели 2", TP3: "цели 3" })[nextOpenTpLabel(open)] || "цели";
+      bits.push("до " + nextTarget + " ~"
         + (pot >= 0 ? "+" : "") + Math.round(pot).toLocaleString("ru-RU") + " ₽");
     }
     const realized = Number(open.realizedPnlRub);
@@ -9533,7 +9587,7 @@
     applyDeskChrome();
     hydrateDeskModeSwitches();
     const metaBoot = $("signal-desk-meta");
-    if (metaBoot) metaBoot.textContent = "грузим desk… " + formatSecidWithMonth(wantedDeskInstrument() || "BR");
+    if (metaBoot) metaBoot.textContent = "грузим экран… " + formatSecidWithMonth(wantedDeskInstrument() || "BR");
     const domBody = $("signal-dom-body");
     if (domBody && domBody.textContent && domBody.textContent.indexOf("Загрузка DOM") >= 0) {
       domBody.innerHTML = "<div class=\"signal-dom-empty\">грузим стакан…</div>";

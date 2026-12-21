@@ -143,10 +143,43 @@
     s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
       "лесенка экстремумов на окне позиционного входа пока не подтверждена");
     s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
+    s = s.replace(/· TP по касанию/g, "· цель по касанию");
     s = s.replace(/^\s*SKIP_ROLL\s*$/i, "Переход на следующий контракт пропущен — ждём условия входа");
     s = s.replace(/\bMTM\b/g, "текущий результат");
+    s = s.replace(/§1:\s*playbook #1 is BR futures only \(got ([^)]+)\)/gi,
+      "Диапазонная стратегия рассчитана на фьючерс BR, а здесь передан контракт $1.");
+    s = s.replace(/§1:\s*playbook BRM is mini futures only \(got ([^)]+)\)/gi,
+      "Стратегия BRM рассчитана на мини-контракт, а здесь передан контракт $1.");
+    s = s.replace(/ракета в ленте — не шортить в импульс вверх/gi, "ракета в ленте — не продавать в импульс вверх");
+    s = s.replace(/плейбук рассчитан только на фьючерс на нефть BR/gi,
+      "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
     s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
       "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
+      function (m, sd, sh) {
+        return "Прежняя заявка на " + (/buy/i.test(sd) ? "покупку" : "продажу")
+          + " от ретеста отменена: цена закрылась обратно внутри "
+          + (/top/i.test(sh) ? "верхней" : "нижней") + " полки.";
+      });
+    s = s.replace(/day (TOP|BOT) shelf cleared(?: after break)?\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня снята — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (TOP|BOT) re-locked elsewhere\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня перенесена на другой уровень — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (HI|LO) superseded locked (TOP|BOT)\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, ext, sh, sd, md) {
+        return (ext.toUpperCase() === "HI" ? "Максимум дня" : "Минимум дня")
+          + " ушёл дальше " + (/top/i.test(sh) ? "верхней" : "нижней") + " полки — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
     s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
     s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
     s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
@@ -392,7 +425,7 @@
       host.style.right = "0";
       host.style.bottom = "0";
       host.style.width = "12.2rem";
-      host.style.paddingBottom = "22px";
+      host.style.paddingBottom = "8px";
     }
     host.classList.toggle("is-narrow", narrow && !docked);
 
