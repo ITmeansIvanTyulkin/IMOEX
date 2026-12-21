@@ -31,6 +31,8 @@ public class MarketMemoryService {
 
     private volatile String cacheKey = "";
     private volatile List<MarketMemoryIndex.Case> cacheCases = List.of();
+    private final Map<String, List<MarketDayReview.Reading>> reviewCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> reviewStamp = new java.util.concurrent.ConcurrentHashMap<>();
 
     public MarketMemoryService(
             TrendDeskService deskService,
@@ -67,8 +69,9 @@ public class MarketMemoryService {
             htf = str(structure.get("htf"));
         }
         int dom = MarketMemoryIndex.domSign(num(situation.get("domBidLots5")), num(situation.get("domAskLots5")));
+        String barTime = lastBarTime(desk);
         Map<String, Object> found = MarketMemoryIndex.search(
-                new MarketMemoryIndex.Query(close, top, bot, htf, dom, str(desk.get("instrument"))), cases);
+                new MarketMemoryIndex.Query(close, top, bot, htf, dom, str(desk.get("instrument")), barTime), cases);
 
         out.put("shown", true);
         out.put("instrument", str(desk.get("instrument")));
@@ -84,7 +87,120 @@ public class MarketMemoryService {
         } else if (Boolean.TRUE.equals(curtain.get("absorption"))) {
             out.put("contextRu", "Сейчас на полке видно поглощение. В поиск аналогов оно не входит: в старой истории этой метки нет.");
         }
+        out.put("dayReview", MarketDayReview.build(barTime, loadReadings(lane, mini)));
         return out;
+    }
+
+    private List<MarketDayReview.Reading> loadReadings(String lane, boolean mini) {
+        Path dir = corpusDir.resolve(lane);
+        String current = stamp(dir);
+        if (current.equals(reviewStamp.get(lane)) && reviewCache.containsKey(lane)) {
+            return reviewCache.get(lane);
+        }
+        List<MarketDayReview.Reading> built = readReadings(dir, mini);
+        reviewCache.put(lane, built);
+        reviewStamp.put(lane, current);
+        return built;
+    }
+
+    private List<MarketDayReview.Reading> readReadings(Path dir, boolean mini) {
+        Map<String, JsonNode> outcomes = new LinkedHashMap<>();
+        Map<String, JsonNode> plans = new LinkedHashMap<>();
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "events-*.jsonl")) {
+            for (Path file : stream) {
+                if (file.getFileName().toString().contains("(")) {
+                    continue;
+                }
+                for (String line : Files.readAllLines(file)) {
+                    if (line == null || line.isBlank()) {
+                        continue;
+                    }
+                    JsonNode n;
+                    try {
+                        n = mapper.readTree(line);
+                    } catch (Exception ex) {
+                        continue;
+                    }
+                    String kind = n.path("kind").asText("");
+                    String id = idOf(n);
+                    if ("OUTCOME".equals(kind)) {
+                        outcomes.put(id, n.path("payload"));
+                    } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
+                        JsonNode prev = plans.get(id);
+                        if (prev == null || "PLAN_PROPOSED".equals(kind)) {
+                            plans.put(id, n);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("day review read {}: {}", dir, ex.toString());
+            return List.of();
+        }
+        List<MarketDayReview.Reading> out = new ArrayList<>();
+        for (Map.Entry<String, JsonNode> e : plans.entrySet()) {
+            JsonNode plan = e.getValue();
+            String inst = plan.path("instrument").asText("");
+            if (!familyOk(inst, mini)) {
+                continue;
+            }
+            JsonNode payload = plan.path("payload");
+            double close = payload.path("bar").path("c").asDouble(Double.NaN);
+            if (!Double.isFinite(close) || close <= 0) {
+                continue;
+            }
+            JsonNode structure = payload.path("structure");
+            JsonNode topNode = structure.path("zoneTop");
+            JsonNode botNode = structure.path("zoneBottom");
+            MarketMemoryIndex.Zone top = zoneNode(topNode);
+            MarketMemoryIndex.Zone bot = zoneNode(botNode);
+            JsonNode label = plan.path("label");
+            String why = label.path("why").asText("");
+            if (why.isBlank()) {
+                why = payload.path("rationale").asText("");
+            }
+            JsonNode outcome = outcomes.get(e.getKey());
+            Double after = null;
+            boolean complete = false;
+            if (outcome != null && outcome.path("complete").asBoolean(false)
+                    && outcome.path("barsUsed").asInt(0) >= MarketMemoryIndex.HORIZON_BARS) {
+                double ret = outcome.path("fwdRet").path(String.valueOf(MarketMemoryIndex.HORIZON_BARS)).asDouble(Double.NaN);
+                if (Double.isFinite(ret)) {
+                    after = close * (1.0 + ret);
+                    complete = true;
+                }
+            }
+            out.add(new MarketDayReview.Reading(
+                    plan.path("barTime").asText(""),
+                    inst,
+                    close,
+                    MarketMemoryIndex.shelfOf(close, top, bot),
+                    top,
+                    bot,
+                    topNode.has("valid") && !topNode.path("valid").asBoolean(true),
+                    botNode.has("valid") && !botNode.path("valid").asBoolean(true),
+                    label.path("decision").asText(""),
+                    label.path("side").asText(""),
+                    why,
+                    after,
+                    complete
+            ));
+        }
+        return List.copyOf(out);
+    }
+
+    private static String lastBarTime(Map<String, Object> desk) {
+        Object bars = desk.get("bars");
+        if (bars instanceof List<?> list && !list.isEmpty()) {
+            Object last = list.get(list.size() - 1);
+            if (last instanceof Map<?, ?> m && m.get("time") != null) {
+                return String.valueOf(m.get("time"));
+            }
+        }
+        return "";
     }
 
     private synchronized List<MarketMemoryIndex.Case> load(String lane, boolean mini) {

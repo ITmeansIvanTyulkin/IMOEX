@@ -2228,7 +2228,32 @@
     const wrap = $("signal-curtain-history");
     const list = $("signal-curtain-history-list");
     if (!wrap || !list) return;
-    const rows = loadCurtainHistory(inst || curtainHistInst || lastDeskInstrument).slice(-CURTAIN_HIST_SHOW).reverse();
+    const stored = loadCurtainHistory(inst || curtainHistInst || lastDeskInstrument);
+    // The same iceberg or absorption can return several times. Show it once,
+    // at its latest time, with the number of repeats.
+    const grouped = new Map();
+    stored.forEach(function (r, idx) {
+      if (!r) return;
+      const kind = r.kind || (r.ice ? "iceberg" : (r.absorb ? "absorb" : (r.pulled ? "pulled" : "carrier")));
+      const px = r.px != null && finitePrice(Number(r.px)) ? Number(r.px).toFixed(2) : "";
+      const key = (kind === "carrier")
+        ? ("carrier|" + String(r.text || ""))
+        : (kind + "|" + px + "|" + (r.ice ? "i" : "") + (r.absorb ? "a" : "") + (r.pulled ? "p" : ""));
+      const prev = grouped.get(key);
+      grouped.set(key, {
+        row: r,
+        idx: idx,
+        count: prev ? prev.count + 1 : 1
+      });
+    });
+    const rows = Array.from(grouped.values())
+      .sort(function (a, b) { return b.idx - a.idx; })
+      .slice(0, CURTAIN_HIST_SHOW)
+      .map(function (g) {
+        const copy = Object.assign({}, g.row);
+        copy.repeatCount = g.count;
+        return copy;
+      });
     if (!rows.length) {
       wrap.hidden = true;
       list.innerHTML = "";
@@ -2252,7 +2277,9 @@
           : "")
         + ">"
         + "<span class=\"signal-curtain-history-time\">" + escHtml(r.tLabel || "") + "</span>"
-        + "<span class=\"signal-curtain-history-text\">" + escHtml(r.text || "") + "</span>"
+        + "<span class=\"signal-curtain-history-text\">" + escHtml(r.text || "")
+        + (r.repeatCount > 1 ? (" · повторов: " + r.repeatCount) : "")
+        + "</span>"
         + "</li>";
     }).join("");
   }
@@ -2618,12 +2645,15 @@
       el.hidden = true;
       return;
     }
-    const hunt = huntBag(data);
-    let text = "Робот: нож и ракета против стороны дают пропуск. Кит, спуф и стакан против режут размер вдвое. Айсберг и поглощение робот пока только показывает.";
-    if (hunt && hunt.softReason) text += " Сейчас размер уже срезан.";
-    if (hunt && (hunt.blocksNewArm || hunt.waitReason)) text += " Сейчас вход закрыт гейтом.";
-    el.hidden = false;
-    el.textContent = text;
+    // Robot rules belong to the robot block. Beside the market, show only a pause
+    // when the session is closed, on its own line.
+    if (pictureSessionClosed(data)) {
+      el.hidden = false;
+      el.textContent = "Робот на паузе: сессия закрыта.";
+      return;
+    }
+    el.textContent = "";
+    el.hidden = true;
   }
 
   function proxyStoreKey(inst) {
@@ -2764,6 +2794,14 @@
     } else if (sit.dayMovePoints != null && isFinite(Number(sit.dayMovePoints))) {
       const dm = Number(sit.dayMovePoints);
       lead = "День " + (dm >= 0 ? "+" : "") + dm + "п от открытия сессии";
+    }
+    if (isRangeDesk()) {
+      const picture = buildMarketPicture(data);
+      lead = picture.text;
+      hero.classList.remove("is-entry-open");
+      hero.innerHTML = "<span class=\"signal-brief-hero-lead\">" + escHtml(lead) + "</span>";
+      hero.hidden = false;
+      return;
     }
     if (!lead) {
       hero.hidden = true;
@@ -3865,6 +3903,196 @@
     return "Сейчас за ценой: " + parts.join("; ") + ".";
   }
 
+  function pictureLevelName(z, top, grammatical) {
+    const soft = isSoftZone(z);
+    if (grammatical === "gen") {
+      if (top) return soft ? "кандидата на верхнюю полку" : "верхней полки";
+      return soft ? "кандидата на нижнюю полку" : "нижней полки";
+    }
+    if (grammatical === "acc") {
+      if (top) return soft ? "кандидата на верхнюю полку" : "верхнюю полку";
+      return soft ? "кандидата на нижнюю полку" : "нижнюю полку";
+    }
+    if (top) return soft ? "кандидат на верхнюю полку" : "верхняя полка";
+    return soft ? "кандидат на нижнюю полку" : "нижняя полка";
+  }
+
+  function pictureBand(z) {
+    if (!z || !finitePrice(Number(z.low)) || !finitePrice(Number(z.high))) return "";
+    return fmtPx(Number(z.low)) + "–" + fmtPx(Number(z.high));
+  }
+
+  function picturePoints(n) {
+    const x = Math.abs(Math.round(n));
+    const n10 = x % 10;
+    const n100 = x % 100;
+    if (n10 === 1 && n100 !== 11) return x + " пункт";
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return x + " пункта";
+    return x + " пунктов";
+  }
+
+  function pictureSessionClosed(data) {
+    const sit = (data && data.situation) || {};
+    return sit.sessionTradable === false;
+  }
+
+  /**
+   * One market picture for the first screen:
+   * where price is, whether the level is a shelf or a candidate,
+   * who holds price, and what would remove this picture.
+   */
+  function buildMarketPicture(data) {
+    const bars = deskBars(data);
+    const last = bars.length ? bars[bars.length - 1] : null;
+    const close = last && typeof last.close === "number" ? last.close : null;
+    const st = (data && data.structure) || {};
+    const sit = (data && data.situation) || {};
+    const top = st.zoneTop && finitePrice(Number(st.zoneTop.low)) ? st.zoneTop : null;
+    const bot = st.zoneBottom && finitePrice(Number(st.zoneBottom.low)) ? st.zoneBottom : null;
+    const pad = 0.12;
+    const parts = [];
+    let focus = "";
+    let focusTop = false;
+    let focusZone = null;
+
+    if (close == null) {
+      return { text: "Срез рынка ещё подгружается.", pause: "" };
+    }
+
+    const nearTop = top && close >= Number(top.low) - pad && close <= Number(top.high) + pad;
+    const nearBot = bot && close >= Number(bot.low) - pad && close <= Number(bot.high) + pad;
+    if (nearTop && nearBot) {
+      const dt = Math.abs(close - (Number(top.low) + Number(top.high)) / 2);
+      const db = Math.abs(close - (Number(bot.low) + Number(bot.high)) / 2);
+      if (db <= dt) { focus = "BOT"; } else { focus = "TOP"; }
+    } else if (nearTop) {
+      focus = "TOP";
+    } else if (nearBot) {
+      focus = "BOT";
+    } else if (top && close > Number(top.high) + pad) {
+      focus = "ABOVE_TOP";
+    } else if (bot && close < Number(bot.low) - pad) {
+      focus = "BELOW_BOT";
+    } else if (top || bot) {
+      focus = "MID";
+    }
+
+    function place(z, isTop, relation) {
+      const name = pictureLevelName(z, isTop, "gen");
+      const band = pictureBand(z);
+      if (relation === "inside") return "внутри " + name + " " + band;
+      const edge = relation === "above" ? Number(z.high) : Number(z.low);
+      const pts = Math.round(Math.abs(close - edge) / 0.01);
+      return "на " + picturePoints(pts) + (relation === "above" ? " выше " : " ниже ") + name + " " + band;
+    }
+
+    if (focus === "TOP" || focus === "BOT") {
+      focusTop = focus === "TOP";
+      focusZone = focusTop ? top : bot;
+      let relation = "inside";
+      if (close > Number(focusZone.high)) relation = "above";
+      else if (close < Number(focusZone.low)) relation = "below";
+      parts.push("Цена " + fmtPx(close) + " — " + place(focusZone, focusTop, relation) + ".");
+      parts.push(isSoftZone(focusZone)
+        ? "Этот уровень ещё кандидат на полку: объём его пока не подтвердил."
+        : "Этот уровень уже полка.");
+    } else if (focus === "ABOVE_TOP") {
+      focusTop = true;
+      focusZone = top;
+      parts.push("Цена " + fmtPx(close) + " — " + place(top, true, "above") + ".");
+      parts.push(isSoftZone(top)
+        ? "Верхний уровень ещё кандидат на полку: объём его пока не подтвердил."
+        : "Верхний уровень уже полка.");
+    } else if (focus === "BELOW_BOT") {
+      focusZone = bot;
+      parts.push("Цена " + fmtPx(close) + " — " + place(bot, false, "below") + ".");
+      parts.push(isSoftZone(bot)
+        ? "Нижний уровень ещё кандидат на полку: объём его пока не подтвердил."
+        : "Нижний уровень уже полка.");
+    } else if (focus === "MID") {
+      let mid = "Цена " + fmtPx(close) + " — между уровнями дня";
+      const edges = [];
+      if (bot) edges.push((isSoftZone(bot) ? "кандидат на нижнюю полку " : "нижняя полка ") + pictureBand(bot));
+      if (top) edges.push((isSoftZone(top) ? "кандидат на верхнюю полку " : "верхняя полка ") + pictureBand(top));
+      if (edges.length) mid += ": " + edges.join(", ");
+      parts.push(mid + ".");
+    } else {
+      parts.push("Цена " + fmtPx(close) + ". Уровни дня ещё не размечены.");
+    }
+
+    const curtain = curtainBag(data) || {};
+    const holder = [];
+    if (curtain.icebergSuspect) {
+      const side = String(curtain.wallSide || "").toUpperCase();
+      holder.push("айсберг-прокси"
+        + (finitePrice(Number(curtain.wallPrice)) ? (" у " + fmtPx(Number(curtain.wallPrice))) : "")
+        + (side === "BID" || side === "BUY" ? " со стороны спроса"
+          : (side === "ASK" || side === "SELL" ? " со стороны предложения" : "")));
+    }
+    if (curtain.absorption) {
+      const side = String(curtain.absorptionSide || "").toUpperCase();
+      holder.push("поглощение"
+        + (finitePrice(Number(curtain.absorptionPrice)) ? (" у " + fmtPx(Number(curtain.absorptionPrice))) : "")
+        + (side === "BUY" ? " со стороны спроса"
+          : (side === "SELL" ? " со стороны предложения" : "")));
+    }
+    const carrier = String(curtain.carrier || "").toUpperCase();
+    if (!holder.length) {
+      if (carrier === "BUYER") holder.push("покупатель");
+      else if (carrier === "SELLER") holder.push("продавец");
+      else if (carrier === "MIXED") holder.push("смешанный поток, явного хозяина цены нет");
+      else {
+        const skew = Number(sit.domSkew);
+        if (isFinite(skew) && skew >= 40) holder.push("перевес заявок на покупку в стакане");
+        else if (isFinite(skew) && skew <= -40) holder.push("перевес заявок на продажу в стакане");
+      }
+    }
+    const iceSide = String(curtain.wallSide || "").toUpperCase();
+    const absSide = String(curtain.absorptionSide || "").toUpperCase();
+    const iceDemand = iceSide === "BID" || iceSide === "BUY";
+    const iceSupply = iceSide === "ASK" || iceSide === "SELL";
+    const absDemand = absSide === "BUY";
+    const absSupply = absSide === "SELL";
+    const oppositeMarks = curtain.icebergSuspect && curtain.absorption
+      && ((iceDemand && absSupply) || (iceSupply && absDemand));
+    if (oppositeMarks) {
+      parts.push("У цены одновременно видны " + holder.join(" и ") + ".");
+    } else if (holder.length) {
+      parts.push("Цену держит: " + holder.join("; ") + ".");
+    } else {
+      parts.push("Явного держателя цены сейчас не видно.");
+    }
+
+    let change = "";
+    if (focusZone && (focus === "TOP" || focus === "ABOVE_TOP")) {
+      if (focus === "ABOVE_TOP") {
+        change = "Картину сменит возврат и закрытие пятиминутки ниже " + fmtPx(Number(focusZone.high)) + ".";
+      } else {
+        change = "Картину снимет закрытие пятиминутки выше " + fmtPx(Number(focusZone.high)) + ".";
+      }
+    } else if (focusZone && (focus === "BOT" || focus === "BELOW_BOT")) {
+      if (focus === "BELOW_BOT") {
+        change = "Картину сменит возврат и закрытие пятиминутки выше " + fmtPx(Number(focusZone.low)) + ".";
+      } else {
+        change = "Картину снимет закрытие пятиминутки ниже " + fmtPx(Number(focusZone.low)) + ".";
+      }
+    } else if (focus === "MID") {
+      change = "Картина изменится, когда цена подойдёт к краю диапазона и там закроется свеча.";
+    }
+    if (change && curtain.icebergSuspect) {
+      change = change.replace(/\.$/, "") + ", либо если пополнение айсберга-прокси прекратится.";
+    }
+    if (change) parts.push(change);
+
+    let text = parts.join(" ");
+    const closed = pictureSessionClosed(data);
+    if (closed && deskScope() !== "positional") {
+      text = "Последний снимок рынка. " + text;
+    }
+    const pause = closed && isRangeDesk() ? "Робот на паузе: сессия закрыта." : "";
+    return { text: text, pause: pause, focus: focus };
+  }
+
   function clarityWhatLead(data, close, peak1h, trough1h, pts) {
     const sit = (data && data.situation) || {};
     const impulse = sit.impulse || {};
@@ -3907,11 +4135,13 @@
     const topNear = nearZone(top, close);
     const botNear = nearZone(bot, close);
     if (topNear && top) {
-      lines.push("У верхней полки " + fmtPx(top.low) + "–" + fmtPx(top.high)
-        + ": либо отбой вниз (продажа от края), либо закрепление выше — тогда полка уже не держит.");
+      lines.push("У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
+        + ": либо отбой вниз (продажа от края), либо закрепление выше "
+        + fmtPx(top.high) + " — тогда этот уровень уже не держит.");
     } else if (botNear && bot) {
-      lines.push("У нижней полки " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
-        + ": либо отбой вверх (покупка от края), либо закрепление ниже — тогда дно сняли.");
+      lines.push("У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
+        + ": либо отбой вверх (покупка от края), либо закрепление ниже "
+        + fmtPx(bot.low) + " — тогда этот уровень уже не держит.");
     } else if (top || bot) {
       let mid = "Между полками дня";
       if (top && bot) mid += " (" + fmtPx(bot.high) + " … " + fmtPx(top.low) + ")";
@@ -4088,9 +4318,13 @@
     };
     const relZone = function (z, px, name) {
       if (!z || px == null) return "";
-      if (px > z.high + 0.05) return "выше " + name + " (+" + pts(px, z.high) + "п)";
-      if (px < z.low - 0.05) return "ниже " + name + " (−" + pts(z.low, px) + "п)";
-      return "в полосе " + name + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
+      if (px > z.high + 0.05) return "выше " + pictureLevelName(z, name === "TOP", "gen") + " (+" + pts(px, z.high) + "п)";
+      if (px < z.low - 0.05) return "ниже " + pictureLevelName(z, name === "TOP", "gen") + " (−" + pts(z.low, px) + "п)";
+      const isTop = name === "TOP";
+      if (px >= z.low && px <= z.high) {
+        return "внутри " + pictureLevelName(z, isTop, "gen") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
+      }
+      return "рядом с " + pictureLevelName(z, isTop, "gen") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
     };
 
     const sit = (data && data.situation) || {};
@@ -4247,19 +4481,18 @@
     });
 
     if (st.zoneTop || st.zoneBottom) {
-      let z = "Полки дня: ";
+      let z = "Уровни дня: ";
       if (st.zoneTop) {
-        z += "TOP " + fmtPx(st.zoneTop.low) + "–" + fmtPx(st.zoneTop.high)
-          + (isSoftZone(st.zoneTop) ? " (ещё не полка)" : "");
+        z += pictureLevelName(st.zoneTop, true, "nom") + " " + fmtPx(st.zoneTop.low) + "–" + fmtPx(st.zoneTop.high);
       }
       if (st.zoneBottom) {
-        z += (st.zoneTop ? ", " : "") + "BOT " + fmtPx(st.zoneBottom.low) + "–" + fmtPx(st.zoneBottom.high)
-          + (isSoftZone(st.zoneBottom) ? " (ещё не полка)" : "");
+        z += (st.zoneTop ? "; " : "") + pictureLevelName(st.zoneBottom, false, "nom")
+          + " " + fmtPx(st.zoneBottom.low) + "–" + fmtPx(st.zoneBottom.high);
       }
       if (st.lookbackHigh != null) z += ". Хай/лой " + fmtPx(st.lookbackHigh) + " / " + fmtPx(st.lookbackLow);
       why += "<li>" + z + ".</li>";
     }
-    if (sit.structureNote) {
+    if (sit.structureNote && !isRangeDesk()) {
       why += "<li>" + esc(humanizeDeskReason(sit.structureNote)) + "</li>";
     }
     why += "</ul></section>";
@@ -4292,7 +4525,7 @@
     }
     expect += "</section>";
 
-    const memory = buildMarketMemorySection(data, esc);
+    const memory = buildMarketMemorySection(data, esc) + buildDayReviewSection(data, esc);
 
     // ——— 4. Фундамент ———
     const fa = clarityFaHtml(data, esc);
@@ -4367,21 +4600,30 @@
     }
     const n = Number(mem.n) || 0;
     const shelf = mem.shelfRu || "полка";
-    const where = shelf === "верхняя полка" ? "верхней полки"
-      : (shelf === "нижняя полка" ? "нижней полки"
-        : (shelf === "между полками" ? "середины между полками" : shelf));
-    const matched = Array.isArray(mem.matchedBy) ? mem.matchedBy.join(", ") : shelf;
-    let lead = "Цена у " + where + ". Нашлось " + n + " прошлых случаев";
+    const where = shelf === "верхняя полка" ? "верхнего уровня"
+      : (shelf === "нижняя полка" ? "нижнего уровня"
+        : (shelf === "между полками" ? "середины между уровнями" : shelf));
+    const matched = Array.isArray(mem.matchedBy) ? mem.matchedBy.map(function (m) {
+      return String(m).replace(/^верхняя полка$/, "верхний уровень")
+        .replace(/^нижняя полка$/, "нижний уровень")
+        .replace(/^между полками$/, "между уровнями");
+    }).join(", ") : shelf;
+    const n10 = n % 10;
+    const n100 = n % 100;
+    const caseWord = (n10 === 1 && n100 !== 11) ? "прошлый случай"
+      : ((n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? "прошлых случая" : "прошлых случаев");
+    let lead = "Цена у " + where + ". " + (n === 0 ? "Не нашлось" : "Нашлось " + n) + " " + caseWord
+      + " с той же частью сессии и тем же расстоянием до уровня";
     if (matched) lead += ". Совпало: " + matched;
     lead += ".";
     html += "<p class='signal-analytics-lead'>" + esc(lead) + "</p>";
+    if (mem.verdictRu) {
+      html += "<p class='signal-analytics-lead signal-memory-verdict'>" + esc(String(mem.verdictRu)) + "</p>";
+    }
     html += "<ul class='signal-brief-list'>";
     html += "<li>" + esc(mem.note || "Счёт прошлых случаев. Это не прогноз и не сигнал робота.") + "</li>";
-    if (mem.weak) {
+    if (mem.weak && n > 0) {
       html += "<li>Случаев мало — смотрите каждый отдельно и не считайте долю.</li>";
-    }
-    if (mem.relaxed) {
-      html += "<li>Точных совпадений по часу мало, поэтому в счёт вошли и другие часы на той же полке.</li>";
     }
     const outcomes = mem.outcomes && typeof mem.outcomes === "object" ? mem.outcomes : {};
     const keys = Object.keys(outcomes);
@@ -4391,8 +4633,6 @@
         bits.push(k + " — " + outcomes[k]);
       });
       html += "<li>Через " + (mem.horizonBars || 8) + " свечей: " + esc(bits.join("; ")) + ".</li>";
-    } else if (n === 0) {
-      html += "<li>В истории нет законченных случаев с такой полкой.</li>";
     }
     if (mem.contextRu) {
       html += "<li>" + esc(String(mem.contextRu)) + "</li>";
@@ -4408,7 +4648,8 @@
         const move = (typeof c.movePts === "number")
           ? ((c.movePts > 0 ? "+" : "") + c.movePts + "п")
           : "";
-        const label = when + " · " + (c.instrument || "") + " · " + px
+        const instLabel = String(c.instrument || "").toUpperCase().replace(/^BRM([FGHJKMNQUVXZ]\d)$/, "BM$1");
+        const label = when + " · " + instLabel + " · " + px
           + " · " + (c.outcomeRu || "")
           + (move ? (" · " + move) : "");
         html += "<button type='button' class='signal-memory-case' data-memory-at='"
@@ -4417,6 +4658,41 @@
       });
       html += "</div>";
       html += "<p class='signal-brief-note' id='signal-memory-seek-note'>Случай открывает свечу, если она есть на текущем графике.</p>";
+    }
+    html += "</section>";
+    return html;
+  }
+
+  function buildDayReviewSection(data, esc) {
+    if (!isRangeDesk()) return "";
+    let html = "<section class='signal-analytics-sec signal-day-review' data-sec='day-review'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Разбор прошлого торгового дня</p>";
+    if (!marketMemoryMatches(data)) {
+      return html + "<p class='signal-analytics-lead'>Собираем чтение прошлого дня…</p></section>";
+    }
+    if (marketMemory.error) {
+      return html + "<p class='signal-analytics-lead'>Разбор прошлого дня сейчас не собрался.</p></section>";
+    }
+    const review = marketMemory.dayReview;
+    if (!review || review.shown === false) {
+      return "";
+    }
+    html += "<p class='signal-analytics-lead'>" + esc(review.lead || "За прошлый торговый день нет записанного чтения у полки.") + "</p>";
+    const episodes = Array.isArray(review.episodes) ? review.episodes : [];
+    if (episodes.length) {
+      html += "<div class='signal-memory-cases'>";
+      episodes.forEach(function (ep) {
+        if (!ep) return;
+        const label = (ep.time || "") + " · " + (ep.instrument || "")
+          + ". " + (ep.reading || "") + " " + (ep.result || "");
+        html += "<button type='button' class='signal-memory-case signal-day-review-case' data-memory-at='"
+          + esc(String(ep.barTime || "")) + "' data-memory-inst='" + esc(String(ep.instrument || "")) + "'>"
+          + esc(label.trim()) + "</button>";
+      });
+      html += "</div>";
+    }
+    if (review.note) {
+      html += "<p class='signal-brief-note'>" + esc(String(review.note)) + "</p>";
     }
     html += "</section>";
     return html;
@@ -4488,13 +4764,15 @@
       if (!res.ok) throw new Error("HTTP " + res.status);
       const payload = await res.json();
       const prev = marketMemory ? JSON.stringify({
-        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu, relaxed: marketMemory.relaxed
+        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu,
+        relaxed: marketMemory.relaxed, verdictRu: marketMemory.verdictRu, dayReview: marketMemory.dayReview
       }) : "";
       marketMemory = payload || { error: "Пустой ответ памяти рынка." };
       marketMemoryAt = Date.now();
       marketMemoryKey = key;
       const next = JSON.stringify({
-        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu, relaxed: marketMemory.relaxed
+        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu,
+        relaxed: marketMemory.relaxed, verdictRu: marketMemory.verdictRu, dayReview: marketMemory.dayReview
       });
       if (prev !== next) repaintBriefFromMemory();
     } catch (err) {
@@ -4802,20 +5080,20 @@
       const nearBot = nearestRole === "TREND_LO" || nearestRole === "BOT";
       if (nearTop) {
         if (u.indexOf("MID-ZONE") >= 0 || u.indexOf("NO BOUNCE") >= 0) {
-          return "Мониторим обе полки дня (TOP и BOT). Сейчас цена у верхней — ждём закрытый отбой, не вход с касания.";
+          return "Цена у верхнего уровня. Ждём закрытый отбой, вход с одного касания не берём.";
         }
         if (u.indexOf("PRICE BELOW TOP") >= 0 || u.indexOf("WAITING RETURN") >= 0) {
-          return "Мониторим обе полки. Ближе верхняя: цена под TOP — продажа только если вернётся и отобьётся закрытой свечой.";
+          return "Цена под верхним уровнем. Продажа только если цена вернётся к нему и отобьётся закрытой свечой.";
         }
-        return "Мониторим обе полки дня (TOP и BOT). Ближе к цене сейчас верхняя.";
+        return "Ближе к цене сейчас верхний уровень дня.";
       }
       if (nearBot) {
         if (u.indexOf("PRICE ABOVE BOT") >= 0 || u.indexOf("WAITING RETURN") >= 0) {
-          return "Мониторим обе полки. Ближе нижняя: цена над BOT — покупка только если вернётся и отобьётся закрытой свечой.";
+          return "Цена над нижним уровнем. Покупка только если цена вернётся к нему и отобьётся закрытой свечой.";
         }
-        return "Мониторим обе полки дня (TOP и BOT). Ближе к цене сейчас нижняя.";
+        return "Ближе к цене сейчас нижний уровень дня.";
       }
-      return "Мониторим обе полки дня — верхнюю и нижнюю; вход только от ближайшей с подтверждением.";
+      return "Цена между уровнями дня. Вход только от ближайшего уровня с подтверждением.";
     }
     if (exclusiveDesk && u.indexOf("HTF UP") >= 0 && (u.indexOf("ШОРТ") >= 0 || u.indexOf("ВЫНОСА ИЗ ЗОНЫ") >= 0)) {
       return "Час смотрит вверх — продавать от верха можно только после сильного отбоя: свеча закрылась обратно ниже зоны.";
@@ -5054,7 +5332,7 @@
   }
   function zoneBandTitle(role, z) {
     if (!z) return role;
-    if (isSoftZone(z)) return role + "·ждём объём";
+    if (isSoftZone(z)) return role + "·кандидат";
     const src = String(z.source || "");
     if (/\+DAY|\bDAY\b|PRIOR/i.test(src)) return role + "·день";
     return role;

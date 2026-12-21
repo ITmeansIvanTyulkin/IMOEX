@@ -4496,6 +4496,12 @@ button.signal-curtain-chip {
 .signal-analytics-sec .signal-dom-pressure {
   list-style: none;
 }
+.signal-memory-verdict {
+  font-weight: 650;
+}
+.signal-day-review-case {
+  white-space: normal;
+}
 .signal-memory-cases {
   display: flex;
   flex-direction: column;
