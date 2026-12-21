@@ -4453,6 +4453,10 @@ button.signal-curtain-chip {
   font-weight: 750;
 }
 .signal-book-changes {
+  display: grid;
+  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+  column-gap: 0.45rem;
+  align-content: start;
   max-height: 8.5rem;
   overflow: auto;
   font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -4462,10 +4466,23 @@ button.signal-curtain-chip {
 }
 .signal-book-change {
   display: grid;
-  grid-template-columns: 3.4rem 2.2rem 3.2rem 1fr;
-  gap: 0.25rem;
+  /* Shared columns keep «предложение» and «спрос» clear of the price and line the prices up. */
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
   cursor: pointer;
   padding: 0.05rem 0;
+}
+.signal-book-changes-empty {
+  grid-column: 1 / -1;
+}
+.signal-book-change > span {
+  min-width: 0;
+  white-space: nowrap;
+}
+.signal-book-change > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .signal-book-change.is-bid { color: #15803d; }
 .signal-book-change.is-ask { color: #b91c1c; }

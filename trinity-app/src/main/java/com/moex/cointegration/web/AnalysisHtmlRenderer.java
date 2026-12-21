@@ -109,7 +109,7 @@ public class AnalysisHtmlRenderer {
                 document.documentElement.style.colorScheme = dark ? "dark" : "light";
               })();
               </script>
-              <link rel="stylesheet" href="/css/operator.css?v=20261221-layout5">
+              <link rel="stylesheet" href="/css/operator.css?v=20261221-book2">
               <script>
               (function () {
                 var E = "trinity.desk.entered";
