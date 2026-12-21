@@ -821,8 +821,8 @@
         color: color || "#c4a35a",
         lineWidth: 2,
         lineStyle: 0,
-        axisLabelVisible: true,
-        title: title || "факт"
+        axisLabelVisible: false,
+        title: ""
       });
       factFocusLines.push(line);
     } catch (_) {}
@@ -1142,10 +1142,12 @@
     const fbSec = footprintTimeNearPrice(px, sec);
     if (fbSec != null) sec = nearestBarTime(fbSec) || fbSec;
     if (sec == null) return;
-    if (fpPinned.indexOf(sec) < 0) {
-      fpPinned.push(sec);
-      if (fpPinned.length > FP_PIN_MAX) fpPinned = fpPinned.slice(fpPinned.length - FP_PIN_MAX);
-    }
+    // One inspected bar at a time: earlier history clicks must not stack columns on top of each other.
+    fpPinned = [sec];
+    fpRangeFrom = null;
+    fpRangeTo = null;
+    fpSelected = false;
+    fpAnchor = null;
     scrollChartToBarSec(sec);
     layoutFootprint();
   }
@@ -1195,6 +1197,7 @@
     }
     revealFootprintBar(at, px);
     showCurtainProof(proof + (at ? (" " + frameOutcomeRu(at)) : ""));
+    setChartExpanded(true);
     factFocusState.timer = setTimeout(function () {
       clearFactFocusVisuals();
       curtainFocusPx = null;
@@ -1446,8 +1449,22 @@
     userPinned = true;
     const follow = $("signal-desk-follow");
     if (follow) follow.checked = false;
-    const from = Math.max(0, idx - 10);
-    const to = Math.min(times.length + 2, idx + 14);
+    let span = 24;
+    try {
+      const plotW = chart.timeScale().width() || 0;
+      const clustersOn = !!(chartFlow && chartFlow.getShowClusters && chartFlow.getShowClusters());
+      if (plotW > 80 && (clustersOn || fpPinned.length)) {
+        span = Math.max(6, Math.min(24, Math.floor(plotW / 70)));
+      }
+    } catch (_) {}
+    const before = Math.max(2, Math.floor(span * 0.45));
+    let from = Math.max(0, idx - before);
+    let to = from + span;
+    const end = times.length + 1;
+    if (to > end) {
+      to = end;
+      from = Math.max(0, to - span);
+    }
     try {
       chart.timeScale().setVisibleLogicalRange({ from: from, to: to });
     } catch (_) {}
@@ -2308,6 +2325,7 @@
     const curtain = curtainBag(data);
     if (!curtain || typeof curtain !== "object") {
       chartFlow.setMicroMarks(null);
+      paintChartMarksStrip(null);
       microEdgePrev = { ice: false, absorb: false, pulled: false };
       microEdgeReady = false;
       return;
@@ -2392,12 +2410,65 @@
       whales: whales,
       flash: flashLive ? microFlashState : null
     };
+    paintChartMarksStrip(marks);
     if (marks.absorbPx == null && marks.icePx == null && marks.pulledPx == null
         && !(whales && whales.length) && !flashLive) {
       chartFlow.setMicroMarks(null);
       return;
     }
     chartFlow.setMicroMarks(marks);
+  }
+
+  function paintChartMarksStrip(marks) {
+    const box = $("signal-chart-marks");
+    if (!box) return;
+    const items = [];
+    const sideRu = function (side) {
+      const s = String(side || "").toUpperCase();
+      if (s === "BUY" || s === "BID") return "спрос";
+      if (s === "SELL" || s === "ASK") return "предл.";
+      return "";
+    };
+    if (marks && isFinite(Number(marks.absorbPx)) && marks.absorbPx != null) {
+      let t = "ПОГЛОЩЕНИЕ " + Number(marks.absorbPx).toFixed(2);
+      const sd = sideRu(marks.absorbSide);
+      if (sd) t += " · " + sd;
+      if (marks.absorbDelta != null && isFinite(Number(marks.absorbDelta))) {
+        const d = Math.round(Number(marks.absorbDelta));
+        t += " · Δ" + (d >= 0 ? "+" : "") + d;
+      }
+      if (marks.absorbLots != null && isFinite(Number(marks.absorbLots))) {
+        t += " · " + Math.round(Number(marks.absorbLots)) + "л";
+      }
+      items.push("<span class=\"signal-chart-mark is-absorb\">" + escHtml(t) + "</span>");
+    }
+    if (marks && isFinite(Number(marks.icePx)) && marks.icePx != null) {
+      let t = "АЙСБЕРГ " + Number(marks.icePx).toFixed(2);
+      const sd = sideRu(marks.iceSide);
+      if (sd) t += " · " + sd;
+      if (marks.iceLots != null && isFinite(Number(marks.iceLots))) {
+        t += " · " + Math.round(Number(marks.iceLots)) + "л";
+      }
+      items.push("<span class=\"signal-chart-mark is-iceberg\">" + escHtml(t) + "</span>");
+    }
+    if (marks && isFinite(Number(marks.pulledPx)) && marks.pulledPx != null) {
+      let t = "СПУФ · сняли " + Number(marks.pulledPx).toFixed(2);
+      const sd = sideRu(marks.pulledSide);
+      if (sd) t += " · " + (sd === "спрос" ? "bid" : "ask");
+      items.push("<span class=\"signal-chart-mark is-pulled\">" + escHtml(t) + "</span>");
+    }
+    ((marks && marks.whales) || []).slice(0, 2).forEach(function (w) {
+      if (!w || !isFinite(Number(w.px))) return;
+      const side = String(w.side || "").toUpperCase();
+      const sell = side === "SELL" || side === "ASK";
+      let t = "КИТ " + Number(w.px).toFixed(2);
+      if (isFinite(Number(w.lots))) t += " · " + Math.round(Number(w.lots)) + "л";
+      t += sell ? " · продажа" : " · покупка";
+      items.push("<span class=\"signal-chart-mark is-whale " + (sell ? "is-sell" : "is-buy") + "\">"
+        + escHtml(t) + "</span>");
+    });
+    box.innerHTML = items.join("");
+    box.hidden = !items.length;
   }
 
   function paintCurtainBoard(data) {
@@ -5094,7 +5165,8 @@
       band.style.height = height + "px";
       const labelEl = band.querySelector(".signal-zone-label");
       if (labelEl) {
-        labelEl.textContent = item.title + " "
+        labelEl.textContent = item.title;
+        labelEl.title = item.title + " "
           + Number(item.z.low).toFixed(2) + "–" + Number(item.z.high).toFixed(2)
           + absorbShelfSuffix(item.z);
         labelEl.hidden = height < 10;
@@ -5675,6 +5747,171 @@
                       applyCombinedMarkers();
                     }
                   }
+  let chartExpanded = false;
+  let lastLadderCols = [];
+
+  function fpLadderTime(sec) {
+    const d = new Date(Number(sec) * 1000);
+    if (!isFinite(d.getTime())) return "";
+    try {
+      return d.toLocaleString("ru-RU", {
+        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+        timeZone: "Europe/Moscow"
+      });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function paintFootprintLadder(cols) {
+    lastLadderCols = cols || [];
+    const box = $("signal-fp-ladder");
+    const stage = document.querySelector(".signal-chart-stage");
+    if (!box) return;
+    const show = chartExpanded && lastLadderCols.length > 0;
+    box.hidden = !show;
+    if (stage) stage.classList.toggle("has-fp-ladder", show);
+    if (!show) {
+      box.innerHTML = "";
+      return;
+    }
+    const html = ["<div class=\"signal-fp-ladder-head\"><b>Кластеры</b><span>покупка × продажа</span></div>"];
+    html.push("<div class=\"signal-fp-ladder-cols\">");
+    lastLadderCols.forEach(function (col) {
+      html.push("<div class=\"signal-fp-ladder-col\">");
+      html.push("<div class=\"signal-fp-ladder-time\">" + escHtml(fpLadderTime(col.time)) + "</div>");
+      html.push("<div class=\"signal-fp-ladder-row is-head\"><span>цена</span><span>покупка × продажа</span><span>Δ</span></div>");
+      if (!col.rows.length) {
+        html.push("<div class=\"signal-fp-ladder-empty\">нет уровней</div>");
+      }
+      col.rows.forEach(function (r) {
+        const delta = r.buy - r.sell;
+        let cls = "signal-fp-ladder-row";
+        let tag = "";
+        if (r.absorb) { cls += " is-absorb"; tag = "погл."; }
+        else if (r.iceberg) { cls += " is-iceberg"; tag = "айсб."; }
+        if (r.focus) cls += " is-focus";
+        if (delta > 0) cls += " is-buy";
+        else if (delta < 0) cls += " is-sell";
+        html.push("<div class=\"" + cls + "\" title=\"" + escAttr(r.price.toFixed(2)
+          + " · покупка " + r.buy + " × продажа " + r.sell + (tag ? " · " + tag : "")) + "\">"
+          + "<span class=\"px\">" + r.price.toFixed(2) + (tag ? "<i>" + tag + "</i>" : "") + "</span>"
+          + "<span class=\"pair\"><b>" + r.buy + "</b><i>×</i><em>" + r.sell + "</em></span>"
+          + "<span class=\"d\">" + (delta > 0 ? "+" : "") + delta + "</span>"
+          + "</div>");
+      });
+      html.push("</div>");
+    });
+    html.push("</div>");
+    box.innerHTML = html.join("");
+  }
+
+  function setChartExpanded(on) {
+    const wrap = document.querySelector(".signal-chart-wrap");
+    const btn = $("signal-chart-expand");
+    chartExpanded = !!on;
+    if (wrap) wrap.classList.toggle("is-chart-expanded", chartExpanded);
+    document.body.classList.toggle("signal-chart-is-expanded", chartExpanded);
+    if (btn) {
+      btn.setAttribute("aria-pressed", chartExpanded ? "true" : "false");
+      const label = chartExpanded ? "Вернуть обычный размер графика" : "Развернуть график на весь экран";
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    }
+    paintFootprintLadder(lastLadderCols);
+    requestAnimationFrame(function () {
+      resizeChartToHost();
+      layoutMarketOverlays();
+      if (chartExpanded && fpPinned.length && userPinned) {
+        scrollChartToBarSec(fpPinned[fpPinned.length - 1]);
+      } else if (chartExpanded && chartFlow && typeof chartFlow.getShowClusters === "function"
+          && chartFlow.getShowClusters()) {
+        try {
+          const sp = chart.timeScale().options().barSpacing || 0;
+          if (typeof chartFlow.zoomForClusters === "function") chartFlow.zoomForClusters();
+          else if (sp < 76) chart.timeScale().applyOptions({ barSpacing: 76 });
+        } catch (_) {}
+      }
+      requestAnimationFrame(function () {
+        resizeChartToHost();
+        layoutMarketOverlaysNow();
+      });
+    });
+  }
+
+  function clustersShownOnChart() {
+    const mode = !!(chartFlow && typeof chartFlow.getShowClusters === "function" && chartFlow.getShowClusters());
+    return mode || fpPinned.length > 0 || fpRangeFrom != null || fpToolActive;
+  }
+
+  function syncClearClustersButton() {
+    const btn = $("signal-chart-clear-clusters");
+    if (!btn) return;
+    btn.hidden = !clustersShownOnChart();
+  }
+
+  function clearClustersFromChart() {
+    fpToolActive = false;
+    setToolPressed("tool-footprint", false);
+    syncChartCursor();
+    clearFpPins();
+    if (chartFlow && typeof chartFlow.getShowClusters === "function"
+        && chartFlow.getShowClusters() && typeof chartFlow.setShowClusters === "function") {
+      chartFlow.setShowClusters(false);
+      setToolPressed("tool-clusters", false);
+    }
+    clearFactFocusVisuals();
+    const board = $("signal-curtain-board");
+    if (board) {
+      board.querySelectorAll(".is-on").forEach(function (n) { n.classList.remove("is-on"); });
+    }
+    showCurtainProof("");
+    paintFootprintLadder([]);
+    syncClearClustersButton();
+  }
+
+  function bindChartExpand() {
+    const btn = $("signal-chart-expand");
+    if (btn && btn.dataset.bound !== "1") {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", function () {
+        setChartExpanded(!chartExpanded);
+      });
+    }
+    const clearBtn = $("signal-chart-clear-clusters");
+    if (clearBtn && clearBtn.dataset.bound !== "1") {
+      clearBtn.dataset.bound = "1";
+      clearBtn.addEventListener("click", function () {
+        clearClustersFromChart();
+      });
+    }
+    syncClearClustersButton();
+    bindCandleNoteDock();
+  }
+
+  function bindCandleNoteDock() {
+    const host = $("signal-chart");
+    const note = $("signal-candle-note");
+    if (!host || !note || host.dataset.noteDock === "1") return;
+    host.dataset.noteDock = "1";
+    const sync = function () {
+      const tip = host.querySelector(".trinity-candle-ohlc-tip");
+      const text = tip && !tip.hidden ? tip.innerHTML : "";
+      if (!text || !tip.querySelector(".trinity-ohlc-note")) {
+        note.hidden = true;
+        note.innerHTML = "";
+        return;
+      }
+      if (note.innerHTML !== text) note.innerHTML = text;
+      note.className = "signal-candle-note " + (tip.classList.contains("is-bull") ? "is-bull" : "")
+        + (tip.classList.contains("is-bear") ? " is-bear" : "");
+      note.hidden = false;
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    sync();
+  }
+
   function layoutFootprint() {
     const ov = ensureFootprintOverlay();
     if (!ov || !candleSeries || !chart) return;
@@ -5750,16 +5987,22 @@
     const keys = Object.keys(times).map(Number).sort(function (a, b) { return a - b; });
     if (!keys.length && !ov.children.length) {
       ov.hidden = true;
+      paintFootprintLadder([]);
+      syncClearClustersButton();
       return;
     }
     ov.hidden = false;
     const ts = chart.timeScale();
     let spacing = 8;
     try { spacing = ts.options().barSpacing || 8; } catch (_) {}
-    const colW = Math.max(28, Math.min(56, Math.round(spacing * 0.92)));
+    const singleCol = keys.length <= 1;
+    const colW = singleCol
+      ? Math.max(64, Math.min(92, Math.round(Math.max(spacing, 64) * 0.92)))
+      : Math.max(28, Math.min(spacing * 0.92, 72));
     const fpCount = Object.keys(footprintByTime).length;
     let emptyCols = 0;
     let painted = 0;
+    const ladderCols = [];
     keys.forEach(function (t) {
       const fb = lookupFootprint(t);
       const x = ts.timeToCoordinate(t);
@@ -5781,45 +6024,76 @@
         ? Number(curtain.absorptionPrice) : null;
       const icePx = curtain && curtain.icebergSuspect && finitePrice(curtain.wallPrice)
         ? Number(curtain.wallPrice) : null;
-      const absorbNums = curtainAbsorbNums(lastDeskSnapshot);
       const markTol = 0.015;
-      const levels = (fb.levels || []).slice(0, 18);
-      levels.forEach(function (lv) {
-        if (!finitePrice(lv.price)) return;
-        const y = candleSeries.priceToCoordinate(lv.price);
-        if (y == null) return;
-        const cell = document.createElement("div");
+      const levels = (fb.levels || []).filter(function (lv) { return lv && finitePrice(lv.price); });
+      const ladderRows = levels.map(function (lv) {
         const px = Number(lv.price);
+        return {
+          price: px,
+          buy: Math.round(Number(lv.buy) || 0),
+          sell: Math.round(Number(lv.sell) || 0),
+          absorb: absorbPx != null && Math.abs(px - absorbPx) <= markTol,
+          iceberg: icePx != null && Math.abs(px - icePx) <= markTol,
+          focus: curtainFocusPx != null && Math.abs(px - curtainFocusPx) <= markTol
+        };
+      }).sort(function (a, b) { return b.price - a.price; });
+      if (times[t] !== "hover" || fpPinned.length === 0) {
+        ladderCols.push({ time: t, rows: ladderRows });
+      }
+      const ROW_H = 16;
+      const placed = levels.map(function (lv) {
+        return { lv: lv, y: candleSeries.priceToCoordinate(lv.price) };
+      }).filter(function (r) { return r.y != null && isFinite(r.y); })
+        .sort(function (a, b) { return a.y - b.y; });
+      const groups = [];
+      placed.forEach(function (r) {
+        const last = groups[groups.length - 1];
+        if (last && r.y - last.anchorY < ROW_H) {
+          last.items.push(r);
+        } else {
+          groups.push({ anchorY: r.y, items: [r] });
+        }
+      });
+      groups.forEach(function (g) {
+        let buy = 0;
+        let sell = 0;
+        let ySum = 0;
         let mark = "";
-        if (absorbPx != null && Math.abs(px - absorbPx) <= markTol) mark = " is-absorb";
-        else if (icePx != null && Math.abs(px - icePx) <= markTol) mark = " is-iceberg";
-        if (curtainFocusPx != null && Math.abs(px - curtainFocusPx) <= markTol) mark += " is-df-focus";
-        cell.className = "signal-fp-cell" + mark;
-        cell.style.top = (y - 6) + "px";
-        const buy = lv.buy || 0;
-        const sell = lv.sell || 0;
-        const cellDelta = buy - sell;
-        const cellLots = buy + sell;
-        cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell
-          + (mark.indexOf("absorb") >= 0
-            ? (" · поглощение Δ" + (cellDelta >= 0 ? "+" : "") + cellDelta + " · " + cellLots + "л")
-            : "")
+        const prices = [];
+        g.items.forEach(function (r) {
+          const px = Number(r.lv.price);
+          buy += Number(r.lv.buy) || 0;
+          sell += Number(r.lv.sell) || 0;
+          ySum += r.y;
+          prices.push(px.toFixed(2));
+          if (absorbPx != null && Math.abs(px - absorbPx) <= markTol) mark = " is-absorb";
+          else if (!mark && icePx != null && Math.abs(px - icePx) <= markTol) mark = " is-iceberg";
+          if (curtainFocusPx != null && Math.abs(px - curtainFocusPx) <= markTol) mark += " is-df-focus";
+        });
+        buy = Math.round(buy);
+        sell = Math.round(sell);
+        const cell = document.createElement("div");
+        cell.className = "signal-fp-cell" + mark + (g.items.length > 1 ? " is-grouped" : "");
+        cell.style.top = (ySum / g.items.length - ROW_H / 2) + "px";
+        cell.style.height = (ROW_H - 2) + "px";
+        cell.title = (prices.length > 1 ? (prices[prices.length - 1] + "–" + prices[0]) : prices[0])
+          + " · покупка " + buy + " × продажа " + sell
+          + (mark.indexOf("absorb") >= 0 ? " · поглощение" : "")
           + (mark.indexOf("iceberg") >= 0 ? " · айсберг" : "");
-        cell.innerHTML = "<span class=\"b\">" + buy + "</span>"
-          + "<span class=\"x\">×</span>"
-          + "<span class=\"s\">" + sell + "</span>";
-        if (mark.indexOf("is-absorb") >= 0) {
-          const dlt = isFinite(absorbNums.delta) ? absorbNums.delta : cellDelta;
-          const lots = isFinite(absorbNums.lots) ? absorbNums.lots : cellLots;
-          cell.innerHTML += "<span class=\"fp-absorb-proof\">Δ"
-            + (dlt >= 0 ? "+" : "") + Math.round(dlt)
-            + " · " + Math.round(lots) + "л</span>";
+        if (colW >= 46) {
+          cell.innerHTML = "<span class=\"b\">" + buy + "</span>"
+            + "<span class=\"x\">×</span>"
+            + "<span class=\"s\">" + sell + "</span>";
+        } else {
+          cell.innerHTML = "<span class=\"t\">" + (buy + sell) + "</span>";
         }
         col.appendChild(cell);
       });
       painted += 1;
       ov.appendChild(col);
     });
+    paintFootprintLadder(ladderCols);
+    syncClearClustersButton();
     if (!painted && emptyCols > 0) {
       const miss = document.createElement("div");
       miss.className = "charts-flow-miss";
@@ -5840,7 +6114,11 @@
     if (chartFlow && typeof chartFlow.layout === "function") chartFlow.layout();
     if (fpToolActive || fpPinned.length || fpRangeFrom != null || fpAnchor != null) {
       layoutFootprint();
+    } else {
+      const fpOv = $("signal-footprint-overlay");
+      if (fpOv && !fpOv.children.length) paintFootprintLadder([]);
     }
+    syncClearClustersButton();
   }
   function layoutMarketOverlays() {
     if (overlayRaf) return;
@@ -6350,7 +6628,17 @@
     window.addEventListener("touchend", endGesture, { passive: true });
   }
   function currentRightOffset() {
-    return rightPadOn ? RIGHT_PAD_ON : RIGHT_PAD_OFF;
+    const base = rightPadOn ? RIGHT_PAD_ON : RIGHT_PAD_OFF;
+    if (!chart) return base;
+    let spacing = 8;
+    try { spacing = chart.timeScale().options().barSpacing || 8; } catch (_) {}
+    // Right padding is counted in bars. With wide cluster columns, 22 bars would
+    // push the candles off the left edge and leave the plot empty.
+    if (spacing >= 30) {
+      const maxBars = Math.max(2, Math.floor(150 / spacing));
+      return Math.min(base, maxBars);
+    }
+    return base;
   }
   function syncPadButtons() {
     const deskBtn = $("signal-desk-pad");
@@ -6364,6 +6652,18 @@
     if (deskBtn) {
       deskBtn.textContent = rightPadOn ? "Автоотступ · вкл" : "Автоотступ";
     }
+  }
+  function limitWideRightOffset() {
+    if (!chart) return;
+    try {
+      const opt = chart.timeScale().options();
+      const spacing = opt.barSpacing || 8;
+      if (spacing < 30) return;
+      const want = currentRightOffset();
+      if (Number(opt.rightOffset) > want + 0.1) {
+        chart.timeScale().applyOptions({ rightOffset: want });
+      }
+    } catch (_) {}
   }
   function syncPriceLockBtn() {
     const btn = $("signal-chart-price-lock");
@@ -6648,6 +6948,11 @@
       }, 80);
     }
     window.addEventListener("resize", scheduleOverlayLayout);
+    try {
+      chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
+        limitWideRightOffset();
+      });
+    } catch (_) {}
     if (typeof ResizeObserver !== "undefined" && !el._trinityRo) {
       el._trinityRo = new ResizeObserver(scheduleOverlayLayout);
       el._trinityRo.observe(el);
@@ -7797,6 +8102,7 @@
       if (!chartFlow || typeof chartFlow.setShowClusters !== "function") return;
       chartFlow.setShowClusters(!chartFlow.getShowClusters());
       setToolPressed("tool-clusters", chartFlow.getShowClusters());
+      syncClearClustersButton();
       // Cluster auto-zoom must not poison persisted time-scale (refresh would re-enlarge).
     });
   }
@@ -7841,6 +8147,16 @@
       const gate = $("signal-guide-modal");
       if (gate && !gate.hidden) {
         closeStrategyGuide();
+        return;
+      }
+      const ticket = document.querySelector(".manual-ticket");
+      if (chartExpanded && !(ticket && !ticket.hidden)) {
+        setChartExpanded(false);
+        return;
+      }
+      if (clustersShownOnChart() && !(chartNav && typeof chartNav.getMeasureMode === "function" && chartNav.getMeasureMode())
+          && !(chartTools && chartTools.getMode())) {
+        clearClustersFromChart();
         return;
       }
       if (chartNav && typeof chartNav.getMeasureMode === "function" && chartNav.getMeasureMode()) {
@@ -8527,6 +8843,12 @@
       if (scaleLocked && lockedBarSpacing > 0) {
         restoreTimeScale(followLive && !userPinned);
       }
+      if (chartFlow && typeof chartFlow.zoomForClusters === "function") {
+        chartFlow.zoomForClusters();
+        setTimeout(function () {
+          if (!userPinned && chartFlow && typeof chartFlow.zoomForClusters === "function") chartFlow.zoomForClusters();
+        }, 1200);
+      }
       setToolPressed("tool-clusters", !!(chartFlow && chartFlow.getShowClusters && chartFlow.getShowClusters()));
     } catch (e) {
       console.warn("chart layout load", e);
@@ -8994,6 +9316,7 @@
     }, 2000);
   }
 
+  bindChartExpand();
   bootDesk();
   startManualTicketPoll();
   window.addEventListener("resize", scheduleFlushReadToPaper);

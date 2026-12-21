@@ -1,5 +1,5 @@
 <section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261219-bmf7">
+  <link rel="stylesheet" href="/css/operator.css?v=20261221-chartlayout9">
   <div class="signal-desk-head">
     <div class="signal-desk-head-main">
       <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
@@ -227,10 +227,24 @@
     <div class="signal-chart-wrap">
       <div class="signal-chart-bar">
         <p class="signal-chart-bar-label" id="signal-chart-label">График</p>
-        <button type="button" class="btn btn-ghost signal-guide-btn" id="signal-guide-open"
-                aria-haspopup="dialog" aria-controls="signal-guide-modal">
-          Как торгует робот
-        </button>
+        <div class="signal-chart-bar-actions">
+          <button type="button" class="signal-chart-expand-btn" id="signal-chart-expand"
+                  title="Развернуть график на весь экран"
+                  aria-pressed="false" aria-label="Развернуть график на весь экран">
+            <svg class="signal-chart-expand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="signal-chart-collapse-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="signal-chart-expand-text">На весь экран</span>
+            <span class="signal-chart-collapse-text">Вернуть обычный</span>
+          </button>
+          <button type="button" class="signal-chart-clear-clusters" id="signal-chart-clear-clusters" hidden
+                  title="Убрать кластеры с графика (Esc или Delete)">
+            Снять кластеры
+          </button>
+          <button type="button" class="btn btn-ghost signal-guide-btn" id="signal-guide-open"
+                  aria-haspopup="dialog" aria-controls="signal-guide-modal">
+            Как торгует робот
+          </button>
+        </div>
       </div>
       <p class="signal-impulse-banner" id="signal-impulse-banner" hidden></p>
       <div class="signal-chart-stage">
@@ -305,7 +319,10 @@
             <div id="signal-volume" class="chart signal-volume"></div>
           </div>
         </div>
+        <aside class="signal-fp-ladder" id="signal-fp-ladder" hidden aria-label="Кластеры выбранных свечей"></aside>
       </div>
+      <div class="signal-chart-marks" id="signal-chart-marks" hidden aria-label="Метки на графике"></div>
+      <div class="signal-candle-note" id="signal-candle-note" hidden></div>
       <p class="meta" id="signal-chart-hint">
         Колёсико — зум · Shift+колёсико — сдвиг · двойной клик — авто-цена ·
         Footprint / MACD / VAP · <a href="/view/investments">инвестиции</a>
@@ -1049,6 +1066,6 @@
   </div>
 </div>
 
-<script src="/js/trinity-chart-kit.js?v=20261219-bmf7"></script>
+<script src="/js/trinity-chart-kit.js?v=20261221-chartlayout9"></script>
 <script src="/js/trinity-decision-frame.js?v=20261219-bmf7"></script>
-<script src="/js/trend-signal-desk.js?v=20261219-bmf7"></script>
+<script src="/js/trend-signal-desk.js?v=20261221-chartlayout9"></script>

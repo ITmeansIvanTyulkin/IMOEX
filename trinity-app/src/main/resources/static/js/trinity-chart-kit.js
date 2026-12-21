@@ -3607,9 +3607,15 @@
       const bars = getBars() || [];
       if (bars.length < 8) return false;
       const i1 = bars.length - 1;
-      const i0 = Math.max(0, bars.length - 18);
-      const TARGET = 18;
+      const TARGET = 76;
       const CAP = 120;
+      let plotW = 600;
+      try {
+        const tw = chart.timeScale().width();
+        if (tw > 80) plotW = tw;
+      } catch (_) {}
+      const fitCount = Math.max(5, Math.min(24, Math.floor((plotW - 12) / TARGET)));
+      const i0 = Math.max(0, i1 - fitCount + 1);
       let spacing = 8;
       let visFrom = 0;
       let visTo = 0;
@@ -3623,14 +3629,18 @@
       } catch (_) {}
       const vis = visTo - visFrom;
       // Don't fight the user's mouse zoom — only nudge once when clusters need readable cells.
-      if (vis >= 16 && spacing >= TARGET && spacing <= CAP) return false;
-      const already = vis > 0 && vis <= 22 && visFrom <= i0 + 4 && visTo >= i1 - 2 && spacing >= TARGET;
+      if (spacing >= TARGET && spacing <= CAP
+          && visFrom <= i0 + 1 && visTo >= i1 - 0.5 && visTo <= i1 + 3) return false;
+      const already = vis > 0 && vis <= fitCount + 3 && visFrom <= i0 + 2 && visTo >= i1 - 2 && spacing >= TARGET;
       if (already) return false;
       try {
-        chart.timeScale().applyOptions({ barSpacing: Math.min(CAP, Math.max(spacing, TARGET)) });
+        chart.timeScale().applyOptions({
+          barSpacing: Math.min(CAP, Math.max(spacing, TARGET)),
+          rightOffset: 2
+        });
         chart.timeScale().setVisibleLogicalRange({
-          from: Math.max(0, i0 - 0.4),
-          to: i1 + 1.4
+          from: Math.max(0, i0),
+          to: i1 + 2
         });
         return true;
       } catch (_) {
@@ -3734,7 +3744,20 @@
       }
       if (!times.length) return;
       const ts = chart.timeScale();
-      const colW = Math.max(8, Math.min(spacing * 0.86, 78));
+      let colW = Math.max(8, Math.min(spacing * 0.88, 92));
+      const xs = [];
+      times.forEach(function (t) {
+        let cx = null;
+        try { cx = ts.timeToCoordinate(t); } catch (_) {}
+        if (cx != null && isFinite(cx)) xs.push(cx);
+      });
+      xs.sort(function (a, b) { return a - b; });
+      let minGap = Infinity;
+      for (let i = 1; i < xs.length; i++) {
+        const gap = xs[i] - xs[i - 1];
+        if (gap > 1 && gap < minGap) minGap = gap;
+      }
+      if (isFinite(minGap)) colW = Math.max(8, Math.min(colW, minGap - 4));
       const showPair = colW >= 34;
       const showTot = !showPair && colW >= 20;
       const tickH = showPair
@@ -3742,7 +3765,7 @@
         : showTot
           ? Math.max(11, Math.min(14, Math.round(colW * 0.42)))
           : Math.max(4, Math.min(8, Math.round(Math.max(spacing, 8) * 0.28)));
-      const binPx = Math.max(showPair ? 12 : 3, Math.round(tickH * 0.85));
+      const binPx = Math.max(showPair ? 15 : (showTot ? 13 : 4), Math.round(tickH + 2));
       let ticks = 0;
       times.forEach(function (t) {
         const fb = lookupFp(t);
@@ -4243,6 +4266,10 @@
         onChange();
       },
       getShowClusters: function () { return showClusters; },
+      zoomForClusters: function () {
+        if (!showClusters) return false;
+        return maybeZoomForClusters();
+      },
       setMicroMarks: function (marks) {
         microMarks = marks && typeof marks === "object" ? marks : null;
         layoutNow();
@@ -4311,6 +4338,8 @@
         if (!st) return;
         showProfile = !!st.showProfile;
         showClusters = !!st.showClusters;
+        clusterZoomTried = false;
+        if (showClusters) maybeZoomForClusters();
         clusterZoomTried = true;
         if (st.fpFrom != null && st.fpTo != null) {
           fpFrom = st.fpFrom;
