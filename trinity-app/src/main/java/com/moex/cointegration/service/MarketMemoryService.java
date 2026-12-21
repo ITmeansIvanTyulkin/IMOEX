@@ -82,7 +82,7 @@ public class MarketMemoryService {
         out.putAll(found);
         Map<String, Object> curtain = map(desk.get("curtain"));
         if (Boolean.TRUE.equals(curtain.get("icebergSuspect")) && curtain.get("wallPrice") != null) {
-            out.put("contextRu", "Сейчас айсберг-прокси у " + curtain.get("wallPrice")
+            out.put("contextRu", "Сейчас айсберг-прокси у " + priceText(curtain.get("wallPrice"))
                     + ". В поиск аналогов он не входит: в старой истории этой метки нет.");
         } else if (Boolean.TRUE.equals(curtain.get("absorption"))) {
             out.put("contextRu", "Сейчас на полке видно поглощение. В поиск аналогов оно не входит: в старой истории этой метки нет.");
@@ -391,6 +391,18 @@ public class MarketMemoryService {
 
     private static String str(Object raw) {
         return raw == null ? "" : String.valueOf(raw);
+    }
+
+    private static String priceText(Object raw) {
+        Double value = num(raw);
+        if (value == null) {
+            try {
+                value = Double.parseDouble(String.valueOf(raw));
+            } catch (Exception ex) {
+                return String.valueOf(raw);
+            }
+        }
+        return String.format(Locale.US, "%.2f", value);
     }
 
     private static Double num(Object raw) {

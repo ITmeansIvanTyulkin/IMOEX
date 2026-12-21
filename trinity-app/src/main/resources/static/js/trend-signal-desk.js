@@ -3593,11 +3593,15 @@
 
     if (whale === "WITH") {
       lines.push("В ленте у полки крупный объём с нашей стороны — футпринт вход не отменяет.");
+    } else if (whale === "AGAINST") {
+      lines.push("В футпринте у полки крупный объём против сетапа.");
+    } else if (crowd === "AGAINST") {
+      lines.push("В стакане у зоны толпа стоит против отскока.");
     } else if (whale === "NEUTRAL" && crowd === "NEUTRAL" && !lines.length) {
       lines.push("Сейчас в стакане и ленте явной ловушки против входа не видно.");
-    } else if (whale !== "AGAINST" && crowd === "WITH") {
+    } else if (crowd === "WITH") {
       lines.push("В стакане у зоны больше лотов с нашей стороны — толпа не против.");
-    } else if (whale !== "AGAINST" && crowd === "NEUTRAL" && !lines.length) {
+    } else if (crowd === "NEUTRAL" && !lines.length) {
       lines.push("Сейчас в стакане и ленте явной ловушки против входа не видно.");
     } else if (!lines.length) {
       lines.push("Сейчас в стакане и ленте явной ловушки против входа не видно.");
@@ -3909,6 +3913,10 @@
       if (top) return soft ? "кандидата на верхнюю полку" : "верхней полки";
       return soft ? "кандидата на нижнюю полку" : "нижней полки";
     }
+    if (grammatical === "inst") {
+      if (top) return soft ? "кандидатом на верхнюю полку" : "верхней полкой";
+      return soft ? "кандидатом на нижнюю полку" : "нижней полкой";
+    }
     if (grammatical === "acc") {
       if (top) return soft ? "кандидата на верхнюю полку" : "верхнюю полку";
       return soft ? "кандидата на нижнюю полку" : "нижнюю полку";
@@ -4056,7 +4064,8 @@
     const oppositeMarks = curtain.icebergSuspect && curtain.absorption
       && ((iceDemand && absSupply) || (iceSupply && absDemand));
     if (oppositeMarks) {
-      parts.push("У цены одновременно видны " + holder.join(" и ") + ".");
+      parts.push("У цены одновременно видны " + holder.join(" и ")
+        + ". Эти отметки смотрят в разные стороны, поэтому одного держателя цены сейчас нет.");
     } else if (holder.length) {
       parts.push("Цену держит: " + holder.join("; ") + ".");
     } else {
@@ -4125,6 +4134,46 @@
       + ".";
   }
 
+  function consistentImpulseText(impulse, text) {
+    let out = String(text || "");
+    if (!impulse) return out;
+    const head = String(impulse.headline || impulse.title || "");
+    const down = /Шип\s*[−-]/.test(head) || (String(impulse.pattern || "").toUpperCase() === "SPIKE"
+      && String(impulse.direction || "").toUpperCase() === "DUMP");
+    const up = /Шип\s*\+/.test(head) || (String(impulse.pattern || "").toUpperCase() === "SPIKE"
+      && String(impulse.direction || "").toUpperCase() === "SPIKE" && Number(impulse.rangePoints) > 0);
+    if (down && out.indexOf("Шип вверх") >= 0) {
+      out = out.replace(/Шип вверх/g, "Шип вниз");
+    } else if (up && out.indexOf("Шип вниз") >= 0) {
+      out = out.replace(/Шип вниз/g, "Шип вверх");
+    }
+    return out;
+  }
+
+  function eventWhenRu(e) {
+    const title = String((e && e.title) || "");
+    if (/через\s+\d+\s+(день|дня|дней)/i.test(title)) return "";
+    if (!e || e.minutesTo == null || !isFinite(Number(e.minutesTo))) {
+      return ((e && e.date) || "") + " " + ((e && e.time) || "");
+    }
+    const mins = Math.round(Number(e.minutesTo));
+    const abs = Math.abs(mins);
+    let span;
+    if (abs >= 1440) {
+      const days = Math.round(abs / 1440);
+      const n10 = days % 10;
+      const n100 = days % 100;
+      const word = (n10 === 1 && n100 !== 11) ? "день"
+        : ((n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? "дня" : "дней");
+      span = days + " " + word;
+    } else if (abs >= 60) {
+      span = Math.round(abs / 60) + " ч";
+    } else {
+      span = abs + " мин";
+    }
+    return mins >= 0 ? ("через " + span) : (span + " назад");
+  }
+
   function clarityExpectLines(data, close, nearZone, esc) {
     const sit = (data && data.situation) || {};
     const st = (data && data.structure) || {};
@@ -4134,16 +4183,41 @@
     const bot = st.zoneBottom;
     const topNear = nearZone(top, close);
     const botNear = nearZone(bot, close);
+    const curtainNow = curtainBag(data) || {};
+    const iceSideNow = String(curtainNow.wallSide || "").toUpperCase();
+    const iceSupplyNow = !!curtainNow.icebergSuspect && (iceSideNow === "ASK" || iceSideNow === "SELL");
+    const iceDemandNow = !!curtainNow.icebergSuspect && (iceSideNow === "BID" || iceSideNow === "BUY");
+    const icePxNow = finitePrice(Number(curtainNow.wallPrice)) ? fmtPx(Number(curtainNow.wallPrice)) : "";
+    let leadsMerged = false;
     if (topNear && top) {
-      lines.push("У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
+      let line = "У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
         + ": либо отбой вниз (продажа от края), либо закрепление выше "
-        + fmtPx(top.high) + " — тогда этот уровень уже не держит.");
+        + fmtPx(top.high) + " — тогда этот уровень уже не держит.";
+      if (iceDemandNow && close != null && finitePrice(Number(curtainNow.wallPrice))) {
+        line = "У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
+          + " продажа от края ждёт закрытый отбой вниз. "
+          + (icePxNow ? ("У " + icePxNow + " ") : "")
+          + "айсберг-прокси со стороны спроса может удержать цену от снижения, пока объём пополняется. "
+          + "Закрепление выше " + fmtPx(top.high) + " означает, что этот уровень уже не держит.";
+        leadsMerged = true;
+      }
+      lines.push(line);
     } else if (botNear && bot) {
-      lines.push("У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
+      let line = "У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
         + ": либо отбой вверх (покупка от края), либо закрепление ниже "
-        + fmtPx(bot.low) + " — тогда этот уровень уже не держит.");
+        + fmtPx(bot.low) + " — тогда этот уровень уже не держит.";
+      if (iceSupplyNow && close != null && finitePrice(Number(curtainNow.wallPrice))) {
+        const wallAbove = Number(curtainNow.wallPrice) >= close - 0.005;
+        line = "У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
+          + " отбой вверх возможен, пока цена держится выше " + fmtPx(bot.low) + ". "
+          + (icePxNow ? ((wallAbove ? "Выше, у " : "Рядом, у ") + icePxNow + ", ") : (wallAbove ? "Выше " : "Рядом "))
+          + "стоит айсберг-прокси со стороны предложения: пока он пополняется, ход вверх может остановиться у него. "
+          + "Закрытие пятиминутки ниже " + fmtPx(bot.low) + " снимает опору этого уровня.";
+        leadsMerged = true;
+      }
+      lines.push(line);
     } else if (top || bot) {
-      let mid = "Между полками дня";
+      let mid = "Между уровнями дня";
       if (top && bot) mid += " (" + fmtPx(bot.high) + " … " + fmtPx(top.low) + ")";
       lines.push(mid + " — не середина как вход. Ждём подход к краю и закрытую свечу отбоя.");
     }
@@ -4156,7 +4230,9 @@
       lines.push("Час без ясного хода — приоритет отбоя у полок, не пробой «на эмоциях».");
     }
     const curtainEx = curtainBag(data);
-    if (curtainEx && curtainEx.leadsToRu) {
+    if (leadsMerged) {
+      // The shelf expectation above already includes this iceberg.
+    } else if (curtainEx && curtainEx.leadsToRu) {
       lines.push(String(curtainEx.leadsToRu).replace(/^К чему ведёт:\s*/i, ""));
     } else if (curtainEx && curtainEx.icebergSuspect) {
       lines.push("Пока айсберг/стена у уровня жива — не ломимся сквозь скрытый объём; ждём снятие или отбой с лентой.");
@@ -4179,12 +4255,8 @@
     const upcoming = (data.events || []).filter(isDeskEventUpcoming).slice(0, 1);
     if (upcoming.length) {
       const e = upcoming[0];
-      const when = (e.minutesTo != null && isFinite(Number(e.minutesTo)))
-        ? (Number(e.minutesTo) >= 0
-          ? ("через " + Math.round(Number(e.minutesTo)) + " мин")
-          : (Math.abs(Math.round(Number(e.minutesTo))) + " мин назад"))
-        : ((e.date || "") + " " + (e.time || ""));
-      lines.push("На горизонте: " + (e.title || "событие") + " (" + when + ")"
+      const when = eventWhenRu(e).trim();
+      lines.push("На горизонте: " + (e.title || "событие") + (when ? (" (" + when + ")") : "")
         + (e.inBlackout ? " — уже в blackout" : "") + ".");
     }
     return lines;
@@ -4263,9 +4335,7 @@
       html += "<p>Календарь: " + upcoming.map(function (e) {
         return "<strong>" + esc(e.title) + "</strong>"
           + (e.time ? (" " + esc(e.time)) : "")
-          + (e.minutesTo != null ? (" · " + (Number(e.minutesTo) >= 0
-            ? ("через " + Math.round(Number(e.minutesTo)) + " мин")
-            : (Math.abs(Math.round(Number(e.minutesTo))) + " мин назад"))) : "");
+          + (eventWhenRu(e).trim() ? (" · " + eventWhenRu(e).trim()) : "");
       }).join("; ") + ".</p>";
     } else if (!events.length) {
       html += "<p class='signal-brief-note'>Рядом нет EIA/API в горизонте desk — живой RSS сюда не подмешивается.</p>";
@@ -4324,7 +4394,7 @@
       if (px >= z.low && px <= z.high) {
         return "внутри " + pictureLevelName(z, isTop, "gen") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
       }
-      return "рядом с " + pictureLevelName(z, isTop, "gen") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
+      return "рядом с " + pictureLevelName(z, isTop, "inst") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
     };
 
     const sit = (data && data.situation) || {};
@@ -4359,7 +4429,7 @@
 
     if (impulse.active) {
       let imp = "<strong>" + esc(impulse.headline || impulse.title || "Импульс") + "</strong>";
-      if (impulse.body) imp += " — " + esc(String(impulse.body));
+      if (impulse.body) imp += " — " + esc(consistentImpulseText(impulse, impulse.body));
       if (impulse.cause === "CL_OVERNIGHT") imp += " <em>(связь с ночным CL)</em>";
       else if (impulse.cause === "ZONE_SWEEP") imp += " <em>(вынос зоны)</em>";
       else if (impulse.cause === "EVENT") imp += " <em>(событие)</em>";
@@ -4440,13 +4510,32 @@
 
     const cluster = sit.cluster || {};
     if (cluster.ru && !/очков нет|чек-лист/i.test(String(cluster.ru))) {
-      why += "<li>" + esc(String(cluster.ru)) + "</li>";
+      let clusterText = String(cluster.ru);
+      const clusterDelta = Number(cluster.delta);
+      const skewCluster = Number(sit.domSkew) || 0;
+      const clusterDiffers = isFinite(clusterDelta)
+        && ((skewCluster > 40 && clusterDelta < 0) || (skewCluster < -40 && clusterDelta > 0));
+      if (String(hunt.whale || "").toUpperCase() === "AGAINST") {
+        clusterText = clusterText
+          .replace(" — это может быть крупный игрок, но по одной сделке «кита» не объявляем.", ". Сама по себе одна сделка кита не определяет; отметка «Кит против» ниже смотрит на объём футпринта у полки.")
+          .replace("лента сетап не усиливает и не отменяет", "очки кластера сетап не усиливают");
+      }
+      if (clusterDiffers) {
+        clusterText += " Стакан показывает заявки, которые стоят в очереди, а дельта — уже прошедшие сделки; сейчас они смотрят в разные стороны.";
+      }
+      why += "<li>" + esc(clusterText) + "</li>";
     } else {
       const delta = Number(hunt.delta != null ? hunt.delta : cluster.delta);
       const large = Number(hunt.largePrintLots != null ? hunt.largePrintLots : cluster.largePrintLots);
       if (isFinite(delta) && Math.abs(delta) >= 20) {
+        const skewNow = Number(sit.domSkew) || 0;
+        const bookAndTapeDiffer = (skewNow > 40 && delta < 0) || (skewNow < -40 && delta > 0);
         why += "<li>Дельта у полки: <strong>" + (delta > 0 ? "+" : "") + Math.round(delta)
-          + "</strong> — агрессор " + (delta > 0 ? "покупатель" : "продавец") + ".</li>";
+          + "</strong> — агрессор " + (delta > 0 ? "покупатель" : "продавец") + "."
+          + (bookAndTapeDiffer
+            ? " Стакан показывает заявки, которые стоят в очереди, а дельта — уже прошедшие сделки; сейчас они смотрят в разные стороны."
+            : "")
+          + "</li>";
       }
       if (isFinite(large) && large > 0) {
         why += "<li>Крупные принты у полки: ~" + Math.round(large) + " лот.</li>";
@@ -4467,16 +4556,32 @@
     }
     const crowd = String(hunt.crowd || "").toUpperCase();
     if (crowd === "AGAINST") {
-      why += "<li><strong>Толпа в стакане против</strong> отскока — вход от полки сейчас слабее.</li>";
+      const skewCrowd = Number(sit.domSkew) || 0;
+      const setupBuy = hunt.buy !== false;
+      const top5With = setupBuy ? skewCrowd > 40 : skewCrowd < -40;
+      why += "<li><strong>Толпа в стакане против</strong> отскока — вход от полки сейчас слабее."
+        + (top5With
+          ? " На ближних пяти уровнях стакана перевес на стороне отскока: эти две строки считают разные участки стакана."
+          : "")
+        + "</li>";
     } else if (crowd === "WITH") {
-      why += "<li><strong>Толпа в стакане с нами</strong> — перевес лотов на стороне отскока.</li>";
+      const skewCrowd = Number(sit.domSkew) || 0;
+      const setupBuy = hunt.buy !== false;
+      const top5Against = setupBuy ? skewCrowd < -40 : skewCrowd > 40;
+      const top5With = setupBuy ? skewCrowd > 40 : skewCrowd < -40;
+      why += "<li><strong>Толпа в стакане с нами</strong> — в полосе у зоны перевес лотов на стороне отскока."
+        + (top5Against
+          ? " На ближних пяти уровнях стакана перевес на другой стороне: эти две строки считают разные участки стакана."
+          : (top5With ? "" : ""))
+        + "</li>";
     }
 
     microVisionPhrases(data).forEach(function (line) {
       // avoid duplicating lead/spoof if already covered
       const u = String(line || "").toLowerCase();
       if (hunt.spoofPull && /снял|спуф|стен/.test(u)) return;
-      if (whale === "AGAINST" && /кит|крупный объём/.test(u)) return;
+      if (whale === "AGAINST" && /кит|крупный объём|явной ловушки/.test(u)) return;
+      if (crowd === "AGAINST" && /явной ловушки/.test(u)) return;
       why += "<li>" + esc(line) + "</li>";
     });
 
@@ -4515,9 +4620,11 @@
     if (hasDf) {
       const frame = data.decisionFrame;
       const badge = dfBadge(frame);
-      const detail = (window.TrinityDecisionFrame && TrinityDecisionFrame.robotDetailText)
+      const detail = cleanHuntReason(((window.TrinityDecisionFrame && TrinityDecisionFrame.robotDetailText)
         ? TrinityDecisionFrame.robotDetailText(frame)
-        : humanizeFrameSummary(frame.summary);
+        : humanizeFrameSummary(frame.summary))
+        .replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "")
+        .replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, ""));
       expect += "<p class='signal-analytics-robot-echo'>На этом же срезе <strong>робот: "
         + esc(badge.label || "—") + "</strong>"
         + (detail ? (" — " + esc(detail)) : "")
@@ -4808,7 +4915,7 @@
     el.hidden = false;
     el.classList.toggle("is-spike", impulse.direction === "SPIKE" || impulse.pattern === "ROCKET");
     el.innerHTML = "<strong>" + escHtml(impulse.headline) + "</strong>"
-      + escHtml(impulse.body || "")
+      + escHtml(consistentImpulseText(impulse, impulse.body || ""))
       + (impulse.wait ? ("<em>" + escHtml(impulse.wait) + "</em>") : "");
   }
   function refreshImpulseUi(candles) {

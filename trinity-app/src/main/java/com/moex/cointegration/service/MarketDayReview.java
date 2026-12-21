@@ -49,7 +49,28 @@ public final class MarketDayReview {
         if (today.isEmpty()) {
             today = LocalDate.now().toString();
         }
-        String day = previousDay(today, readings);
+        String latestDay = previousDay(today, readings);
+        String day = latestDay;
+        // Prefer the latest earlier day whose recorded reading refers to the level beside the price.
+        java.util.TreeSet<String> days = new java.util.TreeSet<>(Comparator.reverseOrder());
+        if (readings != null) {
+            for (Reading r : readings) {
+                if (r == null || weekendOnly(r.why())) {
+                    continue;
+                }
+                String d = dayOf(r.barTime());
+                if (!d.isEmpty() && d.compareTo(today) < 0) {
+                    days.add(d);
+                }
+            }
+        }
+        for (String candidate : days) {
+            if (hasMatchingReading(candidate, readings)) {
+                day = candidate;
+                break;
+            }
+        }
+        boolean skippedLater = !day.equals(latestDay) && !latestDay.isEmpty();
         if (day.isEmpty()) {
             out.put("day", "");
             out.put("lead", "За прошлый торговый день нет записанного чтения у полки.");
@@ -66,6 +87,9 @@ public final class MarketDayReview {
                 continue;
             }
             if (!"TOP".equals(r.shelf()) && !"BOT".equals(r.shelf())) {
+                continue;
+            }
+            if (refersToOtherLevel(r)) {
                 continue;
             }
             dayRows.add(r);
@@ -120,8 +144,10 @@ public final class MarketDayReview {
             rows.add(row);
         }
 
-        String lead = "Прошлый торговый день, " + dayRu(day) + ". Подходов к уровням дня: "
-                + episodes.size() + ".";
+        String lead = (skippedLater
+                ? "Разбор " + dayRu(day) + ": это последний день, где запись стола относилась к уровню рядом с ценой. "
+                : "Прошлый торговый день, " + dayRu(day) + ". ")
+                + "Подходов к уровням дня: " + episodes.size() + ".";
         if (!tally.isEmpty()) {
             List<String> bits = new ArrayList<>();
             tally.forEach((k, v) -> bits.add(k + " — " + v));
@@ -158,6 +184,46 @@ public final class MarketDayReview {
             }
         }
         return best;
+    }
+
+    static boolean refersToOtherLevel(Reading r) {
+        if (r == null) {
+            return false;
+        }
+        String why = r.why() == null ? "" : r.why().toUpperCase(Locale.ROOT);
+        String nearest = "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:NEAREST|FOCUS|LEVEL)\\s+(TREND_HI|TREND_LO|TOP|BOT)\\b").matcher(why);
+        if (m.find()) {
+            nearest = m.group(1);
+        }
+        boolean refersBottom = "TREND_LO".equals(nearest) || "BOT".equals(nearest)
+                || (nearest.isEmpty() && why.contains("PRICE ABOVE BOT"));
+        boolean refersTop = "TREND_HI".equals(nearest) || "TOP".equals(nearest)
+                || (nearest.isEmpty() && why.contains("PRICE BELOW TOP"));
+        return ("TOP".equals(r.shelf()) && refersBottom) || ("BOT".equals(r.shelf()) && refersTop);
+    }
+
+    private static boolean hasMatchingReading(String day, List<Reading> readings) {
+        if (readings == null) {
+            return false;
+        }
+        for (Reading r : readings) {
+            if (r == null || !day.equals(dayOf(r.barTime())) || weekendOnly(r.why())) {
+                continue;
+            }
+            if (!"TOP".equals(r.shelf()) && !"BOT".equals(r.shelf())) {
+                continue;
+            }
+            String hm = r.barTime().length() >= 16 ? r.barTime().substring(11, 16) : "";
+            String why = r.why() == null ? "" : r.why().toUpperCase(Locale.ROOT);
+            if (hm.compareTo("10:20") < 0 || why.contains("SESSION EDGE")) {
+                continue;
+            }
+            if (!refersToOtherLevel(r)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static String readingText(Reading r) {

@@ -537,6 +537,10 @@
           maybeShowAuthGate();
         });
       }
+    } else if (deskSessionReady()) {
+      // The desk is already open with its own session. Asking for a cabinet login here contradicts that.
+      bar.hidden = true;
+      bar.innerHTML = "";
     } else {
       bar.className = "auth-session-bar need";
       bar.innerHTML =
