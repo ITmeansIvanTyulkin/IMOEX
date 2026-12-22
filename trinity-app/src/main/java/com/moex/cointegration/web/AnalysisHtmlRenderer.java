@@ -109,7 +109,7 @@ public class AnalysisHtmlRenderer {
                 document.documentElement.style.colorScheme = dark ? "dark" : "light";
               })();
               </script>
-              <link rel="stylesheet" href="/css/operator.css?v=20261221-clear8">
+              <link rel="stylesheet" href="/css/operator.css?v=20261222-update1">
               <script>
               (function () {
                 var E = "trinity.desk.entered";
@@ -233,6 +233,7 @@ public class AnalysisHtmlRenderer {
               </main>
               <script src="/js/operator.js?v=20261221-consistent1"></script>
               <script src="/js/trinity-status-plaques.js?v=20261222-parity1"></script>
+              <script src="/js/trinity-desktop-update.js?v=20261222-update2"></script>
             </body>
             </html>
             """;

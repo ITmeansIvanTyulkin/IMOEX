@@ -1151,6 +1151,82 @@ body.trinity-gate-lock .auth-session-bar {
   }
 }
 
+.trinity-update-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(8, 14, 18, 0.46);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.trinity-update-card {
+  width: min(28rem, 100%);
+  max-height: calc(100vh - 2.5rem);
+  overflow: auto;
+  padding: 1.6rem 1.6rem 1.35rem;
+  border-radius: 22px;
+  background: var(--surface, #fff);
+  color: var(--ink, #152028);
+  border: 1px solid var(--line, rgba(21, 32, 40, 0.12));
+  box-shadow: 0 28px 72px rgba(8, 14, 18, 0.34);
+}
+
+.trinity-update-kicker {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.trinity-update-title {
+  margin: 0 0 0.7rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  color: var(--navy, inherit);
+}
+
+.trinity-update-copy,
+.trinity-update-status {
+  margin: 0.45rem 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.trinity-update-notes {
+  margin: 0.35rem 0 0.6rem;
+  padding-left: 1.15rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.trinity-update-safe {
+  opacity: 0.82;
+}
+
+.trinity-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 1.1rem;
+}
+
+html[data-theme-resolved="dark"] .trinity-update-card {
+  background: #121a20;
+  color: #e6edf2;
+  border-color: rgba(230, 237, 242, 0.14);
+}
+
+html[data-theme-resolved="dark"] .trinity-update-title {
+  color: #f2f6f8;
+}
+
 @keyframes trinity-gate-fade {
   to { opacity: 0; }
 }

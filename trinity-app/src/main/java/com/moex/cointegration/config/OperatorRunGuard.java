@@ -48,6 +48,16 @@ public class OperatorRunGuard {
             return;
         }
 
+        boolean desktop = "true".equalsIgnoreCase(environment.getProperty("trinity.desktop.enabled", "false"));
+        String address = environment.getProperty("server.address", "127.0.0.1");
+        boolean loopback = "127.0.0.1".equals(address) || "localhost".equals(address) || "::1".equals(address);
+        if (desktop && loopback) {
+            // Installed desktop application listens only on this computer.
+            // Entry to the desk stays behind the cabinet login; a developer unlock file is not shipped.
+            log.info("Operator run guard OK (installed desktop application on 127.0.0.1).");
+            return;
+        }
+
         String unlock = runGuard.unlock() == null ? "" : runGuard.unlock().trim();
         if (unlock.isEmpty() || unlock.startsWith("paste-") || "REPLACE_ME".equalsIgnoreCase(unlock)) {
             throw new IllegalStateException("""

@@ -515,6 +515,13 @@ trinity:
   name: TRINITY Multi-Strategy Arbitrage
   version: 1.0.0
   slogan: "Three Strategies. One Mission."
+  desktop:
+    # Enabled by the installed desktop launcher on macOS and Windows.
+    enabled: ${TRINITY_DESKTOP_ENABLED:false}
+    # Signed release manifest. Empty means no update check and no update window.
+    update-url: ${TRINITY_DESKTOP_UPDATE_URL:}
+    install-root: ${TRINITY_DESKTOP_INSTALL_ROOT:}
+    data-dir: ${TRINITY_DESKTOP_DATA_DIR:}
   strategies:
     - trend
     - calendar
