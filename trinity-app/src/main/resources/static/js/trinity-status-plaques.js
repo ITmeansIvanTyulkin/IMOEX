@@ -155,6 +155,33 @@
       "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
     s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
       "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/(?:§\d+\s*)?zero point\s+([\d.,]+)\s+not broken by current trend\s*[—-]\s*no trade\.?/gi,
+      "нулевая точка тренда $1 ещё не пробита — нового входа нет");
+    s = s.replace(/§\d+\s*TOP\+BOT monitor\s*[—-]\s*nearest\s+(TREND_HI|TREND_LO|TOP|BOT)\s+([\d.,]+)\s*[–-]\s*([\d.,]+)\s*[—-]\s*waiting:?\s*/gi,
+      function (m, side, lo, hi) {
+        return "Следим за " + (/HI|TOP/i.test(side) ? "верхней" : "нижней") + " полкой " + lo + "–" + hi + ": ";
+      });
+    s = s.replace(/TOP bounce:\s*waiting closed rejection candle in zone/gi,
+      "у верхней полки ждём закрытую свечу отбоя");
+    s = s.replace(/BOT bounce:\s*waiting closed rejection candle in zone/gi,
+      "у нижней полки ждём закрытую свечу отбоя");
+    s = s.replace(/price below TOP\s*[—-]\s*waiting return to shelf/gi,
+      "цена ниже верхней полки, ждём возвращения к полке");
+    s = s.replace(/price above BOT\s*[—-]\s*waiting return to shelf/gi,
+      "цена выше нижней полки, ждём возвращения к полке");
+    s = s.replace(/§\d+\s*RANGE:\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, b, sl, n) {
+        return "диапазон: покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = s.replace(/TOP shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине верхней полки, подтверждения отбоя пока нет");
+    s = s.replace(/BOT shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине нижней полки, подтверждения отбоя пока нет");
+    s = s.replace(/§\d+\s*TREND_(UP|DOWN):\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, dir, b, sl, n) {
+        return "тренд " + (/up/i.test(dir) ? "вверх" : "вниз") + ": покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = s.replace(/BE_STOP/g, "стоп в безубытке");
     s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
       function (m, sd, sh) {
         return "Прежняя заявка на " + (/buy/i.test(sd) ? "покупку" : "продажу")

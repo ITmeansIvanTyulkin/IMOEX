@@ -232,7 +232,7 @@ public class AnalysisHtmlRenderer {
                 <p class="footnote">TRINITY — аналитика и поддержка решений. Не индивидуальная инвестиционная рекомендация. Результат в отчёте — исследовательская метрика (количество × цена, это не брокерский отчёт). Проприетарное ПО · регистрация в Роспатенте · см. LICENSE.</p>
               </main>
               <script src="/js/operator.js?v=20261221-consistent1"></script>
-              <script src="/js/trinity-status-plaques.js?v=20261221-clear8"></script>
+              <script src="/js/trinity-status-plaques.js?v=20261222-parity1"></script>
             </body>
             </html>
             """;

@@ -1348,11 +1348,6 @@
     const meta = $("signal-book-session-meta");
     const head = list && list.previousElementSibling;
     if (!list) return;
-    if (!isRangeDesk()) {
-      list.hidden = true;
-      if (head) head.hidden = true;
-      return;
-    }
     list.hidden = false;
     if (head) head.hidden = false;
     bindBookSessionUi();
@@ -1395,10 +1390,6 @@
   async function loadBookSession(force) {
     const list = $("signal-book-session");
     if (!list || bookSessionInFlight) return;
-    if (!isRangeDesk()) {
-      hideBookSession();
-      return;
-    }
     const query = deskInstrumentQuery();
     if (!force && query === bookSessionQuery && Date.now() - bookSessionAt < 25000) return;
     bookSessionInFlight = true;
@@ -2114,7 +2105,8 @@
 
   function curtainHistKey(inst) {
     const id = String(inst || lastDeskInstrument || "BR").trim().toUpperCase() || "BR";
-    return "trinity.curtain.history." + id;
+    const scope = deskScope() === "positional" ? ".positional" : "";
+    return "trinity.curtain.history." + id + scope;
   }
 
   function loadCurtainHistory(inst) {
@@ -2853,7 +2845,8 @@
 
   function proxyStoreKey(inst) {
     const id = String(inst || lastDeskInstrument || "BR").trim().toUpperCase() || "BR";
-    return "trinity.curtain.proxy." + id;
+    const scope = deskScope() === "positional" ? ".positional" : "";
+    return "trinity.curtain.proxy." + id + scope;
   }
 
   function loadProxyMarks(inst) {
@@ -2937,11 +2930,6 @@
   function paintCurtainQuality(data) {
     const el = $("signal-curtain-quality");
     if (!el) return;
-    if (!isRangeDesk()) {
-      el.hidden = true;
-      el.textContent = "";
-      return;
-    }
     const inst = String((data && data.instrument) || lastDeskInstrument || "").trim().toUpperCase();
     const marks = proxyMarksForQuality(inst);
     if (!marks.length) {
@@ -2967,7 +2955,8 @@
     const text = [line("Айсберг", tally.iceberg), line("Поглощение", tally.absorb)].filter(Boolean).join(". ");
     el.hidden = !text;
     el.textContent = text
-      ? ("Прокси за сессию, через 6 свечей. " + text + ". Это проверка чтения, не сигнал робота.")
+      ? ("Прокси за сессию, через 6 " + (deskScope() === "positional" ? "часовых свечей" : "свечей")
+        + ". " + text + ". Это проверка чтения, не сигнал робота.")
       : "";
   }
 
@@ -2989,6 +2978,18 @@
     } else if (sit.dayMovePoints != null && isFinite(Number(sit.dayMovePoints))) {
       const dm = Number(sit.dayMovePoints);
       lead = "День " + (dm >= 0 ? "+" : "") + dm + "п от открытия сессии";
+    }
+    if (deskScope() === "positional") {
+      const bars = deskBars(data);
+      const last = bars.length ? bars[bars.length - 1] : null;
+      const close = last && typeof last.close === "number" ? last.close : null;
+      const sitPos = (data && data.situation) || {};
+      const stPos = (data && data.structure) || {};
+      lead = positionalMarketLead(data, close, bars, sitPos.htf || stPos.htf || "?");
+      hero.classList.remove("is-entry-open");
+      hero.innerHTML = "<span class=\"signal-brief-hero-lead\">" + escHtml(lead) + "</span>";
+      hero.hidden = !lead;
+      return;
     }
     if (isRangeDesk()) {
       const picture = buildMarketPicture(data);
@@ -4190,6 +4191,8 @@
       }
     }
 
+    html += buildMarketMemorySection(data, esc) + buildDayReviewSection(data, esc);
+
     html += "<section class='signal-analytics-sec signal-brief-dense' data-sec='fa'>"
       + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Фундамент</p>";
     html += contractExpiryBriefHtml(sit, esc);
@@ -5086,11 +5089,14 @@
   }
 
   function buildMarketMemorySection(data, esc) {
-    if (!isRangeDesk()) return "";
     let html = "<section class='signal-analytics-sec signal-memory' data-sec='memory'>"
       + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Память рынка</p>";
     if (!marketMemoryMatches(data)) {
-      html += "<p class='signal-analytics-lead'>Считаем прошлые случаи по этой полке…</p></section>";
+      html += "<p class='signal-analytics-lead'>"
+        + (deskScope() === "positional"
+          ? "Считаем прошлые случаи позиционной истории этого инструмента…"
+          : "Считаем прошлые случаи по этой полке…")
+        + "</p></section>";
       return html;
     }
     const mem = marketMemory;
@@ -5102,6 +5108,30 @@
       return html;
     }
     const n = Number(mem.n) || 0;
+    if (mem.positional) {
+      html += "<p class='signal-analytics-lead'>" + esc(String(mem.leadRu || "")) + "</p>";
+      if (mem.verdictRu && !(mem.even && n > 0)) {
+        html += "<p class='signal-analytics-lead signal-memory-verdict'>" + esc(String(mem.verdictRu)) + "</p>";
+      }
+      html += "<ul class='signal-brief-list'>";
+      html += "<li>" + esc(mem.note || "Счёт прошлых случаев. Это не прогноз и не сигнал робота.") + "</li>";
+      if (mem.weak && n > 0) {
+        html += "<li>Случаев мало — смотрите каждый отдельно и не считайте долю.</li>";
+      }
+      const posOutcomes = mem.outcomes && typeof mem.outcomes === "object" ? mem.outcomes : {};
+      const posKeys = Object.keys(posOutcomes);
+      if (n > 0 && posKeys.length) {
+        html += "<li>Через " + (mem.horizonBars || 8) + " часовых свечей: "
+          + esc(posKeys.map(function (k) { return k + " — " + posOutcomes[k]; }).join("; ")) + ".</li>";
+      }
+      if (mem.contextRu) {
+        html += "<li>" + esc(String(mem.contextRu)) + "</li>";
+      }
+      html += "</ul>";
+      html += memoryCasesHtml(mem, esc);
+      html += "</section>";
+      return html;
+    }
     const shelf = mem.shelfRu || "полка";
     const where = shelf === "верхняя полка" ? "верхнего уровня"
       : (shelf === "нижняя полка" ? "нижнего уровня"
@@ -5121,8 +5151,12 @@
     if (shelf === "между полками") {
       placeLead = "Цена между уровнями" + (distanceRu ? ", " + distanceRu.replace(/^цена\s+/, "") : "") + ".";
     } else if (outsideBand) {
-      placeLead = "Цена рядом с " + (shelf === "верхняя полка" ? "верхним уровнем" : "нижним уровнем")
-        + ", " + distanceRu.replace(/^цена\s+/, "") + ".";
+      const far = /дальше\s+(\d+)/.exec(distanceRu);
+      const farPts = far ? Number(far[1]) : 0;
+      const levelName = shelf === "верхняя полка" ? "верхнего уровня" : "нижнего уровня";
+      placeLead = (farPts > 10 ? "Цена относительно " : "Цена рядом с ")
+        + levelName.replace("уровня", "уровнем")
+        + ": " + distanceRu.replace(/^цена\s+/, "") + ".";
     } else {
       placeLead = "Цена у " + where + (distanceRu === "цена внутри полосы" ? ", внутри полосы" : "") + ".";
     }
@@ -5155,6 +5189,13 @@
       html += "<li>" + esc(String(mem.contextRu)) + "</li>";
     }
     html += "</ul>";
+    html += memoryCasesHtml(mem, esc);
+    html += "</section>";
+    return html;
+  }
+
+  function memoryCasesHtml(mem, esc) {
+    let html = "";
     const cases = Array.isArray(mem.cases) ? mem.cases : [];
     if (cases.length) {
       html += "<div class='signal-memory-cases'>";
@@ -5176,12 +5217,10 @@
       html += "</div>";
       html += "<p class='signal-brief-note' id='signal-memory-seek-note'>Случай открывает свечу, если она есть на текущем графике.</p>";
     }
-    html += "</section>";
     return html;
   }
 
   function buildDayReviewSection(data, esc) {
-    if (!isRangeDesk()) return "";
     let html = "<section class='signal-analytics-sec signal-day-review' data-sec='day-review'>"
       + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Разбор прошлого торгового дня</p>";
     if (!marketMemoryMatches(data)) {
@@ -5232,7 +5271,7 @@
       let onChart = false;
       if (sec != null && times.length && (!inst || !cur || inst === cur)) {
         const near = nearestBarTime(sec);
-        onChart = Math.abs(near - sec) <= 180;
+        onChart = Math.abs(near - sec) <= (deskScope() === "positional" ? 1800 : 180);
       }
       if (!onChart) {
         if (note) note.textContent = "Эта свеча не на открытом графике: другой день или контракт.";
@@ -5286,7 +5325,7 @@
   }
 
   async function loadMarketMemory(data) {
-    if (!isRangeDesk() || !data) return;
+    if (!data) return;
     bindMarketMemoryClicks();
     if (restoreStoredMemory(data)) repaintBriefFromMemory();
     const key = marketMemoryStamp(data);
@@ -5503,6 +5542,32 @@
       "В истории есть похожий убыточный случай — ");
     s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
       "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/(?:§\d+\s*)?zero point\s+([\d.,]+)\s+not broken by current trend\s*[—-]\s*no trade\.?/gi,
+      "нулевая точка тренда $1 ещё не пробита — нового входа нет");
+    s = s.replace(/§\d+\s*TOP\+BOT monitor\s*[—-]\s*nearest\s+(TREND_HI|TREND_LO|TOP|BOT)\s+([\d.,]+)\s*[–-]\s*([\d.,]+)\s*[—-]\s*waiting:?\s*/gi,
+      function (m, side, lo, hi) {
+        return "Следим за " + (/HI|TOP/i.test(side) ? "верхней" : "нижней") + " полкой " + lo + "–" + hi + ": ";
+      });
+    s = s.replace(/TOP bounce:\s*waiting closed rejection candle in zone/gi,
+      "у верхней полки ждём закрытую свечу отбоя");
+    s = s.replace(/BOT bounce:\s*waiting closed rejection candle in zone/gi,
+      "у нижней полки ждём закрытую свечу отбоя");
+    s = s.replace(/price below TOP\s*[—-]\s*waiting return to shelf/gi,
+      "цена ниже верхней полки, ждём возвращения к полке");
+    s = s.replace(/price above BOT\s*[—-]\s*waiting return to shelf/gi,
+      "цена выше нижней полки, ждём возвращения к полке");
+    s = s.replace(/§\d+\s*RANGE:\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, b, sl, n) {
+        return "диапазон: покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = s.replace(/TOP shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине верхней полки, подтверждения отбоя пока нет");
+    s = s.replace(/BOT shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине нижней полки, подтверждения отбоя пока нет");
+    s = s.replace(/§\d+\s*TREND_(UP|DOWN):\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, dir, b, sl, n) {
+        return "тренд " + (/up/i.test(dir) ? "вверх" : "вниз") + ": покупок " + b + ", продаж " + sl + " из " + n;
+      });
     s = translateStaleShelfReason(s);
     s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
     s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");

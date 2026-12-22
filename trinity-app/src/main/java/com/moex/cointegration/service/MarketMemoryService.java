@@ -54,6 +54,7 @@ public class MarketMemoryService {
         refreshPool.execute(() -> {
             laneData("exclusive-m5", false);
             laneData("retail-brm-m5", true);
+            positionalCases();
         });
     }
 
@@ -207,10 +208,8 @@ public class MarketMemoryService {
         String scope = str(desk.get("deskScope"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("deskScope", scope);
-        if ("positional".equals(scope)) {
-            out.put("shown", false);
-            out.put("note", "Память рынка для позиционной полки не считается.");
-            return out;
+        if ("positional".equals(scope) || "positional-volume-h1".equals(pb)) {
+            return positionalMemory(desk, out);
         }
         String lane = "brm".equals(scope) || "retail-brm-m5".equals(pb) ? "retail-brm-m5" : "exclusive-m5";
         boolean mini = "retail-brm-m5".equals(lane);
@@ -246,6 +245,155 @@ public class MarketMemoryService {
             out.put("contextRu", "Сейчас на полке видно поглощение. В поиск аналогов оно не входит: в старой истории этой метки нет.");
         }
         out.put("dayReview", MarketDayReview.build(barTime, laneData.readings()));
+        return out;
+    }
+
+    private final Map<String, List<PositionalMarketMemory.Case>> positionalCache = new ConcurrentHashMap<>();
+    private volatile String positionalStamp = "";
+
+    private List<PositionalMarketMemory.Case> positionalCases() {
+        Path dir = corpusDir.resolve("positional-h1");
+        String current = stamp(dir);
+        List<PositionalMarketMemory.Case> cached = positionalCache.get("positional-h1");
+        if (cached != null && current.equals(positionalStamp)) {
+            return cached;
+        }
+        if (cached != null) {
+            if (refreshing.add("positional-h1")) {
+                refreshPool.execute(() -> {
+                    try {
+                        positionalCache.put("positional-h1", readPositional(dir));
+                        positionalStamp = current;
+                    } finally {
+                        refreshing.remove("positional-h1");
+                    }
+                });
+            }
+            return cached;
+        }
+        synchronized (positionalCache) {
+            cached = positionalCache.get("positional-h1");
+            if (cached != null) {
+                return cached;
+            }
+            List<PositionalMarketMemory.Case> built = readPositional(dir);
+            positionalCache.put("positional-h1", built);
+            positionalStamp = current;
+            return built;
+        }
+    }
+
+    private List<PositionalMarketMemory.Case> readPositional(Path dir) {
+        Map<String, JsonNode> outcomes = new LinkedHashMap<>();
+        Map<String, JsonNode> plans = new LinkedHashMap<>();
+        if (Files.isDirectory(dir)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "events-*.jsonl")) {
+                for (Path file : stream) {
+                    if (file.getFileName().toString().contains("(")) {
+                        continue;
+                    }
+                    try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            if (line.isBlank()) {
+                                continue;
+                            }
+                            JsonNode n;
+                            try {
+                                n = mapper.readTree(line);
+                            } catch (Exception ex) {
+                                continue;
+                            }
+                            String kind = n.path("kind").asText("");
+                            String id = idOf(n);
+                            if ("OUTCOME".equals(kind)) {
+                                outcomes.put(id, n.path("payload"));
+                            } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
+                                JsonNode prev = plans.get(id);
+                                if (prev == null || "PLAN_PROPOSED".equals(kind)) {
+                                    plans.put(id, n);
+                                }
+                            }
+                        }
+                    } catch (Exception ex) {
+                        log.warn("positional memory read {}: {}", file, ex.toString());
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("positional memory read {}: {}", dir, ex.toString());
+            }
+        }
+        List<PositionalMarketMemory.Case> cases = new ArrayList<>();
+        for (Map.Entry<String, JsonNode> e : plans.entrySet()) {
+            PositionalMarketMemory.Case c = PositionalMarketMemory.toCase(e.getValue(), outcomes.get(e.getKey()));
+            if (c != null) {
+                cases.add(c);
+            }
+        }
+        return List.copyOf(cases);
+    }
+
+    private Map<String, Object> positionalMemory(Map<String, Object> desk, Map<String, Object> out) {
+        Map<String, Object> structure = map(desk.get("structure"));
+        Map<String, Object> situation = map(desk.get("situation"));
+        String htf = str(situation.get("htf"));
+        if (htf.isBlank()) {
+            htf = str(structure.get("htf"));
+        }
+        Double lo = null;
+        Double hi = null;
+        Object levels = structure.get("checklistLevels");
+        if (levels instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> level && "ENTRY_ZONE".equals(str(level.get("role")))) {
+                    lo = num(level.get("rangeLow"));
+                    hi = num(level.get("rangeHigh"));
+                    break;
+                }
+            }
+        }
+        if (lo == null) {
+            Map<String, Object> zone = map(structure.get("zoneTop"));
+            if (zone.isEmpty()) {
+                zone = map(structure.get("zoneBottom"));
+            }
+            lo = num(zone.get("low"));
+            hi = num(zone.get("high"));
+        }
+        if (lo != null && !Double.isFinite(lo)) lo = null;
+        if (hi != null && !Double.isFinite(hi)) hi = null;
+
+        double close = Double.NaN;
+        String barTime = "";
+        Object bars = desk.get("barsH1");
+        if (!(bars instanceof List<?> list) || list.isEmpty()) {
+            bars = desk.get("bars");
+        }
+        if (bars instanceof List<?> list && !list.isEmpty() && list.get(list.size() - 1) instanceof Map<?, ?> last) {
+            Double c = num(last.get("close"));
+            if (c != null) {
+                close = c;
+            }
+            if (last.get("time") != null) {
+                barTime = String.valueOf(last.get("time"));
+            }
+        }
+        List<PositionalMarketMemory.Case> cases = positionalCases();
+        Map<String, Object> found = PositionalMarketMemory.memory(
+                str(desk.get("instrument")), close, htf, lo, hi, barTime, cases);
+        out.put("instrument", str(desk.get("instrument")));
+        out.put("playbookId", str(desk.get("playbookId")));
+        out.put("lane", "positional-h1");
+        out.put("close", close);
+        out.put("casesInLane", cases.size());
+        out.putAll(found);
+        Map<String, Object> curtain = map(desk.get("curtain"));
+        if (Boolean.TRUE.equals(curtain.get("icebergSuspect")) && curtain.get("wallPrice") != null) {
+            out.put("contextRu", "Сейчас айсберг-прокси у " + priceText(curtain.get("wallPrice"))
+                    + ". В поиск аналогов он не входит: в старой истории этой метки нет.");
+        } else if (Boolean.TRUE.equals(curtain.get("absorption"))) {
+            out.put("contextRu", "Сейчас видно поглощение. В поиск аналогов оно не входит: в старой истории этой метки нет.");
+        }
         return out;
     }
 
