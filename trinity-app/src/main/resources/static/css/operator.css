@@ -4287,6 +4287,22 @@ html[data-theme-resolved="dark"] .signal-desk.is-dense .signal-desk-read {
   font-size: 0.8rem;
   line-height: 1.35;
 }
+.signal-curtain-sides {
+  margin: 0 0 0.3rem !important;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ink, #1e2a32);
+}
+.signal-curtain-sides[hidden] {
+  display: none !important;
+}
+.signal-curtain-sides.is-conflict {
+  font-weight: 600;
+}
+/* On the ordinary chart the candles stay clear of cluster cells. Clusters remain available in the fullscreen chart. */
+.signal-chart-wrap:not(.is-chart-expanded) .charts-cluster-overlay {
+  display: none !important;
+}
 .signal-curtain-leads {
   margin: 0.35rem 0 0 !important;
   padding-top: 0.35rem;

@@ -5,8 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +19,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Trader-facing market memory from research-corpus.
@@ -29,10 +37,159 @@ public class MarketMemoryService {
     private final ObjectMapper mapper;
     private final Path corpusDir;
 
-    private volatile String cacheKey = "";
-    private volatile List<MarketMemoryIndex.Case> cacheCases = List.of();
-    private final Map<String, List<MarketDayReview.Reading>> reviewCache = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<String, String> reviewStamp = new java.util.concurrent.ConcurrentHashMap<>();
+    /** One parsed copy of each history lane: analog cases and previous-day readings from the same pass. */
+    private record LaneData(String stamp, List<MarketMemoryIndex.Case> cases, List<MarketDayReview.Reading> readings) {
+    }
+
+    private final Map<String, LaneData> laneCache = new ConcurrentHashMap<>();
+    private final Set<String> refreshing = ConcurrentHashMap.newKeySet();
+    private final ExecutorService refreshPool = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "market-memory-refresh");
+        t.setDaemon(true);
+        return t;
+    });
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmMemory() {
+        refreshPool.execute(() -> {
+            laneData("exclusive-m5", false);
+            laneData("retail-brm-m5", true);
+        });
+    }
+
+    private LaneData laneData(String lane, boolean mini) {
+        Path dir = corpusDir.resolve(lane);
+        String current = stamp(dir);
+        LaneData cached = laneCache.get(lane);
+        if (cached != null) {
+            if (!current.equals(cached.stamp()) && refreshing.add(lane)) {
+                refreshPool.execute(() -> {
+                    try {
+                        laneCache.put(lane, readLaneData(dir, mini, current));
+                    } finally {
+                        refreshing.remove(lane);
+                    }
+                });
+            }
+            return cached;
+        }
+        synchronized (laneCache) {
+            cached = laneCache.get(lane);
+            if (cached != null) {
+                return cached;
+            }
+            LaneData built = readLaneData(dir, mini, current);
+            laneCache.put(lane, built);
+            return built;
+        }
+    }
+
+    private LaneData readLaneData(Path dir, boolean mini, String stamp) {
+        Map<String, JsonNode> outcomes = new LinkedHashMap<>();
+        Map<String, JsonNode> plans = new LinkedHashMap<>();
+        if (Files.isDirectory(dir)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "events-*.jsonl")) {
+                for (Path file : stream) {
+                    if (file.getFileName().toString().contains("(")) {
+                        continue;
+                    }
+                    try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            if (line.isBlank()) {
+                                continue;
+                            }
+                            JsonNode n;
+                            try {
+                                n = mapper.readTree(line);
+                            } catch (Exception ex) {
+                                continue;
+                            }
+                            String kind = n.path("kind").asText("");
+                            String id = idOf(n);
+                            if ("OUTCOME".equals(kind)) {
+                                outcomes.put(id, n.path("payload"));
+                            } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
+                                JsonNode prev = plans.get(id);
+                                if (prev == null || "PLAN_PROPOSED".equals(kind)) {
+                                    plans.put(id, n);
+                                }
+                            }
+                        }
+                    } catch (Exception ex) {
+                        log.warn("market memory read {}: {}", file, ex.toString());
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("market memory read {}: {}", dir, ex.toString());
+            }
+        }
+        List<MarketMemoryIndex.Case> cases = new ArrayList<>();
+        List<MarketDayReview.Reading> readings = new ArrayList<>();
+        for (Map.Entry<String, JsonNode> e : plans.entrySet()) {
+            JsonNode plan = e.getValue();
+            JsonNode outcome = outcomes.get(e.getKey());
+            MarketMemoryIndex.Case c = toCase(plan, outcome, mini);
+            if (c != null) {
+                cases.add(c);
+            }
+            MarketDayReview.Reading reading = toReading(plan, outcome, mini);
+            if (reading != null) {
+                readings.add(reading);
+            }
+        }
+        return new LaneData(stamp, List.copyOf(cases), List.copyOf(readings));
+    }
+
+    private static MarketDayReview.Reading toReading(JsonNode plan, JsonNode outcome, boolean mini) {
+        if (plan == null) {
+            return null;
+        }
+        String inst = plan.path("instrument").asText("");
+        if (!familyOk(inst, mini)) {
+            return null;
+        }
+        JsonNode payload = plan.path("payload");
+        double close = payload.path("bar").path("c").asDouble(Double.NaN);
+        if (!Double.isFinite(close) || close <= 0) {
+            return null;
+        }
+        JsonNode structure = payload.path("structure");
+        JsonNode topNode = structure.path("zoneTop");
+        JsonNode botNode = structure.path("zoneBottom");
+        MarketMemoryIndex.Zone top = zoneNode(topNode);
+        MarketMemoryIndex.Zone bot = zoneNode(botNode);
+        JsonNode label = plan.path("label");
+        String why = label.path("why").asText("");
+        if (why.isBlank()) {
+            why = payload.path("rationale").asText("");
+        }
+        Double after = null;
+        boolean complete = false;
+        if (outcome != null && outcome.path("complete").asBoolean(false)
+                && outcome.path("barsUsed").asInt(0) >= MarketMemoryIndex.HORIZON_BARS) {
+            double ret = outcome.path("fwdRet").path(String.valueOf(MarketMemoryIndex.HORIZON_BARS)).asDouble(Double.NaN);
+            if (Double.isFinite(ret)) {
+                after = close * (1.0 + ret);
+                complete = true;
+            }
+        }
+        return new MarketDayReview.Reading(
+                plan.path("barTime").asText(""),
+                inst,
+                close,
+                MarketMemoryIndex.shelfOf(close, top, bot),
+                top,
+                bot,
+                topNode.has("valid") && !topNode.path("valid").asBoolean(true),
+                botNode.has("valid") && !botNode.path("valid").asBoolean(true),
+                label.path("decision").asText(""),
+                label.path("side").asText(""),
+                why,
+                after,
+                complete
+        );
+    }
 
     public MarketMemoryService(
             TrendDeskService deskService,
@@ -57,7 +214,8 @@ public class MarketMemoryService {
         }
         String lane = "brm".equals(scope) || "retail-brm-m5".equals(pb) ? "retail-brm-m5" : "exclusive-m5";
         boolean mini = "retail-brm-m5".equals(lane);
-        List<MarketMemoryIndex.Case> cases = load(lane, mini);
+        LaneData laneData = laneData(lane, mini);
+        List<MarketMemoryIndex.Case> cases = laneData.cases();
 
         Map<String, Object> structure = map(desk.get("structure"));
         Map<String, Object> situation = map(desk.get("situation"));
@@ -87,109 +245,8 @@ public class MarketMemoryService {
         } else if (Boolean.TRUE.equals(curtain.get("absorption"))) {
             out.put("contextRu", "Сейчас на полке видно поглощение. В поиск аналогов оно не входит: в старой истории этой метки нет.");
         }
-        out.put("dayReview", MarketDayReview.build(barTime, loadReadings(lane, mini)));
+        out.put("dayReview", MarketDayReview.build(barTime, laneData.readings()));
         return out;
-    }
-
-    private List<MarketDayReview.Reading> loadReadings(String lane, boolean mini) {
-        Path dir = corpusDir.resolve(lane);
-        String current = stamp(dir);
-        if (current.equals(reviewStamp.get(lane)) && reviewCache.containsKey(lane)) {
-            return reviewCache.get(lane);
-        }
-        List<MarketDayReview.Reading> built = readReadings(dir, mini);
-        reviewCache.put(lane, built);
-        reviewStamp.put(lane, current);
-        return built;
-    }
-
-    private List<MarketDayReview.Reading> readReadings(Path dir, boolean mini) {
-        Map<String, JsonNode> outcomes = new LinkedHashMap<>();
-        Map<String, JsonNode> plans = new LinkedHashMap<>();
-        if (!Files.isDirectory(dir)) {
-            return List.of();
-        }
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "events-*.jsonl")) {
-            for (Path file : stream) {
-                if (file.getFileName().toString().contains("(")) {
-                    continue;
-                }
-                for (String line : Files.readAllLines(file)) {
-                    if (line == null || line.isBlank()) {
-                        continue;
-                    }
-                    JsonNode n;
-                    try {
-                        n = mapper.readTree(line);
-                    } catch (Exception ex) {
-                        continue;
-                    }
-                    String kind = n.path("kind").asText("");
-                    String id = idOf(n);
-                    if ("OUTCOME".equals(kind)) {
-                        outcomes.put(id, n.path("payload"));
-                    } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
-                        JsonNode prev = plans.get(id);
-                        if (prev == null || "PLAN_PROPOSED".equals(kind)) {
-                            plans.put(id, n);
-                        }
-                    }
-                }
-            }
-        } catch (Exception ex) {
-            log.warn("day review read {}: {}", dir, ex.toString());
-            return List.of();
-        }
-        List<MarketDayReview.Reading> out = new ArrayList<>();
-        for (Map.Entry<String, JsonNode> e : plans.entrySet()) {
-            JsonNode plan = e.getValue();
-            String inst = plan.path("instrument").asText("");
-            if (!familyOk(inst, mini)) {
-                continue;
-            }
-            JsonNode payload = plan.path("payload");
-            double close = payload.path("bar").path("c").asDouble(Double.NaN);
-            if (!Double.isFinite(close) || close <= 0) {
-                continue;
-            }
-            JsonNode structure = payload.path("structure");
-            JsonNode topNode = structure.path("zoneTop");
-            JsonNode botNode = structure.path("zoneBottom");
-            MarketMemoryIndex.Zone top = zoneNode(topNode);
-            MarketMemoryIndex.Zone bot = zoneNode(botNode);
-            JsonNode label = plan.path("label");
-            String why = label.path("why").asText("");
-            if (why.isBlank()) {
-                why = payload.path("rationale").asText("");
-            }
-            JsonNode outcome = outcomes.get(e.getKey());
-            Double after = null;
-            boolean complete = false;
-            if (outcome != null && outcome.path("complete").asBoolean(false)
-                    && outcome.path("barsUsed").asInt(0) >= MarketMemoryIndex.HORIZON_BARS) {
-                double ret = outcome.path("fwdRet").path(String.valueOf(MarketMemoryIndex.HORIZON_BARS)).asDouble(Double.NaN);
-                if (Double.isFinite(ret)) {
-                    after = close * (1.0 + ret);
-                    complete = true;
-                }
-            }
-            out.add(new MarketDayReview.Reading(
-                    plan.path("barTime").asText(""),
-                    inst,
-                    close,
-                    MarketMemoryIndex.shelfOf(close, top, bot),
-                    top,
-                    bot,
-                    topNode.has("valid") && !topNode.path("valid").asBoolean(true),
-                    botNode.has("valid") && !botNode.path("valid").asBoolean(true),
-                    label.path("decision").asText(""),
-                    label.path("side").asText(""),
-                    why,
-                    after,
-                    complete
-            ));
-        }
-        return List.copyOf(out);
     }
 
     private static String lastBarTime(Map<String, Object> desk) {
@@ -201,67 +258,6 @@ public class MarketMemoryService {
             }
         }
         return "";
-    }
-
-    private synchronized List<MarketMemoryIndex.Case> load(String lane, boolean mini) {
-        Path dir = corpusDir.resolve(lane);
-        String key = lane + "|" + stamp(dir);
-        if (key.equals(cacheKey)) {
-            return cacheCases;
-        }
-        List<MarketMemoryIndex.Case> built = readLane(dir, mini);
-        cacheKey = key;
-        cacheCases = built;
-        return built;
-    }
-
-    private List<MarketMemoryIndex.Case> readLane(Path dir, boolean mini) {
-        Map<String, JsonNode> outcomes = new LinkedHashMap<>();
-        Map<String, JsonNode> plans = new LinkedHashMap<>();
-        if (!Files.isDirectory(dir)) {
-            return List.of();
-        }
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "events-*.jsonl")) {
-            for (Path file : stream) {
-                String name = file.getFileName().toString();
-                if (name.contains("(")) {
-                    continue;
-                }
-                for (String line : Files.readAllLines(file)) {
-                    if (line == null || line.isBlank()) {
-                        continue;
-                    }
-                    JsonNode n;
-                    try {
-                        n = mapper.readTree(line);
-                    } catch (Exception ex) {
-                        continue;
-                    }
-                    String kind = n.path("kind").asText("");
-                    String id = idOf(n);
-                    if ("OUTCOME".equals(kind)) {
-                        outcomes.put(id, n.path("payload"));
-                    } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
-                        JsonNode prev = plans.get(id);
-                        if (prev == null || "PLAN_PROPOSED".equals(kind)) {
-                            plans.put(id, n);
-                        }
-                    }
-                }
-            }
-        } catch (Exception ex) {
-            log.warn("market memory read {}: {}", dir, ex.toString());
-            return List.of();
-        }
-        List<MarketMemoryIndex.Case> out = new ArrayList<>();
-        for (Map.Entry<String, JsonNode> e : plans.entrySet()) {
-            JsonNode plan = e.getValue();
-            MarketMemoryIndex.Case c = toCase(plan, outcomes.get(e.getKey()), mini);
-            if (c != null) {
-                out.add(c);
-            }
-        }
-        return List.copyOf(out);
     }
 
     private static MarketMemoryIndex.Case toCase(JsonNode plan, JsonNode outcome, boolean mini) {

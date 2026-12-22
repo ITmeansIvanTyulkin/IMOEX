@@ -2365,7 +2365,9 @@
   /** Top-2 fat footprint levels near the active shelf (whale dots). */
   function pickWhaleDots(data) {
     const band = shelfBandForMicro(data);
-    const fps = lastFootprint || [];
+    const fps = (data && Array.isArray(data.footprint) && data.footprint.length)
+      ? data.footprint
+      : (lastFootprint || []);
     if (!fps.length) return [];
     const pad = band ? Math.max((band.hi - band.lo) * 0.75, 0.05) : 0.25;
     const lo = band ? band.lo - pad : -Infinity;
@@ -2539,12 +2541,117 @@
       const sell = side === "SELL" || side === "ASK";
       let t = "КИТ " + Number(w.px).toFixed(2);
       if (isFinite(Number(w.lots))) t += " · " + Math.round(Number(w.lots)) + "л";
-      t += sell ? " · продажа" : " · покупка";
+      t += sell ? " · агрессивные продажи" : " · агрессивные покупки";
       items.push("<span class=\"signal-chart-mark is-whale " + (sell ? "is-sell" : "is-buy") + "\">"
         + escHtml(t) + "</span>");
     });
     box.innerHTML = items.join("");
     box.hidden = !items.length;
+  }
+
+  function sideDirection(side) {
+    const s = String(side || "").toUpperCase();
+    if (s === "BID" || s === "BUY") return "BUY";
+    if (s === "ASK" || s === "SELL") return "SELL";
+    return "";
+  }
+
+  /**
+   * One reading of the sides of iceberg, absorption and whale marks.
+   * Iceberg and absorption name the side of resting orders; a whale names
+   * the side of large trades that already happened.
+   */
+  function microSideAgreement(data) {
+    const curtain = curtainBag(data) || {};
+    const filters = loadCurtainFilters();
+    const items = [];
+    if (curtain.icebergSuspect && filters.iceberg) {
+      const dir = sideDirection(curtain.wallSide);
+      items.push({
+        kind: "iceberg",
+        dir: dir,
+        text: "айсберг"
+          + (finitePrice(Number(curtain.wallPrice)) ? (" у " + fmtPx(Number(curtain.wallPrice))) : "")
+          + (dir === "BUY" ? " — со стороны спроса" : (dir === "SELL" ? " — со стороны предложения" : ""))
+      });
+    }
+    if (curtain.absorption && filters.absorb) {
+      const dir = sideDirection(curtain.absorptionSide);
+      items.push({
+        kind: "absorb",
+        dir: dir,
+        text: "поглощение"
+          + (finitePrice(Number(curtain.absorptionPrice)) ? (" у " + fmtPx(Number(curtain.absorptionPrice))) : "")
+          + (dir === "BUY" ? " — со стороны спроса" : (dir === "SELL" ? " — со стороны предложения" : ""))
+      });
+    }
+    if (filters.whale) {
+      pickWhaleDots(data).slice(0, 2).forEach(function (w) {
+        if (!w || !finitePrice(Number(w.px))) return;
+        const dir = sideDirection(w.side);
+        items.push({
+          kind: "whale",
+          dir: dir,
+          text: "кит у " + fmtPx(Number(w.px))
+            + (isFinite(Number(w.lots)) ? (" · " + Math.round(Number(w.lots)) + "л") : "")
+            + (dir === "SELL" ? " — агрессивные продажи" : " — агрессивные покупки")
+        });
+      });
+    }
+    const dirs = items.map(function (it) { return it.dir; }).filter(Boolean);
+    const hasBuy = dirs.indexOf("BUY") >= 0;
+    const hasSell = dirs.indexOf("SELL") >= 0;
+    const conflict = hasBuy && hasSell;
+    let conclusion = "";
+    if (items.length >= 2 && conflict) {
+      conclusion = "Отметки смотрят в разные стороны, поэтому одного держателя цены сейчас нет.";
+    } else if (items.length >= 2 && hasBuy) {
+      conclusion = "Эти отметки смотрят в одну сторону — на покупателя.";
+    } else if (items.length >= 2 && hasSell) {
+      conclusion = "Эти отметки смотрят в одну сторону — на продавца.";
+    }
+    let text = "";
+    if (items.length) {
+      text = "Стороны отметок: " + items.map(function (it) { return it.text; }).join("; ") + ".";
+      if (items.some(function (it) { return it.kind === "whale"; })
+          && items.some(function (it) { return it.kind !== "whale"; })) {
+        text += " Айсберг и поглощение показывают сторону стоящих заявок, кит — сторону крупных прошедших сделок.";
+      }
+      if (conclusion) text += " " + conclusion;
+    }
+    return { items: items, conflict: conflict && items.length >= 2, text: text, hasBuy: hasBuy, hasSell: hasSell };
+  }
+
+  function microConflictSentence(data) {
+    const names = [];
+    const kinds = microSideAgreement(data).items.map(function (it) { return it.kind; });
+    if (kinds.indexOf("iceberg") >= 0) names.push("айсберг");
+    if (kinds.indexOf("absorb") >= 0) names.push("поглощение");
+    if (kinds.indexOf("whale") >= 0) names.push("кит");
+    const list = names.length > 1
+      ? names.slice(0, -1).join(", ") + " и " + names[names.length - 1]
+      : (names[0] || "отметки");
+    const verb = names.length === 1 ? "смотрит" : "смотрят";
+    return list.charAt(0).toUpperCase() + list.slice(1) + " " + verb
+      + " в разные стороны, поэтому по ним сейчас не выбираем направление.";
+  }
+
+  function paintCurtainSides(data) {
+    const board = $("signal-curtain-board");
+    if (!board) return;
+    let el = $("signal-curtain-sides");
+    if (!el) {
+      el = document.createElement("p");
+      el.id = "signal-curtain-sides";
+      el.className = "signal-curtain-sides";
+      const nowEl = $("signal-curtain-now");
+      if (nowEl && nowEl.parentNode) nowEl.parentNode.insertBefore(el, nowEl.nextSibling);
+      else board.appendChild(el);
+    }
+    const sides = microSideAgreement(data);
+    el.textContent = sides.text;
+    el.hidden = !sides.text;
+    el.classList.toggle("is-conflict", !!sides.conflict);
   }
 
   function paintCurtainBoard(data) {
@@ -2599,9 +2706,12 @@
           ? (" · " + String(curtain.icebergSource).replace("TAPE_BOOK", "лента+стакан")
             .replace("TAPE", "лента").replace("DOM", "стакан"))
           : "";
+        const iceSideChip = String(curtain.wallSide || "").toUpperCase();
         items.push({ cls: "is-iceberg", kind: "iceberg",
           px: curtain.wallPrice != null ? Number(curtain.wallPrice) : null,
           text: "АЙСБЕРГ"
+          + (iceSideChip === "BID" || iceSideChip === "BUY" ? " · спрос"
+            : (iceSideChip === "ASK" || iceSideChip === "SELL" ? " · предложение" : ""))
           + (curtain.wallPrice != null ? (" · " + fmtPx(Number(curtain.wallPrice))) : "")
           + (curtain.wallLots != null ? (" · " + Math.round(Number(curtain.wallLots)) + "л") : "")
           + src });
@@ -2637,7 +2747,9 @@
           + (isFinite(dlt) ? (" · Δ" + (dlt >= 0 ? "+" : "") + Math.round(dlt)) : "")
           + (isFinite(lots) ? (" · " + Math.round(lots) + "л") : "") });
       }
-      if (carrier === "BUYER") items.push({ cls: "is-buyer", text: "несёт покупатель" });
+      const sidesNow = microSideAgreement(data);
+      if (sidesNow.conflict) items.push({ cls: "is-mixed", text: "смешанный носитель" });
+      else if (carrier === "BUYER") items.push({ cls: "is-buyer", text: "несёт покупатель" });
       else if (carrier === "SELLER") items.push({ cls: "is-seller", text: "несёт продавец" });
       else if (carrier === "MIXED") items.push({ cls: "is-mixed", text: "смешанный носитель" });
       else items.push({ cls: "is-quiet", text: "тихо · пауза" });
@@ -2694,9 +2806,10 @@
       whyEl.textContent = w;
       whyEl.hidden = !w;
     }
+    paintCurtainSides(data);
     const leadsEl = $("signal-curtain-leads");
     if (leadsEl) {
-      const lead = String(curtain.leadsToRu || "")
+      let lead = String(curtain.leadsToRu || "")
         .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
         .replace(/и ask схлопнется/gi, "и предложение в стакане схлопнется")
         .replace(/стена на bid\b/gi, "стена на стороне спроса")
@@ -2707,6 +2820,10 @@
         .replace(/лонг в узкий ход опасен/gi, "покупка в узкий ход опасна")
         .replace(/шорт против перевеса/gi, "продажа против перевеса")
         .replace(/лонг против перевеса/gi, "покупка против перевеса");
+      if (microSideAgreement(data).conflict) {
+        lead = "К чему ведёт: " + microConflictSentence(data).replace(/^./, function (c) { return c.toLowerCase(); })
+          + " Ждём, когда отметки сойдутся на одной стороне или встречная отметка исчезнет.";
+      }
       leadsEl.textContent = lead;
       leadsEl.hidden = !lead;
     }
@@ -3767,6 +3884,147 @@
   function isDeskEventUpcoming(e) {
     return e && (e.status === "UPCOMING" || e.status === "TODAY");
   }
+  function positionalWindText() {
+    const fab = $("signal-status-wind");
+    if (!fab) return "";
+    const text = String(fab.innerText || fab.textContent || "").replace(/\s+/g, " ").trim();
+    const parts = [];
+    const h1 = text.match(/час\s*[↑↓↔→←]?\s*([^\s,]+)/i);
+    const h4 = text.match(/4ч\s*[↑↓↔→←]?\s*([^\s,]+)/i);
+    const day = text.match(/день\s*[↑↓↔→←]?\s*([^\s,]+)/i);
+    if (h1 && h1[1] && h1[1] !== "—") parts.push("час — " + h1[1]);
+    if (h4 && h4[1] && h4[1] !== "—") parts.push("4 часа — " + h4[1]);
+    if (day && day[1] && day[1] !== "—") parts.push("день — " + day[1]);
+    return parts.join(", ");
+  }
+
+  function positionalMarketLead(data, close, bars, htf) {
+    const name = (data && data.instrument) || "";
+    const px = close != null ? fmtPx(close) : "—";
+    let trend = "на часе нет направленного движения";
+    if (htf === "UP") trend = "часовой тренд вверх";
+    else if (htf === "DOWN") trend = "часовой тренд вниз";
+    const last = bars && bars.length ? bars[bars.length - 1] : null;
+    let bar = "";
+    if (last && typeof last.open === "number" && typeof last.close === "number") {
+      const diff = last.close - last.open;
+      const dir = Math.abs(diff) < 0.005 ? "закрылась около открытия" : (diff > 0 ? "идёт вверх от открытия" : "идёт вниз от открытия");
+      bar = " Текущая часовая свеча " + dir
+        + (typeof last.low === "number" && typeof last.high === "number"
+          ? ", её диапазон " + fmtPx(last.low) + "–" + fmtPx(last.high) : "") + ".";
+    }
+    return (name ? name + " " : "") + px + ": " + trend + "." + bar;
+  }
+
+  function positionalRecentBars(bars) {
+    if (!bars || bars.length < 4) return "";
+    const look = bars.slice(-6).filter(function (b) {
+      return b && typeof b.high === "number" && typeof b.low === "number";
+    });
+    if (!look.length) return "";
+    const hi = Math.max.apply(null, look.map(function (b) { return b.high; }));
+    const lo = Math.min.apply(null, look.map(function (b) { return b.low; }));
+    const first = look[0];
+    const last = look[look.length - 1];
+    let move = "";
+    if (typeof first.close === "number" && typeof last.close === "number") {
+      const pts = Math.round((last.close - first.close) / 0.01);
+      if (pts > 3) move = " За эти часы закрытие поднялось на " + pts + " п.";
+      else if (pts < -3) move = " За эти часы закрытие опустилось на " + Math.abs(pts) + " п.";
+      else move = " За эти часы закрытие почти не изменилось.";
+    }
+    return "Последние " + look.length + " часовых свечей прошли диапазон " + fmtPx(lo) + "–" + fmtPx(hi) + "." + move;
+  }
+
+  function positionalVolumeNear(data, close) {
+    const profile = (data && Array.isArray(data.profile)) ? data.profile : [];
+    if (close == null || !profile.length) return "";
+    const near = profile.filter(function (p) {
+      return p && isFinite(Number(p.price)) && Math.abs(Number(p.price) - close) <= 0.8;
+    });
+    if (!near.length) return "";
+    const below = near.filter(function (p) { return Number(p.price) < close - 0.005; })
+      .sort(function (a, b) { return Number(b.volume || 0) - Number(a.volume || 0); })[0];
+    const above = near.filter(function (p) { return Number(p.price) > close + 0.005; })
+      .sort(function (a, b) { return Number(b.volume || 0) - Number(a.volume || 0); })[0];
+    const parts = [];
+    if (below) parts.push("ниже цены — у " + fmtPx(Number(below.price)));
+    if (above) parts.push("выше цены — у " + fmtPx(Number(above.price)));
+    if (!parts.length) return "";
+    return "Ближайшие скопления объёма на профиле: " + parts.join(", ") + ".";
+  }
+
+  function positionalFlowText(data) {
+    const sit = (data && data.situation) || {};
+    const lines = [];
+    if (sit.domBidLots5 != null && sit.domAskLots5 != null) {
+      const bid = Math.round(Number(sit.domBidLots5));
+      const ask = Math.round(Number(sit.domAskLots5));
+      let balance = "спрос и предложение близки";
+      if (bid > ask * 1.15) balance = "спроса больше";
+      else if (ask > bid * 1.15) balance = "предложения больше";
+        lines.push("Стакан, ближние 5 уровней: спрос " + bid + " / предложение " + ask + " — " + balance + ".");
+    }
+    const fps = (data && Array.isArray(data.footprint)) ? data.footprint : [];
+    const last = fps.length ? fps[fps.length - 1] : null;
+    if (last && Array.isArray(last.levels) && last.levels.length) {
+      let buy = 0;
+      let sell = 0;
+      let big = null;
+      last.levels.forEach(function (lv) {
+        const b = Number(lv.buy) || 0;
+        const s = Number(lv.sell) || 0;
+        buy += b;
+        sell += s;
+        if (!big || b + s > (Number(big.buy) || 0) + (Number(big.sell) || 0)) big = lv;
+      });
+      if (buy + sell > 0) {
+        const delta = Math.round(buy - sell);
+        let line = "Лента текущей часовой свечи: покупки " + Math.round(buy) + " л, продажи " + Math.round(sell)
+          + " л, дельта " + (delta >= 0 ? "+" : "") + delta
+          + " — агрессор " + (delta > 0 ? "покупатель" : (delta < 0 ? "продавец" : "не выражен")) + ".";
+        if (big) {
+          const bb = Number(big.buy) || 0;
+          const bs = Number(big.sell) || 0;
+          line += " Самый крупный объём этой свечи у " + fmtPx(Number(big.price))
+            + ": покупки " + Math.round(bb) + " × продажи " + Math.round(bs) + ".";
+        }
+        lines.push(line);
+        const bid = Number(sit.domBidLots5);
+        const ask = Number(sit.domAskLots5);
+        if (isFinite(bid) && isFinite(ask) && sit.domBidLots5 != null && sit.domAskLots5 != null) {
+          const bookSide = bid > ask * 1.15 ? "BUY" : (ask > bid * 1.15 ? "SELL" : "");
+          const tapeSide = delta > 0 ? "BUY" : (delta < 0 ? "SELL" : "");
+          if (bookSide && tapeSide && bookSide !== tapeSide) {
+            lines.push("Стакан показывает заявки, которые стоят в очереди: там больше "
+              + (bookSide === "BUY" ? "спроса" : "предложения")
+              + ". Лента показывает уже прошедшие сделки: там агрессор "
+              + (tapeSide === "BUY" ? "покупатель" : "продавец")
+              + ". Сейчас они смотрят в разные стороны.");
+          }
+        }
+      }
+    }
+    return lines;
+  }
+
+  function positionalMicroText(data) {
+    const hunt = (data && data.positionalHunt) || ((data && data.situation) ? data.situation.positionalHunt : null) || {};
+    const lines = [];
+    if (hunt.spoofPull) {
+      lines.push("У цены сняли крупную заявку без опоры — эту стену в стакане нельзя считать поддержкой.");
+    }
+    const impulse = ((data && data.situation) || {}).impulse || {};
+    if (impulse.active && impulse.headline) {
+      lines.push(String(impulse.headline));
+    }
+    const whale = String(hunt.whale || "").toUpperCase();
+    if (whale === "WITH" || whale === "AGAINST") {
+      lines.push("В профиле ленты у зоны есть крупный объём.");
+    }
+    return lines;
+  }
+
   function buildPositionalBrief(data) {
     const esc = escHtml;
     const hasDf = !!(data && data.decisionFrame && data.decisionFrame.summary);
@@ -3797,18 +4055,35 @@
 
     let html = "<div class='signal-analytics'><section class='signal-analytics-sec' data-sec='what'>"
       + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Что произошло</p>";
+    html += "<p class='signal-analytics-lead'>" + esc(positionalMarketLead(data, close, bars, htf)) + "</p>";
     html += "<ul class='signal-brief-list'>";
     html += "<li>" + esc(title) + " · <strong>" + (close != null ? fmtPx(close) : "—")
       + "</strong> · " + (tf === "H1" ? "час" : esc(tf)) + "</li>";
     if (htf === "UP") {
-      html += "<li>Тренд на часе <strong>вверх</strong>: максимумы и минимумы растут лесенкой. Сторона только покупка, продажу против тренда не берём.</li>";
+      html += "<li>Тренд на часе <strong>вверх</strong>: максимумы и минимумы растут лесенкой.</li>";
     } else if (htf === "DOWN") {
-      html += "<li>Тренд на часе <strong>вниз</strong>: максимумы и минимумы снижаются. Сторона только продажа, покупку против тренда не берём.</li>";
+      html += "<li>Тренд на часе <strong>вниз</strong>: максимумы и минимумы снижаются.</li>";
     } else {
-      html += "<li>Плашка ветра показывает направление текущего часа, четырёх часов и дня. Для позиционного входа отдельно проверяется лесенка экстремумов на его окне, и она пока не подтверждена, поэтому вход по этому инструменту не берём.</li>";
+      html += "<li>Максимумы и минимумы часа не выстроились в лесенку, цена ходит в стороны.</li>";
+    }
+    const windText = positionalWindText();
+    if (windText) {
+      html += "<li>Ветер: " + esc(windText) + ".</li>";
+    }
+    const recent = positionalRecentBars(bars);
+    if (recent) {
+      html += "<li>" + esc(recent) + "</li>";
+    }
+    const volumeNear = positionalVolumeNear(data, close);
+    if (volumeNear) {
+      html += "<li>" + esc(volumeNear) + "</li>";
+    }
+    const snPos = sit.sessionNorm || {};
+    if (snPos.text) {
+      html += "<li>" + esc(String(snPos.text)) + "</li>";
     }
     if (range.low != null && range.high != null) {
-      html += "<li>Зона входа — промежуточная полка объёма: " + fmtPx(range.low) + "–" + fmtPx(range.high)
+      html += "<li>Промежуточная полка объёма: " + fmtPx(range.low) + "–" + fmtPx(range.high)
         + (range.valid === false ? " · пока не рабочая" : "") + "</li>";
     }
     const levels = st.checklistLevels || [];
@@ -3819,7 +4094,7 @@
       }).join("; ") + "</li>";
     }
     const noteRu = humanizeDeskReason(st.note || "");
-    if (noteRu && noteRu.indexOf("positional") < 0 && /[А-Яа-я]/.test(noteRu)) {
+    if (noteRu && noteRu.indexOf("positional") < 0 && noteRu.indexOf("Структура позиционного входа") < 0 && /[А-Яа-я]/.test(noteRu)) {
       html += "<li>" + esc(noteRu) + "</li>";
     }
     const srcRu = h1SourceRu(data.h1Source);
@@ -3827,24 +4102,20 @@
       + (srcRu ? (" · " + esc(srcRu)) : "") + "</li>";
     html += "</ul></section>";
 
-    html += instrumentSelectBriefHtml(data, esc);
-
     html += "<section class='signal-analytics-sec' data-sec='why'>"
       + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Почему · кто несёт</p>";
-    if (hunt.blocksNewArm) {
-      microVisionPhrases(data).forEach(function (line) {
+    const posFlow = positionalFlowText(data);
+    if (posFlow.length) {
+      posFlow.forEach(function (line) {
         html += "<p class='signal-brief-note'>" + esc(line) + "</p>";
       });
-      html += "<p class='signal-brief-note'><strong>Микро против входа</strong> — сторону часа не переворачиваем.</p>";
-    } else {
-      const microOk = microVisionPhrases(data);
-      if (microOk.length) {
-        microOk.forEach(function (line) {
-          html += "<p class='signal-brief-note'>" + esc(line) + "</p>";
-        });
-      } else {
-        html += "<p class='signal-brief-note'>Явной ловушки в стакане и ленте сейчас не видно.</p>";
-      }
+    }
+    const posMicro = positionalMicroText(data);
+    posMicro.forEach(function (line) {
+      html += "<p class='signal-brief-note'>" + esc(line) + "</p>";
+    });
+    if (!posFlow.length && !posMicro.length) {
+      html += "<p class='signal-brief-note'>Явного перевеса в стакане и ленте сейчас не видно.</p>";
     }
     if (hunt.fa) {
       const fa = String(hunt.fa).toUpperCase();
@@ -3865,7 +4136,7 @@
       html += "<p>Часовой тренд уже есть: " + (htf === "DOWN" ? "вниз" : "вверх")
         + ". Ждём подход к рабочей промежуточной полке объёма по стороне этого тренда.</p>";
     } else {
-      html += "<p>Ждём, пока лесенка экстремумов на окне позиционного входа подтвердится и появится рабочая промежуточная полка объёма.</p>";
+      html += "<p>Час пока без направления. Картина станет яснее, когда максимумы и минимумы часа выстроятся в лесенку и рядом с ценой соберётся промежуточная полка объёма.</p>";
     }
     html += "</section>";
 
@@ -3939,10 +4210,12 @@
     if (sit.sessionBlock) {
       html += "<p class='signal-brief-note'>Сессия: " + esc(humanizeDeskReason(sit.sessionBlock)) + "</p>";
     }
-    if (sit.newsDisclaimer) {
+    if (sit.newsDisclaimer && !/диапазонн|Exclusive/i.test(String(sit.newsDisclaimer))) {
       html += "<p class='signal-brief-note'>" + esc(humanizeDeskReason(sit.newsDisclaimer)) + "</p>";
     }
-    html += "</section></div>";
+    html += "</section>";
+    html += instrumentSelectBriefHtml(data, esc);
+    html += "</div>";
 
     if (paperSt && typeof paperSt.todayPnlRub === "number") {
       html += "<div class='signal-brief-dense'><p class='signal-brief-kicker signal-brief-kicker--gold'>Счёт бумаги · позиционная</p>"
@@ -4167,11 +4440,17 @@
     const absSupply = absSide === "SELL";
     const oppositeMarks = curtain.icebergSuspect && curtain.absorption
       && ((iceDemand && absSupply) || (iceSupply && absDemand));
-    if (oppositeMarks) {
-      parts.push("У цены одновременно видны " + holder.join(" и ")
+    const sideRead = microSideAgreement(data);
+    const whaleTexts = sideRead.items.filter(function (it) { return it.kind === "whale"; })
+      .map(function (it) { return it.text; });
+    if (sideRead.conflict) {
+      const seen = holder.concat(whaleTexts);
+      parts.push("У цены одновременно видны " + (seen.length ? seen.join("; ") : "отметки разных сторон")
         + ". Эти отметки смотрят в разные стороны, поэтому одного держателя цены сейчас нет.");
     } else if (holder.length) {
-      parts.push("Цену держит: " + holder.join("; ") + ".");
+      parts.push("Цену держит: " + holder.concat(whaleTexts).join("; ") + ".");
+    } else if (whaleTexts.length) {
+      parts.push("Крупные прошедшие сделки: " + whaleTexts.join("; ") + ".");
     } else {
       parts.push("Явного держателя цены сейчас не видно.");
     }
@@ -4297,7 +4576,8 @@
       let line = "У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
         + ": либо отбой вниз (продажа от края), либо закрепление выше "
         + fmtPx(top.high) + " — тогда этот уровень уже не держит.";
-      if (iceDemandNow && close != null && finitePrice(Number(curtainNow.wallPrice))) {
+      if (iceDemandNow && close != null && finitePrice(Number(curtainNow.wallPrice))
+          && !microSideAgreement(data).conflict) {
         line = "У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
           + " продажа от края ждёт закрытый отбой вниз. "
           + (icePxNow ? ("У " + icePxNow + " ") : "")
@@ -4310,7 +4590,8 @@
       let line = "У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
         + ": либо отбой вверх (покупка от края), либо закрепление ниже "
         + fmtPx(bot.low) + " — тогда этот уровень уже не держит.";
-      if (iceSupplyNow && close != null && finitePrice(Number(curtainNow.wallPrice))) {
+      if (iceSupplyNow && close != null && finitePrice(Number(curtainNow.wallPrice))
+          && !microSideAgreement(data).conflict) {
         const wallAbove = Number(curtainNow.wallPrice) >= close - 0.005;
         line = "У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
           + " отбой вверх возможен, пока цена держится выше " + fmtPx(bot.low) + ". "
@@ -4334,11 +4615,21 @@
       lines.push("Час без ясного хода — приоритет отбоя у полок, не пробой «на эмоциях».");
     }
     const curtainEx = curtainBag(data);
-    if (leadsMerged) {
+    if (leadsMerged && !microSideAgreement(data).conflict) {
       // The shelf expectation above already includes this iceberg.
+    } else if (leadsMerged) {
+      if (microSideAgreement(data).conflict) {
+        lines.push(microConflictSentence(data)
+          + " Ждём, когда отметки сойдутся на одной стороне или встречная отметка исчезнет.");
+      }
     } else if (curtainEx && curtainEx.leadsToRu) {
-      lines.push(String(curtainEx.leadsToRu).replace(/^К чему ведёт:\s*/i, "")
-        .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется"));
+      if (microSideAgreement(data).conflict) {
+        lines.push(microConflictSentence(data)
+          + " Ждём, когда отметки сойдутся на одной стороне или встречная отметка исчезнет.");
+      } else {
+        lines.push(String(curtainEx.leadsToRu).replace(/^К чему ведёт:\s*/i, "")
+          .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется"));
+      }
     } else if (curtainEx && curtainEx.icebergSuspect) {
       lines.push("Пока айсберг/стена у уровня жива — не ломимся сквозь скрытый объём; ждём снятие или отбой с лентой.");
     } else if (curtainEx && curtainEx.absorption) {
@@ -4824,12 +5115,26 @@
     const n100 = n % 100;
     const caseWord = (n10 === 1 && n100 !== 11) ? "прошлый случай"
       : ((n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? "прошлых случая" : "прошлых случаев");
-    let lead = "Цена у " + where + ". " + (n === 0 ? "Не нашлось" : "Нашлось " + n) + " " + caseWord
+    const distanceRu = String(mem.distanceRu || "");
+    const outsideBand = /выше полосы|ниже полосы/.test(distanceRu);
+    let placeLead;
+    if (shelf === "между полками") {
+      placeLead = "Цена между уровнями" + (distanceRu ? ", " + distanceRu.replace(/^цена\s+/, "") : "") + ".";
+    } else if (outsideBand) {
+      placeLead = "Цена рядом с " + (shelf === "верхняя полка" ? "верхним уровнем" : "нижним уровнем")
+        + ", " + distanceRu.replace(/^цена\s+/, "") + ".";
+    } else {
+      placeLead = "Цена у " + where + (distanceRu === "цена внутри полосы" ? ", внутри полосы" : "") + ".";
+    }
+    let lead = placeLead + " " + (n === 0 ? "Не нашлось" : "Нашлось " + n) + " " + caseWord
       + " с той же частью сессии и тем же расстоянием до уровня";
     if (matched) lead += ". Совпало: " + matched;
     lead += ".";
+    if (mem.even && n > 0) {
+      lead += " Исходы после этих случаев разошлись почти поровну, поэтому память не выделяет одно направление.";
+    }
     html += "<p class='signal-analytics-lead'>" + esc(lead) + "</p>";
-    if (mem.verdictRu) {
+    if (mem.verdictRu && !(mem.even && n > 0)) {
       html += "<p class='signal-analytics-lead signal-memory-verdict'>" + esc(String(mem.verdictRu)) + "</p>";
     }
     html += "<ul class='signal-brief-list'>";
@@ -4951,9 +5256,39 @@
     briefBody.classList.toggle("is-collapsed-dense", briefDensity() === "brief");
   }
 
+  function memoryStoreKey() {
+    return "trinity.marketMemory." + deskScope() + "." + viewPlaybookId();
+  }
+
+  function restoreStoredMemory(data) {
+    if (marketMemory || !data) return false;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(memoryStoreKey()) || "null");
+      if (!saved || !saved.payload || saved.stamp !== marketMemoryStamp(data)) return false;
+      marketMemory = saved.payload;
+      marketMemoryAt = Number(saved.at) || 0;
+      marketMemoryKey = saved.stamp;
+      return marketMemoryMatches(data);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function storeMemory(stamp) {
+    try {
+      if (!marketMemory || marketMemory.error) return;
+      sessionStorage.setItem(memoryStoreKey(), JSON.stringify({
+        stamp: stamp,
+        at: Date.now(),
+        payload: marketMemory
+      }));
+    } catch (_) {}
+  }
+
   async function loadMarketMemory(data) {
     if (!isRangeDesk() || !data) return;
     bindMarketMemoryClicks();
+    if (restoreStoredMemory(data)) repaintBriefFromMemory();
     const key = marketMemoryStamp(data);
     const now = Date.now();
     const sameInst = marketMemoryMatches(data);
@@ -4982,6 +5317,7 @@
       marketMemory = payload || { error: "Пустой ответ памяти рынка." };
       marketMemoryAt = Date.now();
       marketMemoryKey = key;
+      storeMemory(key);
       const next = JSON.stringify({
         n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu,
         relaxed: marketMemory.relaxed, verdictRu: marketMemory.verdictRu, dayReview: marketMemory.dayReview
@@ -6403,9 +6739,42 @@
     box.innerHTML = html.join("");
   }
 
+  let clusterScaleBefore = null;
+  function rememberScaleBeforeClusters() {
+    if (!chart || clusterScaleBefore) return;
+    try {
+      const ts = chart.timeScale();
+      clusterScaleBefore = {
+        spacing: ts.options().barSpacing,
+        rightOffset: ts.options().rightOffset,
+        range: ts.getVisibleLogicalRange()
+      };
+    } catch (_) {
+      clusterScaleBefore = null;
+    }
+  }
+  function restoreScaleAfterClusters() {
+    const saved = clusterScaleBefore;
+    clusterScaleBefore = null;
+    if (!chart || !saved) return;
+    try {
+      const ts = chart.timeScale();
+      const opts = {};
+      if (saved.spacing > 0) opts.barSpacing = saved.spacing;
+      if (saved.rightOffset != null) opts.rightOffset = saved.rightOffset;
+      ts.applyOptions(opts);
+      if (saved.range) ts.setVisibleLogicalRange(saved.range);
+    } catch (_) {}
+  }
+
   function setChartExpanded(on) {
     const wrap = document.querySelector(".signal-chart-wrap");
     const btn = $("signal-chart-expand");
+    const wasExpanded = chartExpanded;
+    if (on && !wasExpanded && chartFlow && typeof chartFlow.getShowClusters === "function"
+        && chartFlow.getShowClusters()) {
+      rememberScaleBeforeClusters();
+    }
     chartExpanded = !!on;
     if (wrap) wrap.classList.toggle("is-chart-expanded", chartExpanded);
     document.body.classList.toggle("signal-chart-is-expanded", chartExpanded);
@@ -6432,6 +6801,7 @@
       requestAnimationFrame(function () {
         resizeChartToHost();
         layoutMarketOverlaysNow();
+        if (!chartExpanded && wasExpanded) restoreScaleAfterClusters();
       });
     });
   }
@@ -8718,9 +9088,14 @@
   if (toolClusters) {
     toolClusters.addEventListener("click", function () {
       if (!chartFlow || typeof chartFlow.setShowClusters !== "function") return;
-      chartFlow.setShowClusters(!chartFlow.getShowClusters());
+      const turnOn = !chartFlow.getShowClusters();
+      if (turnOn) rememberScaleBeforeClusters();
+      if (!turnOn && !chartExpanded) restoreScaleAfterClusters();
+      chartFlow.setShowClusters(turnOn);
       setToolPressed("tool-clusters", chartFlow.getShowClusters());
       syncClearClustersButton();
+      // Cluster cells are drawn only on the fullscreen chart, so the ordinary chart keeps its candles readable.
+      if (turnOn && !chartExpanded) setChartExpanded(true);
       // Cluster auto-zoom must not poison persisted time-scale (refresh would re-enlarge).
     });
   }

@@ -3790,6 +3790,21 @@
           }).slice(0, 6);
         }
         if (!use.length) return;
+        const absorbPxCol = microMarks && isFinite(Number(microMarks.absorbPx))
+          ? Number(microMarks.absorbPx) : null;
+        const icePxCol = microMarks && isFinite(Number(microMarks.icePx))
+          ? Number(microMarks.icePx) : null;
+        const markTolCol = Math.max(pointSize * 1.5, 0.015);
+        [absorbPxCol, icePxCol].forEach(function (markPx) {
+          if (markPx == null) return;
+          if (use.some(function (b) { return Math.abs(Number(b.price) - markPx) <= markTolCol; })) return;
+          let nearest = null;
+          bins.forEach(function (b) {
+            const d = Math.abs(Number(b.price) - markPx);
+            if (d <= markTolCol && (!nearest || d < Math.abs(Number(nearest.price) - markPx))) nearest = b;
+          });
+          if (nearest && use.indexOf(nearest) < 0) use.push(nearest);
+        });
         let poc = use[0];
         use.forEach(function (b) {
           if ((b.buy + b.sell) > (poc.buy + poc.sell)) poc = b;
@@ -3828,10 +3843,19 @@
             + (isAbsorb ? " · поглощение" : "")
             + (isIce ? " · айсберг" : "");
           if (isAbsorb) {
-            const dLab = (delta >= 0 ? "+" : "") + fmtClusterVol(Math.round(delta));
-            cell.innerHTML = "<span class=\"t\">Δ" + dLab + "</span>"
+            const latestCol = t === times[times.length - 1];
+            const absDelta = microMarks && microMarks.absorbDelta != null && isFinite(Number(microMarks.absorbDelta))
+              ? Number(microMarks.absorbDelta) : delta;
+            const absLots = microMarks && microMarks.absorbLots != null && isFinite(Number(microMarks.absorbLots))
+              ? Number(microMarks.absorbLots) : (buyN + sellN);
+            const shownDelta = latestCol ? absDelta : delta;
+            const shownLots = latestCol ? absLots : (buyN + sellN);
+            const dLab = (shownDelta >= 0 ? "+" : "") + fmtClusterVol(Math.round(shownDelta));
+            cell.title += " · Δ" + (absDelta >= 0 ? "+" : "") + Math.round(absDelta)
+              + " · " + Math.round(absLots) + "л";
+            cell.innerHTML = "<span class=\"t\">" + (latestCol ? "" : "погл. ") + "Δ" + dLab + "</span>"
               + "<span class=\"x\">·</span>"
-              + "<span class=\"t\">" + fmtClusterVol(buyN + sellN) + "л</span>";
+              + "<span class=\"t\">" + fmtClusterVol(Math.round(shownLots)) + "л</span>";
           } else if (showPair) {
             cell.innerHTML = "<span class=\"s\">" + fmtClusterVol(sellN) + "</span>"
               + "<span class=\"x\">×</span>"
@@ -3848,6 +3872,22 @@
         });
         ov.appendChild(col);
       });
+      const absorbCells = Array.from(ov.querySelectorAll(".charts-cluster-cell.is-absorb"));
+      if (absorbCells.length && microMarks) {
+        const latestAbsorb = absorbCells[absorbCells.length - 1];
+        const absDelta = microMarks.absorbDelta != null && isFinite(Number(microMarks.absorbDelta))
+          ? Number(microMarks.absorbDelta) : null;
+        const absLots = microMarks.absorbLots != null && isFinite(Number(microMarks.absorbLots))
+          ? Number(microMarks.absorbLots) : null;
+        if (absDelta != null || absLots != null) {
+          const dText = absDelta != null
+            ? ("Δ" + (absDelta >= 0 ? "+" : "") + fmtClusterVol(Math.round(absDelta))) : "";
+          const lText = absLots != null ? (fmtClusterVol(Math.round(absLots)) + "л") : "";
+          latestAbsorb.innerHTML = "<span class=\"t\">" + dText + "</span>"
+            + (dText && lText ? "<span class=\"x\">·</span>" : "")
+            + "<span class=\"t\">" + lText + "</span>";
+        }
+      }
       ov.dataset.ticks = String(ticks);
       if (!ticks) {
         const miss = document.createElement("div");
@@ -4099,16 +4139,46 @@
           ov.appendChild(col);
           return;
         }
-        (fb.levels || []).slice(0, 18).forEach(function (lv) {
+        const absorbFpPx = microMarks && isFinite(Number(microMarks.absorbPx))
+          ? Number(microMarks.absorbPx) : null;
+        const iceFpPx = microMarks && isFinite(Number(microMarks.icePx))
+          ? Number(microMarks.icePx) : null;
+        const fpMarkTol = Math.max(pointSize * 1.5, 0.015);
+        let fpLevels = (fb.levels || []).slice(0, 18);
+        [absorbFpPx, iceFpPx].forEach(function (markPx) {
+          if (markPx == null) return;
+          if (fpLevels.some(function (lv) { return Math.abs(Number(lv.price) - markPx) <= fpMarkTol; })) return;
+          const extra = (fb.levels || []).filter(function (lv) {
+            return Math.abs(Number(lv.price) - markPx) <= fpMarkTol;
+          });
+          if (extra.length) fpLevels = fpLevels.concat(extra.slice(0, 1));
+        });
+        fpLevels.forEach(function (lv) {
           const y = series.priceToCoordinate(lv.price);
           if (y == null) return;
-          const cell = document.createElement("div");
-          cell.className = "signal-fp-cell";
-          cell.style.top = (y - 6) + "px";
           const buy = lv.buy || 0;
           const sell = lv.sell || 0;
-          cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell;
-          cell.innerHTML = "<span class=\"b\">" + buy + "</span><span class=\"x\">×</span><span class=\"s\">" + sell + "</span>";
+          const isAbsorb = absorbFpPx != null && Math.abs(Number(lv.price) - absorbFpPx) <= fpMarkTol;
+          const isIce = !isAbsorb && iceFpPx != null && Math.abs(Number(lv.price) - iceFpPx) <= fpMarkTol;
+          const cell = document.createElement("div");
+          cell.className = "signal-fp-cell" + (isAbsorb ? " is-absorb" : "") + (isIce ? " is-iceberg" : "");
+          cell.style.top = (y - 6) + "px";
+          cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell
+            + (isAbsorb ? " · поглощение · Δ" + ((buy - sell) >= 0 ? "+" : "") + Math.round(buy - sell)
+              + " · " + Math.round(buy + sell) + "л" : "")
+            + (isIce ? " · айсберг" : "");
+          if (isAbsorb) {
+            const latestPin = t === keys[keys.length - 1];
+            const absDelta = latestPin && microMarks && microMarks.absorbDelta != null && isFinite(Number(microMarks.absorbDelta))
+              ? Number(microMarks.absorbDelta) : (buy - sell);
+            const absLots = latestPin && microMarks && microMarks.absorbLots != null && isFinite(Number(microMarks.absorbLots))
+              ? Number(microMarks.absorbLots) : (buy + sell);
+            const delta = Math.round(absDelta);
+            cell.innerHTML = "<span class=\"t fp-absorb-proof\">Δ" + (delta >= 0 ? "+" : "") + delta
+              + " · " + Math.round(absLots) + "л</span>";
+          } else {
+            cell.innerHTML = "<span class=\"b\">" + buy + "</span><span class=\"x\">×</span><span class=\"s\">" + sell + "</span>";
+          }
           col.appendChild(cell);
         });
         painted += 1;
