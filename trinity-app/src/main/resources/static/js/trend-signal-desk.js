@@ -207,12 +207,54 @@
       flushReadToPaperBaseline();
     });
   }
+  /**
+   * Stretch the book column down to the bottom of the chart and the left column.
+   * The grid bottom is not used: it grows with this column and would keep lengthening the page.
+   */
+  let fitRightRaf = 0;
+  function fitDeskRightToViewport() {
+    const desk = $("trend-signal-desk");
+    const right = $("signal-desk-right");
+    if (!desk || !right || !desk.classList.contains("is-dense")) return;
+    if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      right.style.height = "";
+      right.style.maxHeight = "";
+      right.style.minHeight = "";
+      return;
+    }
+    right.style.minHeight = "";
+    const top = right.getBoundingClientRect().top;
+    const chart = desk.querySelector(".signal-chart-wrap");
+    const read = $("signal-desk-read");
+    let bottom = window.innerHeight - 8;
+    if (chart && !chart.classList.contains("is-chart-expanded")) {
+      const chartBottom = chart.getBoundingClientRect().bottom;
+      if (chartBottom > top + 280) bottom = Math.max(bottom, chartBottom);
+    }
+    if (read) {
+      const readBottom = read.getBoundingClientRect().bottom;
+      if (readBottom > top + 280) bottom = Math.max(bottom, readBottom);
+    }
+    const h = Math.round(bottom - top);
+    if (h < 280) return;
+    const px = h + "px";
+    if (right.style.height !== px) right.style.height = px;
+    if (right.style.maxHeight !== px) right.style.maxHeight = px;
+  }
+  function scheduleFitDeskRight() {
+    if (fitRightRaf) return;
+    fitRightRaf = requestAnimationFrame(function () {
+      fitRightRaf = 0;
+      fitDeskRightToViewport();
+    });
+  }
 
   function applyDeskChrome() {
     try {
       document.body.classList.add("desk-trend");
     } catch (_) {}
     scheduleFlushReadToPaper();
+    scheduleFitDeskRight();
     const pos = deskScope() === "positional";
     const brm = deskScope() === "brm";
     const volLab = $("signal-desk-volume-label");
@@ -7507,6 +7549,7 @@
         resizeChartToHost();
         layoutMarketOverlays();
         scheduleFlushReadToPaper();
+        scheduleFitDeskRight();
       }, 80);
     }
     window.addEventListener("resize", scheduleOverlayLayout);
@@ -8521,6 +8564,7 @@
       lastOverlaySig = sig;
       lastOverlayCandles = candles;
       lastDeskSnapshot = data;
+      scheduleFitDeskRight();
       lastTimelineMarkers = timelineMarkersFromDesk(data);
       lastBarsRaw = rawBars;
       if (candles.length) {
@@ -9896,12 +9940,19 @@
   bootDesk();
   startManualTicketPoll();
   window.addEventListener("resize", scheduleFlushReadToPaper);
+  window.addEventListener("resize", scheduleFitDeskRight);
   if (typeof ResizeObserver !== "undefined") {
     const paperRo = $("signal-paper-panel");
     if (paperRo) {
       new ResizeObserver(scheduleFlushReadToPaper).observe(paperRo);
     }
+    const headRo = document.querySelector(".signal-desk-head");
+    if (headRo) {
+      new ResizeObserver(scheduleFitDeskRight).observe(headRo);
+    }
   }
   setTimeout(scheduleFlushReadToPaper, 0);
   setTimeout(scheduleFlushReadToPaper, 400);
+  setTimeout(scheduleFitDeskRight, 0);
+  setTimeout(scheduleFitDeskRight, 400);
 })();

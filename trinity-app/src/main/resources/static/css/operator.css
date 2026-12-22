@@ -4085,11 +4085,18 @@ body.desk-trend .auth-session-bar {
   flex-direction: column;
   gap: 0.45rem;
   min-width: 0;
-  max-height: calc(100vh - 9.5rem);
+  /* A little taller than the viewport allowance, so more of the analysis fits while scrolling. */
+  max-height: calc(100vh - 9.5rem + 9.5rem);
   overflow-x: hidden;
   overflow-y: auto;
   box-sizing: border-box;
   scrollbar-width: thin;
+  /* Clip the scrolling content to a rounded bottom and close that edge with its own border. */
+  border-radius: 12px;
+  border-bottom: 1px solid rgba(196, 163, 90, 0.38);
+}
+html[data-theme-resolved="dark"] .signal-desk.is-dense .signal-desk-read {
+  border-bottom-color: rgba(212, 181, 106, 0.4);
 }
 .signal-desk.is-dense .signal-desk-read.is-flush-paper {
   /* height/marginBottom set in JS to paper bottom — do not pass red line */
@@ -4609,6 +4616,7 @@ html[data-theme-resolved="dark"] .signal-desk.is-dense .decision-frame.is-robot-
   display: flex;
   flex-direction: column;
   min-width: 0;
+  align-self: start;
   height: calc(100vh - 9.5rem);
   max-height: calc(100vh - 9.5rem);
   overflow: hidden;
@@ -4626,7 +4634,7 @@ html[data-theme-resolved="dark"] .signal-desk.is-dense .decision-frame.is-robot-
   height: 100%;
   max-height: none;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -4649,12 +4657,41 @@ html[data-theme-resolved="dark"] .signal-desk.is-dense .decision-frame.is-robot-
 }
 .signal-desk.is-dense .signal-desk-right .signal-dom-ladder-wrap {
   flex: 1 1 auto;
-  min-height: 12rem;
+  min-height: 18rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom-ladder-head {
+  flex: 0 0 auto;
 }
 .signal-desk.is-dense .signal-desk-right .signal-dom-ladder {
+  flex: 1 1 auto;
   max-height: none;
-  height: 100%;
-  min-height: 14rem;
+  height: auto;
+  min-height: 0;
+  overflow-y: scroll;
+}
+.signal-desk.is-dense .signal-desk-right .signal-book-changes {
+  min-height: 8.5rem;
+  max-height: 8.5rem;
+  flex: 0 0 auto;
+}
+.signal-desk.is-dense .signal-desk-right .signal-tape {
+  min-height: 8.5rem;
+  max-height: 11rem;
+  flex: 0 0 auto;
+}
+/* An empty tape keeps its heading and gives the unused height to the ladder. */
+.signal-desk.is-dense .signal-desk-right .signal-tape:empty {
+  min-height: 1.6rem;
+  max-height: 1.6rem;
+}
+.signal-desk.is-dense .signal-desk-right .signal-dom-legend,
+.signal-desk.is-dense .signal-desk-right .signal-book-changes-head,
+.signal-desk.is-dense .signal-desk-right .signal-tape-head,
+.signal-desk.is-dense .signal-desk-right .signal-dom-head {
+  flex: 0 0 auto;
 }
 .signal-desk.is-dense .signal-desk-below {
   display: grid;
