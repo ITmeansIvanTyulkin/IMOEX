@@ -75,6 +75,33 @@ public final class TrinityDesktopLauncher {
         if (updateUrl != null && !updateUrl.isBlank() && !updateUrl.startsWith("#")) {
             cmd.add("-Dtrinity.desktop.update-url=" + updateUrl.trim());
         }
+        String lessonsUrl = System.getenv("TRINITY_DESKTOP_LESSONS_URL");
+        if (lessonsUrl == null || lessonsUrl.isBlank()) {
+            lessonsUrl = readJarText(jar, "desktop/lessons-url.txt");
+        }
+        if ((lessonsUrl == null || lessonsUrl.isBlank()) && updateUrl != null && !updateUrl.isBlank() && !updateUrl.startsWith("#")) {
+            int slash = updateUrl.trim().lastIndexOf('/');
+            if (slash >= 0) {
+                lessonsUrl = updateUrl.trim().substring(0, slash + 1) + "lessons.json";
+            }
+        }
+        if (lessonsUrl != null && !lessonsUrl.isBlank() && !lessonsUrl.startsWith("#")) {
+            cmd.add("-Dtrinity.desktop.lessons-url=" + lessonsUrl.trim());
+        }
+        String uploadUrl = System.getenv("TRINITY_DESKTOP_LESSONS_UPLOAD_URL");
+        if (uploadUrl == null || uploadUrl.isBlank()) {
+            uploadUrl = readJarText(jar, "desktop/lessons-upload-url.txt");
+        }
+        if (uploadUrl != null && !uploadUrl.isBlank() && !uploadUrl.startsWith("#")) {
+            cmd.add("-Dtrinity.desktop.lessons-upload-url=" + uploadUrl.trim());
+        }
+        String uploadToken = System.getenv("TRINITY_DESKTOP_LESSONS_UPLOAD_TOKEN");
+        if (uploadToken == null || uploadToken.isBlank()) {
+            uploadToken = readJarText(jar, "desktop/lessons-upload-token.txt");
+        }
+        if (uploadToken != null && !uploadToken.isBlank() && !uploadToken.startsWith("#")) {
+            cmd.add("-Dtrinity.desktop.lessons-upload-token=" + uploadToken.trim());
+        }
         addCabinetLogin(cmd, jar);
         cmd.add("-Dtrinity.desktop.parent-pid=" + ProcessHandle.current().pid());
         // During an update the previous process must release the installation promptly.

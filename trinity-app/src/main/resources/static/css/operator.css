@@ -1227,6 +1227,19 @@ html[data-theme-resolved="dark"] .trinity-update-title {
   color: #f2f6f8;
 }
 
+.trinity-lessons-actions {
+  justify-content: stretch;
+}
+
+.trinity-lessons-actions .btn {
+  flex: 1 1 12rem;
+}
+
+html[data-theme-resolved="dark"] .trinity-lessons-modal .btn-ghost {
+  color: #e6edf2;
+  border-color: rgba(230, 237, 242, 0.22);
+}
+
 @keyframes trinity-gate-fade {
   to { opacity: 0; }
 }

@@ -520,8 +520,17 @@ trinity:
     enabled: ${TRINITY_DESKTOP_ENABLED:false}
     # Signed release manifest. Empty means no update check and no update window.
     update-url: ${TRINITY_DESKTOP_UPDATE_URL:}
+    # Signed robot-lesson package. Empty means the address is taken from the update folder, or the copy inside the application.
+    lessons-url: ${TRINITY_DESKTOP_LESSONS_URL:}
+    # Where an installed copy sends closed lessons after the user allows the transfer.
+    lessons-upload-url: ${TRINITY_DESKTOP_LESSONS_UPLOAD_URL:}
+    lessons-upload-token: ${TRINITY_DESKTOP_LESSONS_UPLOAD_TOKEN:}
     install-root: ${TRINITY_DESKTOP_INSTALL_ROOT:}
     data-dir: ${TRINITY_DESKTOP_DATA_DIR:}
+  lessons:
+    # Operator desk receives closed lessons. Incoming rows stay pending until approved.
+    inbox-enabled: ${TRINITY_LESSONS_INBOX_ENABLED:true}
+    inbox-token: ${TRINITY_LESSONS_INBOX_TOKEN:}
   strategies:
     - trend
     - calendar

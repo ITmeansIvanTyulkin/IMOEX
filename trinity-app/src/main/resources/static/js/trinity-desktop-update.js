@@ -176,6 +176,14 @@
     });
   }
 
+  function showAfterLessons(info) {
+    if (typeof window.trinityLessonsPending === "function" && window.trinityLessonsPending()) {
+      window.addEventListener("trinity-lessons-decided", function () { show(info); }, { once: true });
+      return;
+    }
+    show(info);
+  }
+
   function check() {
     var attempts = 0;
     var denied = 0;
@@ -201,7 +209,7 @@
             return;
           }
           if (s.available && s.latestVersion) {
-            afterWelcome(function () { show(s); });
+            afterWelcome(function () { showAfterLessons(s); });
           }
         })
         .catch(function () {

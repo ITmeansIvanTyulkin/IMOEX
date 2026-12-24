@@ -109,7 +109,7 @@ public class AnalysisHtmlRenderer {
                 document.documentElement.style.colorScheme = dark ? "dark" : "light";
               })();
               </script>
-              <link rel="stylesheet" href="/css/operator.css?v=20261222-update1">
+              <link rel="stylesheet" href="/css/operator.css?v=20261224-lessons1">
               <script>
               (function () {
                 var E = "trinity.desk.entered";
@@ -233,7 +233,9 @@ public class AnalysisHtmlRenderer {
               </main>
               <script src="/js/operator.js?v=20261221-consistent1"></script>
               <script src="/js/trinity-status-plaques.js?v=20261222-parity1"></script>
-              <script src="/js/trinity-desktop-update.js?v=20261222-update2"></script>
+              <script src="/js/trinity-robot-lessons.js?v=20261224-share1"></script>
+              <script src="/js/trinity-lesson-review.js?v=20261224-share1"></script>
+              <script src="/js/trinity-desktop-update.js?v=20261224-lessons1"></script>
             </body>
             </html>
             """;
@@ -461,15 +463,28 @@ public class AnalysisHtmlRenderer {
                   %s
                   %s
                   %s
+                  %s
                 </div>
                 """.formatted(
                 trialBanner(),
                 robotsDeliveryStrip(),
                 productEditionPanel(),
+                lessonReviewPanel(),
                 opsPanel(),
                 brokerConsolePanel()
         );
         return page("TRINITY — настройки", body, nav("settings"), OpsMode.NONE);
+    }
+
+    private String lessonReviewPanel() {
+        return """
+                <section class="dash-section strategy-doc" id="lesson-review-settings">
+                  <h2>Уроки пользователей</h2>
+                  <p class="meta">Сюда попадают только закрытые уроки, которые пользователь разрешил передать. В книги роботов и в пакет для скачивания они входят после проверки.</p>
+                  <p class="meta" id="lesson-review-status">Загружаем входящие уроки…</p>
+                  <div id="lesson-review-list"></div>
+                </section>
+                """;
     }
 
     private String productEditionPanel() {
