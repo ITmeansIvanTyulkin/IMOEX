@@ -1,15 +1,15 @@
-<section class="signal-desk" id="trend-signal-desk" data-desk-scope="range">
-  <link rel="stylesheet" href="/css/operator.css?v=20261015-stuckquiet">
+<section class="signal-desk is-dense" id="trend-signal-desk" data-desk-scope="range">
+  <link rel="stylesheet" href="/css/operator.css?v=20261224-lessons1">
   <div class="signal-desk-head">
-    <div>
-      <p class="meta"><a href="/view">← дашборд</a></p>
+    <div class="signal-desk-head-main">
+      <p class="meta signal-desk-crumb"><a href="/view">← дашборд</a></p>
       <h2 id="signal-desk-title">Диапазонная торговля</h2>
-      <p class="meta" id="signal-desk-meta">грузим desk…</p>
-      <div class="us-oil-banner" id="us-oil-banner" role="status">
-        <strong>Американская нефть (CL / WTI)</strong>
-        <p id="us-oil-banner-text">Ночной ход CL часто уже сидит в утреннем гэпе BR.
-          Exclusive: BOT = покупка, TOP = продажа — CL сторону не переворачивает, только контекст открытия.</p>
-      </div>
+      <p class="meta" id="signal-desk-meta">грузим экран…</p>
+    </div>
+    <div class="us-oil-banner is-compact" id="us-oil-banner" role="status"
+         title="Ночной ход CL часто уже сидит в утреннем гэпе BR. Нижняя полка означает покупку, верхняя полка означает продажу. CL сторону не переворачивает, только даёт контекст открытия.">
+      <strong>CL / WTI</strong>
+      <p id="us-oil-banner-text">Контекст открытия BR · сторону не переворачивает</p>
     </div>
     <div class="signal-desk-actions">
       <label class="check-label signal-follow-label">
@@ -28,112 +28,244 @@
       <a class="btn btn-ghost" href="/view/settings#trend-playbook-settings" id="signal-desk-mode-link">Режим</a>
     </div>
   </div>
-  <div class="signal-desk-strip" id="signal-desk-strip">
-    <div class="signal-chip signal-chip-robot" id="sig-robot-chip">
-      <span class="k">Робот</span>
-      <strong id="sig-robot-status">—</strong>
-      <span class="signal-chip-sub" id="sig-robot-detail" hidden></span>
-    </div>
-    <div class="signal-chip signal-chip-select" id="sig-playbook-chip" hidden>
-      <span class="k">Плейбук</span>
-      <label class="signal-select-wrap">
-        <select id="sig-playbook" aria-label="Активный playbook"></select>
-      </label>
-    </div>
-    <div class="signal-chip signal-chip-select">
-      <span class="k">Инструмент</span>
-      <label class="signal-select-wrap">
-        <select id="sig-instrument" aria-label="Инструмент робота"></select>
-      </label>
-    </div>
-    <div class="signal-chip"><span class="k">Delivery</span><strong id="sig-delivery">—</strong></div>
-    <div class="signal-chip"><span class="k">Side</span><strong id="sig-side">—</strong></div>
-    <div class="signal-chip"><span class="k">Mode</span><strong id="sig-mode">—</strong></div>
-    <div class="signal-chip"><span class="k">Потенциал</span><strong id="sig-potential">—</strong></div>
-    <div class="signal-chip"><span class="k">Paper сегодня</span><strong id="sig-paper-today">—</strong></div>
-    <div class="signal-chip"><span class="k">Statement</span>
-      <strong><a id="sig-paper-total" href="/view/statement#trend">—</a></strong>
-    </div>
-  </div>
-  <div class="strategy-mode-bar" id="range-auto-wrap" hidden>
-    <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: робот ведёт журнал песочницы.">
-      <span class="mode-switch-label">Ручная торговля</span>
-      <input type="checkbox" id="desk-range-auto-execution" role="switch" aria-checked="false" disabled>
-      <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
-      <span class="mode-switch-label">Авто</span>
-    </label>
-    <p class="strategy-mode-hint" id="range-mode-hint">Ручная торговля: график без заявок.</p>
-  </div>
-  <div class="strategy-mode-bar" id="positional-auto-wrap" hidden>
-    <label class="mode-switch is-signal" title="Ручная торговля: график без входов. Авто: робот ведёт журнал по сетке H1.">
-      <span class="mode-switch-label">Ручная торговля</span>
-      <input type="checkbox" id="desk-positional-auto-execution" role="switch" aria-checked="false" disabled>
-      <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
-      <span class="mode-switch-label">Авто</span>
-    </label>
-    <p class="strategy-mode-hint" id="positional-mode-hint">Ручная торговля: график есть, входов нет.</p>
-  </div>
-  <div class="strategy-mode-bar" id="brm-auto-wrap" hidden>
-    <label class="mode-switch is-signal" title="Ручная торговля: график без заявок. Авто: BRM пишет решения и сделки в журнал и research-corpus.">
-      <span class="mode-switch-label">Ручная торговля</span>
-      <input type="checkbox" id="desk-brm-auto-execution" role="switch" aria-checked="false" disabled>
-      <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
-      <span class="mode-switch-label">Авто</span>
-    </label>
-    <p class="strategy-mode-hint" id="brm-mode-hint">Ручная торговля: график без заявок.</p>
-  </div>
-  <div class="signal-paper-panel" id="signal-paper-panel" hidden>
-    <p class="signal-brief-title" id="signal-paper-title">Сделки сегодня</p>
-    <p class="meta" id="signal-paper-meta">—</p>
-    <table class="signal-paper-table">
-      <thead><tr><th>Дата</th><th>Вход</th><th>Выход</th><th>Side</th><th>Qty</th><th>Reason</th><th>PnL</th><th>Tag</th></tr></thead>
-      <tbody id="signal-paper-body"></tbody>
-    </table>
-  </div>
-  <div class="signal-df-journal" id="signal-df-journal" hidden>
-    <div class="signal-df-journal-head">
-      <p class="signal-brief-title" id="signal-df-journal-title">Журнал кадров</p>
-      <div class="signal-df-journal-filters" id="signal-df-journal-filters" role="group" aria-label="Фильтр кадров">
-        <button type="button" class="signal-df-kind is-active" data-df-kind="">все</button>
-        <button type="button" class="signal-df-kind" data-df-kind="wait">ждёт</button>
-        <button type="button" class="signal-df-kind" data-df-kind="enter">вошёл</button>
-        <button type="button" class="signal-df-kind" data-df-kind="skip">пропуск</button>
-        <button type="button" class="signal-df-kind" data-df-kind="alloc">капитал</button>
+  <div class="signal-desk-toolbar" id="signal-desk-toolbar">
+    <div class="signal-desk-strip" id="signal-desk-strip">
+      <div class="signal-chip signal-chip-robot" id="sig-robot-chip">
+        <span class="k">Робот</span>
+        <strong id="sig-robot-status">—</strong>
+        <span class="signal-chip-sub" id="sig-robot-detail" hidden></span>
+      </div>
+      <div class="signal-chip signal-chip-select" id="sig-playbook-chip" hidden>
+        <span class="k">Плейбук</span>
+        <label class="signal-select-wrap">
+          <select id="sig-playbook" aria-label="Активный playbook"></select>
+        </label>
+      </div>
+      <div class="signal-chip signal-chip-select">
+        <span class="k">Инструмент</span>
+        <label class="signal-select-wrap">
+          <select id="sig-instrument" aria-label="Инструмент робота"></select>
+        </label>
+      </div>
+      <div class="signal-chip"><span class="k">Исполнение сигнала</span><strong id="sig-delivery">—</strong></div>
+      <div class="signal-chip"><span class="k">Сторона</span><strong id="sig-side">—</strong></div>
+      <div class="signal-chip"><span class="k">Режим</span><strong id="sig-mode">—</strong></div>
+      <div class="signal-chip"><span class="k">Потенциал</span><strong id="sig-potential">—</strong></div>
+      <div class="signal-chip"><span class="k">Бумага сегодня</span><strong id="sig-paper-today">—</strong></div>
+      <div class="signal-chip"><span class="k">Журнал</span>
+        <strong><a id="sig-paper-total" href="/view/statement#trend">—</a></strong>
+      </div>
+      <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="range-auto-wrap" hidden>
+        <span class="k">Исполнение</span>
+        <label class="mode-switch is-signal" title="Ручная торговля: пульт песочницы. Авто: робот ведёт журнал песочницы.">
+          <span class="mode-switch-label">Ручная</span>
+          <input type="checkbox" id="desk-range-auto-execution" role="switch" aria-checked="false" disabled>
+          <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+          <span class="mode-switch-label">Авто</span>
+        </label>
+        <p class="strategy-mode-hint" id="range-mode-hint" hidden>Ручная: пульт песочницы</p>
+      </div>
+      <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="positional-auto-wrap" hidden>
+        <span class="k">Исполнение</span>
+        <label class="mode-switch is-signal" title="Ручная торговля: график без входов. Авто: робот ведёт журнал по сетке H1.">
+          <span class="mode-switch-label">Ручная</span>
+          <input type="checkbox" id="desk-positional-auto-execution" role="switch" aria-checked="false" disabled>
+          <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+          <span class="mode-switch-label">Авто</span>
+        </label>
+        <p class="strategy-mode-hint" id="positional-mode-hint" hidden>Ручная: без входов</p>
+      </div>
+      <div class="signal-chip signal-chip-mode strategy-mode-bar is-inline" id="brm-auto-wrap" hidden>
+        <span class="k">Исполнение</span>
+        <label class="mode-switch is-signal" title="Ручная торговля: пульт песочницы. Авто: BRM пишет решения и сделки в журнал и research-corpus.">
+          <span class="mode-switch-label">Ручная</span>
+          <input type="checkbox" id="desk-brm-auto-execution" role="switch" aria-checked="false" disabled>
+          <span class="mode-switch-track" aria-hidden="true"><span class="mode-switch-knob"></span></span>
+          <span class="mode-switch-label">Авто</span>
+        </label>
+        <p class="strategy-mode-hint" id="brm-mode-hint" hidden>Ручная: пульт песочницы</p>
       </div>
     </div>
-    <p class="signal-df-day-summary" id="signal-df-day-summary" hidden></p>
-    <p class="meta" id="signal-df-journal-meta">—</p>
-    <ul class="signal-df-journal-list" id="signal-df-journal-list"></ul>
   </div>
   <div class="signal-desk-grid">
+    <aside class="signal-desk-read" id="signal-desk-read" aria-label="Анализ рынка">
+      <div class="signal-brief is-density-brief is-analytics-lead" id="signal-desk-brief" data-density="brief" aria-live="polite">
+        <p class="signal-brief-title">
+          Сейчас на рынке
+          <span class="signal-brief-density" role="group" aria-label="Детализация рынка">
+            <button type="button" class="signal-brief-density-btn is-active" data-brief-density="brief">кратко</button>
+            <button type="button" class="signal-brief-density-btn" data-brief-density="full">подробно</button>
+          </span>
+        </p>
+        <div class="signal-curtain-board" id="signal-curtain-board" aria-live="polite" hidden>
+          <div class="signal-curtain-board-head">
+            <span class="signal-curtain-kicker">За ширмой · сейчас</span>
+            <span class="signal-curtain-asof meta" id="signal-curtain-asof"></span>
+          </div>
+          <div class="signal-curtain-chips" id="signal-curtain-chips" role="list"></div>
+          <p class="signal-curtain-now" id="signal-curtain-now"></p>
+          <p class="signal-curtain-why meta" id="signal-curtain-why"></p>
+          <p class="signal-curtain-leads meta" id="signal-curtain-leads" hidden></p>
+          <p class="signal-curtain-proof" id="signal-curtain-proof" hidden></p>
+          <p class="signal-curtain-robot meta" id="signal-curtain-robot"></p>
+          <p class="signal-curtain-quality meta" id="signal-curtain-quality" hidden></p>
+          <div class="signal-curtain-history" id="signal-curtain-history" hidden>
+            <p class="signal-curtain-history-kicker">История носителя</p>
+            <ul class="signal-curtain-history-list" id="signal-curtain-history-list"></ul>
+          </div>
+          <div class="signal-curtain-prefs" id="signal-curtain-prefs">
+            <div class="signal-curtain-prefs-row" role="group" aria-label="Метки на графике">
+              <span class="signal-curtain-prefs-label">график</span>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="iceberg" checked> айсберг</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="absorb" checked> поглощение</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="pulled" checked> спуф</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-filter="whale" checked> кит</label>
+            </div>
+            <div class="signal-curtain-prefs-row" role="group" aria-label="Алерты вспышек">
+              <span class="signal-curtain-prefs-label">алерт</span>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="iceberg" checked> айсберг</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="absorb" checked> поглощение</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="pulled" checked> спуф</label>
+              <label class="signal-curtain-pref"><input type="checkbox" data-curtain-alert="native"> браузер</label>
+            </div>
+          </div>
+        </div>
+        <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
+        <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
+        <div class="signal-compliance" id="signal-desk-compliance" aria-label="Чек-лист">
+          <p class="meta" id="signal-compliance-meta">Чек-лист…</p>
+        </div>
+      </div>
+      <div class="decision-frame is-idle is-density-brief is-robot-parallel" id="decision-frame" data-state="idle"
+           data-density="brief" hidden data-df-mount="trend">
+        <div class="decision-frame-toolbar">
+          <span class="decision-frame-kicker">Робот · параллель</span>
+          <span class="decision-frame-state" id="decision-frame-state" hidden></span>
+          <div class="decision-frame-density" role="group" aria-label="Детализация">
+            <button type="button" class="decision-frame-density-btn is-active" data-df-density="brief">кратко</button>
+            <button type="button" class="decision-frame-density-btn" data-df-density="full">подробно</button>
+          </div>
+        </div>
+        <button type="button" class="decision-frame-summary" id="decision-frame-summary"
+                aria-expanded="false" aria-controls="decision-frame-details">
+          <span class="decision-frame-status" id="decision-frame-status">—</span>
+          <span class="decision-frame-hero">
+            <span class="decision-frame-text" id="decision-frame-text">Загрузка…</span>
+            <span class="decision-frame-why" id="decision-frame-why" hidden></span>
+          </span>
+          <span class="decision-frame-hint" id="decision-frame-hint">факты</span>
+          <span class="decision-frame-meta" id="decision-frame-meta" hidden></span>
+        </button>
+        <div class="decision-frame-details" id="decision-frame-details" hidden>
+          <p class="decision-frame-details-title">Факты кадра · не тултип свечи</p>
+          <ul class="decision-frame-details-list" id="decision-frame-details-list"></ul>
+        </div>
+      </div>
+      <div class="signal-sync-panel" id="signal-sync-panel" hidden>
+        <div class="signal-sync-head">
+          <button type="button" class="btn btn-ghost btn-xs" id="signal-sync-toggle"
+                  aria-pressed="false" title="Контекст BR / Si / RI · sparklines + лента (DF-5)">
+            Контекст
+          </button>
+          <label class="signal-sync-anom check-label">
+            <input type="checkbox" id="signal-sync-anom-only">
+            только аномалии
+          </label>
+          <label class="signal-sync-preset check-label" title="Порядок peers в контексте">
+            соседние рынки
+            <select id="signal-sync-preset" aria-label="Порядок соседних рынков">
+              <option value="oil">BR · Si · RI</option>
+              <option value="index-oil">RI · BR · Si</option>
+            </select>
+          </label>
+          <span class="meta" id="signal-sync-meta">—</span>
+        </div>
+        <div class="signal-sync-body" id="signal-sync-body" hidden>
+          <div class="signal-sync-sparks" id="signal-sync-sparks" aria-label="Peers BR Si RI"></div>
+          <ul class="signal-sync-list" id="signal-sync-list"></ul>
+        </div>
+      </div>
+      <div class="signal-capital-panel" id="signal-capital-panel" hidden>
+        <div class="signal-capital-head">
+          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-toggle"
+                  aria-pressed="false" title="Веса рукавов капитала + live-rebalance (DF-6)">
+            Капитал
+          </button>
+          <label class="signal-capital-live check-label">
+            <input type="checkbox" id="signal-capital-live">
+            пересчёт весов
+          </label>
+          <span class="meta" id="signal-capital-meta">—</span>
+        </div>
+        <div class="signal-capital-body" id="signal-capital-body" hidden>
+          <div class="signal-capital-grid" id="signal-capital-grid">
+            <label title="Exclusive / BRM M5">M5 <input type="number" id="cap-w-m5" min="0" max="100" step="1"></label>
+            <label title="Positional H1">pos <input type="number" id="cap-w-pos" min="0" max="100" step="1"></label>
+            <label title="Calendar / arb">arb <input type="number" id="cap-w-arb" min="0" max="100" step="1"></label>
+          </div>
+          <p class="signal-capital-eff meta" id="signal-capital-eff">—</p>
+          <p class="signal-capital-risk meta" id="signal-capital-risk">—</p>
+          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-save">Сохранить веса</button>
+        </div>
+      </div>
+      <div class="signal-df-journal" id="signal-df-journal" hidden>
+        <div class="signal-df-journal-head">
+          <p class="signal-brief-title" id="signal-df-journal-title">Журнал кадров</p>
+          <div class="signal-df-journal-filters" id="signal-df-journal-filters" role="group" aria-label="Фильтр кадров">
+            <button type="button" class="signal-df-kind is-active" data-df-kind="">все</button>
+            <button type="button" class="signal-df-kind" data-df-kind="wait">ждёт</button>
+            <button type="button" class="signal-df-kind" data-df-kind="enter">в сделке</button>
+            <button type="button" class="signal-df-kind" data-df-kind="skip">пропуск</button>
+            <button type="button" class="signal-df-kind" data-df-kind="alloc">капитал</button>
+          </div>
+        </div>
+        <p class="signal-df-day-summary" id="signal-df-day-summary" hidden></p>
+        <p class="meta" id="signal-df-journal-meta">—</p>
+        <ul class="signal-df-journal-list" id="signal-df-journal-list"></ul>
+      </div>
+    </aside>
     <div class="signal-chart-wrap">
       <div class="signal-chart-bar">
         <p class="signal-chart-bar-label" id="signal-chart-label">График</p>
-        <button type="button" class="btn btn-ghost signal-guide-btn" id="signal-guide-open"
-                aria-haspopup="dialog" aria-controls="signal-guide-modal">
-          Как торгует робот
-        </button>
+        <div class="signal-chart-bar-actions">
+          <button type="button" class="signal-chart-expand-btn" id="signal-chart-expand"
+                  title="Развернуть график на весь экран"
+                  aria-pressed="false" aria-label="Развернуть график на весь экран">
+            <svg class="signal-chart-expand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="signal-chart-collapse-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="signal-chart-expand-text">На весь экран</span>
+            <span class="signal-chart-collapse-text">Вернуть обычный</span>
+          </button>
+          <button type="button" class="signal-chart-clear-clusters" id="signal-chart-clear-clusters" hidden
+                  title="Убрать кластеры с графика (Esc или Delete)">
+            Снять кластеры
+          </button>
+          <button type="button" class="btn btn-ghost signal-guide-btn" id="signal-guide-open"
+                  aria-haspopup="dialog" aria-controls="signal-guide-modal">
+            Как торгует робот
+          </button>
+        </div>
       </div>
       <p class="signal-impulse-banner" id="signal-impulse-banner" hidden></p>
       <div class="signal-chart-stage">
         <aside class="signal-chart-tools" aria-label="Инструменты графика">
           <button type="button" class="signal-tool" id="tool-footprint" aria-pressed="false"
-                  data-tip="Footprint: клик по свече → тяните диапазон → второй клик. Ручки по краям — правка, Delete/Esc — сброс.">
+                  data-tip="Профиль ленты: клик по свече → тяните диапазон → второй клик. Ручки по краям — правка, Delete/Esc — сброс.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-            <span class="signal-tool-tip">Footprint на свечу</span>
+            <span class="signal-tool-tip">Профиль ленты на свечу</span>
           </button>
           <button type="button" class="signal-tool" id="tool-clusters" aria-pressed="false"
-                  data-tip="Кластеры: объём по цене внутри свечи. С ленты — buy/sell, без ленты — по OHLC. На позиционном H1 включаются сразу.">
+                  data-tip="Кластеры: объём по цене внутри свечи. С ленты — покупки и продажи, без ленты — по ценам открытия, максимума, минимума и закрытия. Показываются на графике во весь экран, чтобы на обычном графике свечи оставались открытыми.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h3v-6H5zm5 0h3V6h-3zm5 0h3v-10h-3z"/></svg>
             <span class="signal-tool-tip">Кластеры</span>
           </button>
-          <button type="button" class="signal-tool" id="tool-macd" aria-pressed="false"
-                  data-tip="Дивергенция MACD CM_ULT_MACD_MTF 1 · 12/26/9 — гистограмма + маркеры bull/bear div.">
+          <button type="button" class="signal-tool is-active" id="tool-macd" aria-pressed="true"
+                  data-tip="Дивергенция MACD CM_ULT_MACD_MTF 1 · 12/26/9 — гистограмма + маркеры бычьей и медвежьей дивергенции.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h2v4H3zm4-6h2v10H7zm4-4h2v14h-2zm4 7h2v7h-2zm4-9h2v16h-2z"/></svg>
             <span class="signal-tool-tip">Дивергенция MACD 12/26/9</span>
           </button>
           <button type="button" class="signal-tool is-active" id="tool-profile" aria-pressed="true"
-                  data-tip="Проторгованные объёмы — горизонтальный volume profile (VAP) слева.">
+                  data-tip="Проторгованные объёмы — горизонтальный профиль объёма слева.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5H8v2h13V5zm0 6H11v2h10v-2zm0 6H6v2h15v-2zM3 4h2v16H3z"/></svg>
             <span class="signal-tool-tip">Проторгованные объёмы</span>
           </button>
@@ -180,143 +312,86 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h11M12 6l8 6-8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div id="signal-chart" class="chart signal-chart"></div>
-          <div id="signal-macd-wrap" class="signal-macd-wrap" hidden>
+          <div id="signal-macd-wrap" class="signal-macd-wrap">
             <div id="signal-macd" class="chart signal-macd"></div>
           </div>
           <div id="signal-volume-wrap" class="signal-volume-wrap" hidden>
             <div id="signal-volume" class="chart signal-volume"></div>
           </div>
         </div>
+        <aside class="signal-fp-ladder" id="signal-fp-ladder" hidden aria-label="Кластеры выбранных свечей"></aside>
       </div>
+      <div class="signal-chart-marks" id="signal-chart-marks" hidden aria-label="Метки на графике"></div>
+      <div class="signal-candle-note" id="signal-candle-note" hidden></div>
       <p class="meta" id="signal-chart-hint">
-        M5 · колесо — зум под курсором (и на MACD/объёме) · Shift+колесо — сдвиг · линейка в тулбаре или Shift+тяни · двойной клик — авто-цена ·
-        Footprint / MACD / VAP / тренд / MA ·
-        <a href="/view/investments">инвестиции · графики</a> ·
-        <span class="lg-hi">HI/LO</span> ·
-        <span class="lg-zone">TOP/BOT</span> · ENTRY/SL/TP
+        Колёсико — зум · Shift+колёсико — сдвиг · двойной клик — авто-цена ·
+        профиль ленты / MACD / профиль объёма · <a href="/view/investments">инвестиции</a>
       </p>
-      <div class="decision-frame is-idle is-density-brief" id="decision-frame" data-state="idle"
-           data-density="brief" hidden data-df-mount="trend">
-        <div class="decision-frame-toolbar">
-          <span class="decision-frame-kicker">Почему так</span>
-          <span class="decision-frame-state" id="decision-frame-state" hidden></span>
-          <div class="decision-frame-density" role="group" aria-label="Детализация">
-            <button type="button" class="decision-frame-density-btn is-active" data-df-density="brief">кратко</button>
-            <button type="button" class="decision-frame-density-btn" data-df-density="full">подробно</button>
+    </div>
+    <div class="signal-desk-right" id="signal-desk-right">
+      <aside class="signal-dom" aria-label="Стакан">
+        <div class="signal-dom-head">
+          <h3>Стакан</h3>
+          <p class="meta" id="signal-dom-meta">—</p>
+        </div>
+        <div class="signal-dom-imbalance" id="signal-dom-imbalance" hidden>
+          <div class="signal-dom-imb-bid" id="signal-dom-imb-bid"></div>
+          <div class="signal-dom-imb-ask" id="signal-dom-imb-ask"></div>
+        </div>
+        <div class="signal-dom-ladder-wrap">
+          <div class="signal-dom-ladder-head">
+            <span title="Лимиты на покупку">Спрос</span>
+            <span title="Объём в стакане">Лоты</span>
+            <span>Цена</span>
+            <span title="Объём в стакане">Лоты</span>
+            <span title="Лимиты на продажу">Предложение</span>
+            <span title="Проторговано: покупки × продажи">Лента</span>
+          </div>
+          <div class="signal-dom-ladder" id="signal-dom-body" role="table" aria-label="Биржевой стакан">
+            <div class="signal-dom-empty">грузим стакан…</div>
           </div>
         </div>
-        <button type="button" class="decision-frame-summary" id="decision-frame-summary"
-                aria-expanded="false" aria-controls="decision-frame-details">
-          <span class="decision-frame-status" id="decision-frame-status">—</span>
-          <span class="decision-frame-hero">
-            <span class="decision-frame-text" id="decision-frame-text">Загрузка…</span>
-            <span class="decision-frame-why" id="decision-frame-why" hidden></span>
-          </span>
-          <span class="decision-frame-hint" id="decision-frame-hint">факты</span>
-          <span class="decision-frame-meta" id="decision-frame-meta" hidden></span>
-        </button>
-        <div class="decision-frame-details" id="decision-frame-details" hidden>
-          <p class="decision-frame-details-title">Факты кадра · не тултип свечи</p>
-          <ul class="decision-frame-details-list" id="decision-frame-details-list"></ul>
-        </div>
-      </div>
-      <div class="signal-sync-panel" id="signal-sync-panel" hidden>
-        <div class="signal-sync-head">
-          <button type="button" class="btn btn-ghost btn-xs" id="signal-sync-toggle"
-                  aria-pressed="false" title="Контекст BR / Si / RI · sparklines + лента (DF-5)">
-            Контекст
-          </button>
-          <label class="signal-sync-anom check-label">
-            <input type="checkbox" id="signal-sync-anom-only">
-            только аномалии
-          </label>
-          <label class="signal-sync-preset check-label" title="Порядок peers в контексте">
-            peers
-            <select id="signal-sync-preset" aria-label="Preset peers">
-              <option value="oil">BR · Si · RI</option>
-              <option value="index-oil">RI · BR · Si</option>
-            </select>
-          </label>
-          <span class="meta" id="signal-sync-meta">—</span>
-        </div>
-        <div class="signal-sync-body" id="signal-sync-body" hidden>
-          <div class="signal-sync-sparks" id="signal-sync-sparks" aria-label="Peers BR Si RI"></div>
-          <ul class="signal-sync-list" id="signal-sync-list"></ul>
-        </div>
-      </div>
-      <div class="signal-capital-panel" id="signal-capital-panel" hidden>
-        <div class="signal-capital-head">
-          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-toggle"
-                  aria-pressed="false" title="Веса рукавов капитала + live-rebalance (DF-6)">
-            Капитал
-          </button>
-          <label class="signal-capital-live check-label">
-            <input type="checkbox" id="signal-capital-live">
-            live-rebalance
-          </label>
-          <span class="meta" id="signal-capital-meta">—</span>
-        </div>
-        <div class="signal-capital-body" id="signal-capital-body" hidden>
-          <div class="signal-capital-grid" id="signal-capital-grid">
-            <label title="Exclusive / BRM M5">M5 <input type="number" id="cap-w-m5" min="0" max="100" step="1"></label>
-            <label title="Positional H1">pos <input type="number" id="cap-w-pos" min="0" max="100" step="1"></label>
-            <label title="Calendar / arb">arb <input type="number" id="cap-w-arb" min="0" max="100" step="1"></label>
-          </div>
-          <p class="signal-capital-eff meta" id="signal-capital-eff">—</p>
-          <p class="signal-capital-risk meta" id="signal-capital-risk">—</p>
-          <button type="button" class="btn btn-ghost btn-xs" id="signal-capital-save">Сохранить веса</button>
-        </div>
-      </div>
-      <div class="signal-brief is-density-brief" id="signal-desk-brief" data-density="brief" aria-live="polite">
-        <p class="signal-brief-title">
-          Сейчас на рынке
-          <span class="signal-brief-density" role="group" aria-label="Детализация рынка">
-            <button type="button" class="signal-brief-density-btn is-active" data-brief-density="brief">кратко</button>
-            <button type="button" class="signal-brief-density-btn" data-brief-density="full">подробно</button>
-          </span>
+        <p class="meta signal-dom-legend">
+          Зелёная зона — заявки на покупку · красная — заявки на продажу. Тики идут в свечу, цвет стакана не меняют.
         </p>
-        <div class="signal-brief-hero" id="signal-desk-brief-hero" hidden></div>
-        <div class="signal-brief-body" id="signal-desk-brief-body">Загрузка среза…</div>
-        <div class="signal-compliance" id="signal-desk-compliance" aria-label="Чек-лист">
-          <p class="meta" id="signal-compliance-meta">Чек-лист…</p>
+        <div class="signal-book-changes-head">
+          <span>Изменения стакана</span>
+          <span class="meta" id="signal-book-changes-meta" hidden></span>
         </div>
+        <div class="signal-book-changes" id="signal-book-changes" aria-label="Лента изменений стакана">
+          <div class="signal-book-changes-empty">срезы стакана ещё собираются</div>
+        </div>
+        <div class="signal-book-changes-head">
+          <span>Стакан за сессию</span>
+          <span class="meta" id="signal-book-session-meta" hidden></span>
+        </div>
+        <div class="signal-book-changes" id="signal-book-session" aria-label="След стены за сессию">
+          <div class="signal-book-changes-empty">след сессии ещё собирается</div>
+        </div>
+        <div class="signal-tape-head">Лента сделок</div>
+        <div class="signal-tape" id="signal-tape" aria-label="Time and Sales"></div>
+        <style>
+          .signal-tape-head { font-size: 0.72rem; opacity: 0.65; margin: 0.55rem 0 0.25rem; }
+          .signal-tape { max-height: 11rem; overflow: auto; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
+          .signal-tape-row { display: flex; justify-content: space-between; gap: 0.4rem; }
+          .signal-tape-row.is-buy { color: #15803d; }
+          .signal-tape-row.is-sell { color: #b91c1c; }
+        </style>
+      </aside>
+      <aside class="signal-plaque-slot" id="signal-plaque-slot" aria-label="Статусы роботов"></aside>
+    </div>
+  </div>
+  <div class="signal-desk-below" id="signal-desk-below">
+    <div class="signal-paper-panel" id="signal-paper-panel" hidden>
+      <p class="signal-brief-title" id="signal-paper-title">Сделки сегодня</p>
+      <p class="meta" id="signal-paper-meta">—</p>
+      <div class="signal-paper-scroll">
+        <table class="signal-paper-table">
+          <thead><tr><th>Дата</th><th>Вход</th><th>Выход</th><th>Сторона</th><th>Лоты</th><th>Причина</th><th>Результат</th><th>Счёт</th></tr></thead>
+          <tbody id="signal-paper-body"></tbody>
+        </table>
       </div>
     </div>
-    <aside class="signal-dom" aria-label="Стакан">
-      <div class="signal-dom-head">
-        <h3>Стакан · DOM</h3>
-        <p class="meta" id="signal-dom-meta">—</p>
-      </div>
-      <div class="signal-dom-imbalance" id="signal-dom-imbalance" hidden>
-        <div class="signal-dom-imb-bid" id="signal-dom-imb-bid"></div>
-        <div class="signal-dom-imb-ask" id="signal-dom-imb-ask"></div>
-      </div>
-      <div class="signal-dom-ladder-wrap">
-        <div class="signal-dom-ladder-head">
-          <span title="Лимиты на покупку">Bid</span>
-          <span title="Объём в стакане">Qty</span>
-          <span>Цена</span>
-          <span title="Объём в стакане">Qty</span>
-          <span title="Лимиты на продажу">Ask</span>
-          <span title="Проторговано: buy × sell">Tape</span>
-        </div>
-        <div class="signal-dom-ladder" id="signal-dom-body" role="table" aria-label="Биржевой стакан">
-          <div class="signal-dom-empty">грузим стакан…</div>
-        </div>
-      </div>
-      <p class="meta signal-dom-legend">
-        Зелёная зона — bids · красная — asks. Тики идут в свечу, цвет стакана не меняют.
-      </p>
-      <div class="signal-tape-head">Лента сделок</div>
-      <div class="signal-tape" id="signal-tape" aria-label="Time and Sales"></div>
-      <style>
-        .signal-tape-head { font-size: 0.72rem; opacity: 0.65; margin: 0.55rem 0 0.25rem; }
-        .signal-tape { max-height: 11rem; overflow: auto; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
-        .signal-tape-row { display: flex; justify-content: space-between; gap: 0.4rem; }
-        .signal-tape-row.is-buy { color: #15803d; }
-        .signal-tape-row.is-sell { color: #b91c1c; }
-      </style>
-    </aside>
   </div>
   <button type="button" class="signal-pressure-fab" id="signal-pressure-fab" hidden
           aria-label="К давлению стакана" title="К блоку давления стакана">
@@ -331,9 +406,9 @@
        aria-labelledby="signal-guide-title" tabindex="-1">
     <header class="signal-guide-head">
       <div>
-        <p class="signal-guide-kicker">TRINITY · Trend</p>
+        <p class="signal-guide-kicker">TRINITY · Тренд</p>
         <h3 id="signal-guide-title">Как работает стратегия</h3>
-        <p class="signal-guide-lead" id="signal-guide-lead">Короткая инструкция: полки TOP/BOT на BR M5, сторона по чеклисту, как читать desk.</p>
+        <p class="signal-guide-lead" id="signal-guide-lead">Короткая инструкция: верхняя и нижняя полки на BR M5, сторона по чеклисту, как читать экран.</p>
       </div>
       <button type="button" class="signal-guide-close" id="signal-guide-close"
               data-guide-close aria-label="Закрыть">×</button>
@@ -379,15 +454,15 @@
       <article class="signal-guide-section" id="guide-idea" data-guide-scope="range">
         <h4>Идея простыми словами</h4>
         <p>
-          День на нефти — коридор: сверху «потолок» объёма (полка <strong>TOP</strong>),
-          снизу «пол» (<strong>BOT</strong>). Цена чаще <em>отскакивает</em> от этих полок,
+          День на нефти — коридор: сверху «потолок» объёма (<strong>верхняя полка</strong>),
+          снизу «пол» (<strong>нижняя полка</strong>). Цена чаще <em>отскакивает</em> от этих полок,
           чем спокойно гуляет посередине «ничья земля». Робот ждёт, пока рынок
-          <em>нормально</em> ткнётся в полку и даст отказ (reject) — или пробьёт её
+          <em>нормально</em> ткнётся в полку и даст отказ — или пробьёт её
           и вернётся «проверить» (ретест) — и только тогда выставляет лимитки.
         </p>
         <p>
           Узкая специализация: <strong>только нефтяной фьючерс BR на пятиминутках (M5)</strong>,
-          текущий front-month. Середину канала не ловит и не дёргается на каждое касание «на всякий».
+          текущий ближайший контракт. Середину канала не ловит и не дёргается на каждое касание «на всякий».
         </p>
         <p class="signal-guide-note">
           Это не прогноз «нефть вырастет». Это дисциплина:
@@ -399,24 +474,24 @@
         <h4>Как проходит день робота</h4>
         <div class="signal-guide-flow" aria-hidden="true">
           <span>открытие</span><i>→</i>
-          <span>карта HI/LO · TOP/BOT</span><i>→</i>
+          <span>карта максимума и минимума · верхняя и нижняя полки</span><i>→</i>
           <span>ветер часа</span><i>→</i>
           <span>касание полки</span><i>→</i>
           <span>лимиты · стоп · цели</span>
         </div>
         <ol class="signal-guide-steps">
           <li><strong>Утро / старт сессии.</strong> Строит карту дня: где сегодня максимум и минимум,
-            где лежат полки объёма под HI и над LO (обычно 15–20 пунктов по BR).</li>
+            где лежат полки объёма под максимумом дня и над минимумом дня (обычно 15–20 пунктов по BR).</li>
           <li><strong>Каждый закрытый час.</strong> Обновляет «ветер» — куда смотрит старший час (H1 из тех же M5).
             С ветром можно полный размер; против ветра — осторожнее или только отскок.</li>
           <li><strong>На каждой закрытой пятиминутке.</strong> Смотрит, есть ли у полки качественное касание
-            (фитиль в зону и закрытие обратно — reject), не режет ли микро (нож, импульс против часа).</li>
+            (фитиль в зону и закрытие обратно — отказ), не режет ли микро (нож, импульс против часа).</li>
           <li><strong>Если сценарий собран и фильтры зелёные</strong> — три лимита у зоны, стоп за полкой,
-            цели TP1 → TP2 → TP3. Paper исполняет по <em>закрытым</em> M5, не по «дышащей» свече.</li>
-          <li><strong>В сделке.</strong> TP1 — снять ~⅓, стоп в безубыток, дальше трейл.
-            TP2 — закрыть основную часть (в сумме ≈75%), оставить хвост ~25%.
-            TP3 — чуть дальше TP2 (ещё полстопы): закрывает этот хвост.
-            На 1 лоте или неполном наборе сетки третьей цели нет — закрытие на TP2.</li>
+            цели 1 → 2 → 3. Бумажная торговля исполняет по <em>закрытым</em> M5, не по «дышащей» свече.</li>
+          <li><strong>В сделке.</strong> Цель 1 — снять ~⅓, стоп в безубыток, дальше трейл.
+            Цель 2 — закрыть основную часть (в сумме ≈75%), оставить хвост ~25%.
+            Цель 3 — чуть дальше цели 2 (ещё полстопы): закрывает этот хвост.
+            На 1 лоте или неполном наборе сетки третьей цели нет — закрытие на цели 2.</li>
           <li><strong>Вечер после ~19:00 и края сессии.</strong> Новых сетапов нет: тонкий рынок.
             Основное окно ≈ 10:20–18:30 МСК.</li>
         </ol>
@@ -429,7 +504,7 @@
           Он ищет <strong>явный часовой тренд</strong> за последние недели: серия «выше хай / выше лой»
           или зеркально вниз. Не лезет в самый нос хода и не ставит лимитки в пустоту —
           цель — <strong>средняя полка объёма</strong>, где рынок уже стоял и оставил жирный след
-          (HVN), а не нарисованная «поддержка из головы».
+          (полка объёма), а не нарисованная «поддержка из головы».
         </p>
         <p>
           Вселенная: нефть, RTS, газ, Si, золото, MIX. В работу берётся
@@ -454,22 +529,22 @@
         </div>
         <ol class="signal-guide-steps">
           <li><strong>Утро.</strong> Ночной гэп на графике может быть виден, но
-            <em>отдельный рукав «закрытие гэпа» сейчас выключен</em> — bounce от полки
-            из‑за гэпа больше не усыпляем.</li>
+            <em>отдельный рукав «закрытие гэпа» сейчас выключен</em> — отскок от полки
+            из‑за гэпа больше не откладываем.</li>
           <li><strong>Раз в закрытый час.</strong> Крутит семьи (BR / RI / NG / Si / GD / MIX),
             ищет явную структуру, три объёмные полки, берёт <em>среднюю</em>,
             меряет ширину и куда воткнуть стоп в объёме.</li>
-          <li><strong>Близость к цене.</strong> Если last уже улетел далеко от mid полки
-            (дальше порога unlock) — эту семью не армим: pending всё равно сняли бы.
+          <li><strong>Близость к цене.</strong> Если цена уже ушла далеко от середины полки
+            (дальше допустимого расстояния) — эту семью не готовим к входу: отложенные заявки всё равно сняли бы.
             Слот ротации уходит тому, у кого полка под рукой.</li>
           <li><strong>Перед лимитками.</strong> Стакан у полки, лента, кластеры:
-            толпа с нами или против; не «воздушная» ли стена (spoof).</li>
+            толпа с нами или против; не «воздушная» ли стена (ложные заявки).</li>
           <li><strong>Вход.</strong> Четыре лимитки в зоне, объёмы <strong>1 : 1 : 2 : 4</strong>.
             Стоп в ближайшем объёме за зоной. Цель — следующий экстремум по тренду
-            (или 2R, если экстремума нет).</li>
+            (или две величины риска, если экстремума нет).</li>
           <li><strong>Набор и трейл.</strong> Пока сетка копится — стоп на полке не двигаем.
             Набрали или уже в БУ — стоп за закрытый час <em>с нами</em>, назад не отпускаем.</li>
-          <li><strong>После 16:00 МСК.</strong> Новых bounce нет (анти-овернайт);
+          <li><strong>После 16:00 МСК.</strong> Новых отскоков нет (без переноса через ночь);
             уже висящая сетка живёт своим стопом и целью.</li>
         </ol>
       </article>
@@ -477,7 +552,7 @@
       <article class="signal-guide-section" id="guide-looks-pos" data-guide-scope="positional" hidden>
         <h4>На что смотрит — по пунктам</h4>
         <ul class="signal-guide-list">
-          <li><strong>Часовой тренд</strong> — нужны понятные хаи/лои.
+          <li><strong>Часовой тренд</strong> — нужны понятные максимумы и минимумы.
             Пила без структуры → входа нет, даже если «свечи красивые».</li>
           <li><strong>Профиль объёма на отрезок тренда</strong> — где рынок реально стоял,
             не линия «поддержки из головы».</li>
@@ -485,8 +560,8 @@
             Вход — в <em>средний</em>: не в дальний край тренда и не в ближайший «нос».</li>
           <li><strong>Ширина полки</strong> — слишком узкая или жирно широкая зона не торгуется.
             Стоп должен жить в объёме, не «в воздухе».</li>
-          <li><strong>Близость last к полке</strong> — далеко улетела цена → не вешаем мёртвую сетку.</li>
-          <li><strong>Стакан у полки</strong> — где толпа, живая ли стена, не spoof.</li>
+          <li><strong>Близость цены к полке</strong> — далеко ушла цена → не вешаем мёртвую сетку.</li>
+          <li><strong>Стакан у полки</strong> — где толпа, живая ли стена, нет ли ложных заявок.</li>
           <li><strong>Лента и кластеры</strong> — крупный объём у полки с нами или против.</li>
           <li><strong>По нефти</strong> ещё WTI, запасы EIA и COT. Нет данных — не выдумывает,
             чек-лист идёт как есть.</li>
@@ -511,8 +586,8 @@
           </div>
         </div>
         <p>
-          На графике зона входа — средняя полка. Подписи HI/LO на позиционной —
-          ориентиры хода на видимом отрезке часа, не дневные TOP/BOT диапазонного робота.
+          На графике зона входа — средняя полка. Подписи максимума и минимума на позиционной —
+          ориентиры хода на видимом отрезке часа, не дневные верхняя и нижняя полки диапазонного робота.
         </p>
       </article>
 
@@ -520,34 +595,34 @@
         <h4>Ночной гэп: рукав сейчас выключен</h4>
         <p>
           Раньше у позиционной был <strong>отдельный утренний рукав</strong> «закрытие гэпа»
-          (до 10:00, не пирамида 1:1:2:4) — и пока гэп висел, обычный bounce от средней полки
-          <em>спал</em>, чтобы не купить нож в незакрытый разрыв.
+          (до 10:00, не пирамида 1:1:2:4) — и пока гэп висел, обычный отскок от средней полки
+          <em>ждал</em>, чтобы не купить нож в незакрытый разрыв.
         </p>
         <p>
-          На практике рукав мешал основному чек-листу HVN: утром часто тишина по bounce,
-          а gap-сделки давали шум. Поэтому <strong>GAP_FILL и bounce-sleep выключены по умолчанию</strong>
-          (<code>positionalGapTrade=false</code>). На графике гэп всё ещё можно увидеть —
+          На практике рукав мешал основному чек-листу полок объёма: утром часто тишина по отскоку,
+          а сделки на закрытие гэпа давали шум. Поэтому <strong>закрытие гэпа и ожидание отскока из-за гэпа выключены по умолчанию</strong>.
+          На графике гэп всё ещё можно увидеть —
           это ориентир, не боевой сценарий.
         </p>
         <div class="signal-guide-cards">
           <div class="signal-guide-card">
             <p class="signal-guide-card-kicker">Сейчас</p>
             <p>
-              Позиционная торгует <strong>чистый H1 bounce</strong> от средней полки объёма.
-              Открытый overnight-гэп сам по себе вход не блокирует и не запускает gap-arm.
+              Позиционная торгует <strong>отскок на часовом графике</strong> от средней полки объёма.
+              Открытый ночной гэп сам по себе вход не блокирует и не запускает вход на закрытие гэпа.
             </p>
           </div>
           <div class="signal-guide-card">
             <p class="signal-guide-card-kicker">Если вернуть</p>
             <p>
-              Рукав можно снова включить флагом — тогда снова появятся gap-входы до 10:00
-              и sleep bounce до касания prior close. Без явного go оператора — не трогаем.
+              Рукав можно снова включить флагом — тогда снова появятся входы на закрытие гэпа до 10:00
+              и ожидание отскока до касания вчерашнего закрытия. Без явного решения оператора — не трогаем.
             </p>
           </div>
         </div>
         <p class="signal-guide-note">
           На полоске больше не ждите режим «закрытие гэпа». Тишина утром при гэпе —
-          это уже обычные фильтры полки (ширина, близость, size), а не «отскок спит».
+          это уже обычные фильтры полки (ширина, близость, размер), а не «отскок спит».
         </p>
       </article>
 
@@ -570,7 +645,7 @@
           <li>Фундамент по нефти <em>и</em> толпа в стакане оба против стороны часа.</li>
           <li>Крупный объём в ленте / кластерах против часа — «кита» не догоняем.</li>
           <li>У полки стояла крупная заявка и её сняли без опоры — стену якорем не считаем.</li>
-          <li>Soft-уроки прошлых closes (WIN/LOSS) — похожий стек может сказать «подожди»
+          <li>Уроки из прошлых закрытий (прибыль или убыток) — похожий стек может сказать «подожди»
             или урезать размер; сторону часа не крутят.</li>
         </ul>
         <p class="signal-guide-note">
@@ -590,7 +665,7 @@
           <li>Пробой сформированного экстремума — стоп в безубыток, незаполненный хвост снимаем.</li>
         </ul>
         <p class="signal-guide-note">
-          Стоп и тейк считаются по ходу часа, как у брокера, а не «подождать закрытие и потом решить».
+          Стоп и цель считаются по ходу часа, как у брокера, а не «подождать закрытие и потом решить».
         </p>
       </article>
 
@@ -600,10 +675,10 @@
           <li>Тумблер «Авто» на этом экране = тот же выключатель в Настройках.
             Независимо от диапазонной нефти и от BRM.</li>
           <li>Раз в закрытый час: выбирает семью, строит сетку, пишет план в историю.</li>
-          <li>Paper исполняет лимиты, стоп и трейл. Реальные ордера на FORTS выключены.</li>
+          <li>Бумажная торговля исполняет лимиты, стоп и трейл. Реальные ордера на FORTS выключены.</li>
           <li>На полоске «Робот»: пауза / сканирует / ждёт набор / в сделке.</li>
         </ol>
-        <p>Если тумблер выключен — график, стакан и план видны, paper-входов нет. Решение входить — за вами.</p>
+        <p>Если тумблер выключен — график, стакан и план видны, бумажных входов нет. Решение входить — за вами.</p>
         <p class="signal-guide-note">
           Режим: <a href="/view/settings#positional-playbook-settings">Настройки · позиционная</a>.
           Полное описание — <a href="/view/trend-strategy#pos">стратегия тренда · позиционная</a>.
@@ -615,9 +690,9 @@
         <ul class="signal-guide-list">
           <li>Нет явного часового тренда или нет трёх объёмных полок по касаниям.</li>
           <li>Средняя полка слишком узкая / широкая, или стоп некуда воткнуть в объёме.</li>
-          <li>Полка «археология»: last уже далеко от mid — не армим мёртвый pending, слот уходит другой семье.</li>
+          <li>Полка далеко от цены: цена уже ушла от середины полки — не готовим мёртвую отложенную заявку, слот уходит другой семье.</li>
           <li>Не хватает лотов на пирамиду 1:1:2:4 под риск счёта (нужно ≥4).</li>
-          <li>После 16:00 МСК новых bounce нет; уже открытая сетка живёт своим правилом.</li>
+          <li>После 16:00 МСК новых отскоков нет; уже открытая сетка живёт своим правилом.</li>
           <li>Охота (кит / фундамент против) или лимит убытка по книге — ждут, сторону не крутят.</li>
         </ul>
         <p>Тишина чаще значит «фильтр сработал», а не «робот сломался».</p>
@@ -637,12 +712,12 @@
         <p>
           Узкая специализация, а не «бот на всё». Параметры (ширина полки, пункт, сессия,
           календарь запасов, поведение стакана) калибруются на BR. Один инструмент —
-          один край, честный журнал и paper без смешения рынков.
+          один край, честный журнал и бумажная торговля без смешения рынков.
         </p>
         <ul class="signal-guide-list">
           <li><strong>Ликвидность</strong> — дневные полки на BR M5 читаются стабильнее, чем на тонких контрактах.</li>
           <li><strong>Честный разбор</strong> — все сделки и пропуски копятся по нефти, проще понять, что работает.</li>
-          <li><strong>Инструменты desk</strong> — footprint, VAP, DOM, gap-fill, события нефти заточены под этот контур.</li>
+          <li><strong>Инструменты экрана</strong> — профиль ленты, профиль объёма, стакан, закрытие гэпа, события нефти заточены под этот контур.</li>
         </ul>
         <p class="signal-guide-note">
           Другие инструменты — только после валидации на BR. Сейчас один фокус: нефть.
@@ -652,14 +727,14 @@
       <article class="signal-guide-section" id="guide-map" data-guide-scope="range">
         <h4>Карта дня на графике — что означают линии</h4>
         <ul class="signal-guide-list">
-          <li><span class="lg-hi">HI / LO</span> — максимум и минимум текущего дня.</li>
-          <li><span class="lg-zone">TOP</span> — полка под HI (обычно 15–20 пунктов по BR): «потолок» объёма.</li>
-          <li><span class="lg-zone">BOT</span> — полка над LO той же ширины: «пол» объёма.</li>
-          <li><strong>AVG / SL / TP</strong> — пока робот <em>в сделке</em> (факт. вход).
-            Пока план только armed — линии с подписью <em>план BUY/SELL</em>, это ещё не закрытая сделка.</li>
+          <li><span class="lg-hi">Максимум / минимум</span> — максимум и минимум текущего дня.</li>
+          <li><span class="lg-zone">Верхняя полка</span> — полка под максимумом дня (обычно 15–20 пунктов по BR): «потолок» объёма.</li>
+          <li><span class="lg-zone">Нижняя полка</span> — полка над минимумом дня той же ширины: «пол» объёма.</li>
+          <li><strong>Средняя цена входа / стоп / цель</strong> — пока робот <em>в сделке</em> (факт. вход).
+            Пока план только подготовлен — линии с подписью <em>план покупки или продажи</em>, это ещё не закрытая сделка.</li>
         </ul>
         <p class="signal-guide-note">
-          Полки фиксируются на день (day-lock). Пробой снимает полку и даёт перезамок.
+          Полки фиксируются на день. Пробой снимает полку и даёт перезамок.
           Если цена 2–3 часа живёт у одной полки, а робот «залип» на дальней —
           фокус переключается на ближнюю.
         </p>
@@ -676,27 +751,27 @@
           <li><strong>С ветром</strong> — полный размер.</li>
           <li><strong>Против ветра</strong> — чаще только отскок и/или меньший размер.</li>
           <li><strong>Ретест после пробоя</strong> — вход после того, как полка пробита и цена вернулась проверить её с нужной стороны.</li>
-          <li>На dump-дне при HTF DOWN bounce у BOT всё же можно, если есть reject и
-            H1 тормозит сброс или цена два раза закрылась над mid BOT.</li>
-          <li><strong>Gap-fill</strong>: пока гэп дня открыт — против заполнения не торгуем;
-            с заполнением — только если HTF согласен (FLAT = пропуск). Ретест после пробоя не блокируется.</li>
+          <li>В день падения при нисходящем старшем часе отскок у нижней полки всё же можно брать, если есть отказ и
+            часовой график тормозит сброс или цена два раза закрылась над серединой нижней полки.</li>
+          <li><strong>Закрытие гэпа</strong>: пока гэп дня открыт — против заполнения не торгуем;
+            с заполнением — только если старший час согласен (боковик означает пропуск). Ретест после пробоя не блокируется.</li>
         </ul>
       </article>
 
       <article class="signal-guide-section" id="guide-phase" data-guide-scope="range">
         <h4>Фаза дня и качество касания</h4>
         <ul class="signal-guide-list">
-          <li><strong>После дампа / ралли</strong> — приоритет отскока у противоположной полки (BOT / TOP).</li>
+          <li><strong>После дампа / ралли</strong> — приоритет отскока у противоположной полки (нижней или верхней).</li>
           <li><strong>Продолжение тренда</strong> — приоритет ретеста в сторону ветра.</li>
-          <li><strong>Касание</strong> — нужен wick в зону и закрытие обратно (reject).
+          <li><strong>Касание</strong> — нужен фитиль в зону и закрытие обратно.
             «Коснулись тенью и уехали дальше» — это не наш вход.
             Бычья/медвежья свеча и давление стакана — мягкий бонус.</li>
-          <li>Ясный reject у BOT/TOP важнее «ожидания ретеста» на этой же полке
-            (не путать восстановление над BOT с ретестом TOP после пробоя).</li>
+          <li>Ясный отказ у нижней или верхней полки важнее «ожидания ретеста» на этой же полке
+            (не путать восстановление над нижней полкой с ретестом верхней полки после пробоя).</li>
         </ul>
         <p class="signal-guide-note">
-          Сейчас обкатка на paper (SANDBOX_FAIR) по живой ленте T-Invest —
-          смотрите блок «Робот» и statement. Реальные ордера выключены.
+          Сейчас обкатка в бумажной торговле по живой ленте T-Invest —
+          смотрите блок «Робот» и отчёт. Реальные ордера выключены.
         </p>
       </article>
 
@@ -704,11 +779,11 @@
         <h4>Два сценария входа — наглядно</h4>
         <div class="signal-guide-cards">
           <div class="signal-guide-card">
-            <p class="signal-guide-card-kicker">Отскок (BOUNCE)</p>
+            <p class="signal-guide-card-kicker">Отскок</p>
             <p>
-              Цена подходит к TOP или BOT и <em>отскакивает</em> с reject.
-              Учитываются ветер H1, фаза дня, gap-fill и макро-фильтр.
-              Пример: дамп дня → касание BOT → фитиль вниз и закрытие выше → покупка от пола.
+              Цена подходит к верхней или нижней полке и <em>отскакивает</em> с отказом.
+              Учитываются ветер H1, фаза дня, закрытие гэпа и макрофильтр.
+              Пример: дамп дня → касание нижней полки → фитиль вниз и закрытие выше → покупка от пола.
             </p>
           </div>
           <div class="signal-guide-card">
@@ -716,7 +791,7 @@
             <p>
               Полка пробита и закреплена, цена возвращается «проверить» с правильной стороны.
               Вход в сторону пробоя сеткой у полки — приоритет чек-листа.
-              Пример: пробой TOP вверх → откат к бывшей полке сверху → покупка на ретесте.
+              Пример: пробой верхней полки вверх → откат к бывшей полке сверху → покупка на ретесте.
             </p>
           </div>
         </div>
@@ -725,25 +800,25 @@
         </p>
         <div class="signal-guide-cards">
           <div class="signal-guide-card">
-            <p class="signal-guide-card-kicker">TP1</p>
+            <p class="signal-guide-card-kicker">Цель 1</p>
             <p>Первая цель ≈ размера стопа. Касание (фитиль) → снять ~⅓, стоп в безубыток, хвост трейлом.</p>
           </div>
           <div class="signal-guide-card">
-            <p class="signal-guide-card-kicker">TP2</p>
+            <p class="signal-guide-card-kicker">Цель 2</p>
             <p>Основная цель (отскок дальше, ретест чуть ближе). Закрываем до ~75% позиции суммарно, оставляем хвост ~25%.</p>
           </div>
         </div>
         <div class="signal-guide-cards">
           <div class="signal-guide-card">
-            <p class="signal-guide-card-kicker">TP3 — когда есть</p>
-            <p>Ставится сразу в плане: на полстопы дальше TP2.
+            <p class="signal-guide-card-kicker">Цель 3 — когда есть</p>
+            <p>Ставится сразу в плане: на полстопы дальше цели 2.
               Живёт только если сетка набралась полностью (обычно от 3 лотов).
-              Закрывает оставшийся хвост. Пока ждём TP3 — стоп продолжает трейл.</p>
+              Закрывает оставшийся хвост. Пока ждём цель 3 — стоп продолжает трейл.</p>
           </div>
           <div class="signal-guide-card">
-            <p class="signal-guide-card-kicker">Когда TP3 нет</p>
+            <p class="signal-guide-card-kicker">Когда цели 3 нет</p>
             <p>1 лот, частичный набор сетки или сценарий без полного грида —
-              на TP2 закрывается всё. Третьей линии на графике не будет.</p>
+              на цели 2 закрывается всё. Третьей линии на графике не будет.</p>
           </div>
         </div>
       </article>
@@ -752,19 +827,19 @@
         <h4>Микро · стакан и лента</h4>
         <p>
           Перед лимитками робот глядит ленту и старший час. Жёстко режет только
-          <strong>узкий veto</strong> (обкатан на октябрьском OOS и оставлен как baseline) —
+          <strong>узкий запрет входа</strong> (проверен на октябрьских данных вне выборки и оставлен как основа) —
           остальное видно в разборе «как видит робот» мягким фоном.
         </p>
         <ul class="signal-guide-list">
-          <li><strong>Нож</strong> — не покупаем в свежий каскад продаж (hard на BUY).</li>
-          <li><strong>Импульс против HTF</strong> — сбор стопов / нож / ракета против стороны
+          <li><strong>Нож</strong> — не покупаем в свежий каскад продаж (жёсткий запрет покупки).</li>
+          <li><strong>Импульс против старшего часа</strong> — сбор стопов / нож / ракета против стороны
             при встречном часу → лимиток не будет.</li>
-          <li><strong>Кит / толпа / spoof</strong> — в разборе видны, сами по себе сетку не снимают.</li>
-          <li><strong>Уроки soft-книги</strong> — похожий прошлый вход (WIN/LOSS) может шепнуть
+          <li><strong>Кит / толпа / ложные заявки</strong> — в разборе видны, сами по себе сетку не снимают.</li>
+          <li><strong>Уроки из истории</strong> — похожий прошлый вход (прибыль или убыток) может шепнуть
             «бери» / «подожди» / «режь размер»; сторону чек-листа не переворачивают.</li>
         </ul>
         <p class="signal-guide-note">
-          Чек-лист полки может быть зелёным, а нож или импульс против HTF — входа нет.
+          Чек-лист полки может быть зелёным, а нож или импульс против старшего часа — входа нет.
           Это дисциплина, не баг.
         </p>
       </article>
@@ -772,15 +847,15 @@
       <article class="signal-guide-section" id="guide-robot" data-guide-scope="range">
         <h4>Если автоторги включены</h4>
         <ol class="signal-guide-steps">
-          <li>Сверяет ветер H1, фазу дня, полки M5, gap-fill и стакан.</li>
+          <li>Сверяет ветер H1, фазу дня, полки M5, закрытие гэпа и стакан.</li>
           <li>Проверяет микро — при ловушке вход не ставит.</li>
           <li>При собранном сценарии — лимиты, стоп, цели.</li>
-          <li>Fair-paper исполняет по <strong>закрытым M5</strong>: меньше шума, ближе к чек-листу.</li>
+          <li>Бумажная торговля исполняет по <strong>закрытым M5</strong>: меньше шума, ближе к чек-листу.</li>
           <li>В «Робот · …» и «как видит робот» пишет статус, ветер, фазу и микро.</li>
-          <li>Paper / sandbox → statement (виртуальная книга).</li>
+          <li>Бумажная торговля и песочница записываются в отчёт, это виртуальная книга.</li>
         </ol>
         <p class="signal-guide-note">
-          Один сетап на зону; снятие без fill — когда цена ушла от mid (wick-aware)
+          Один сетап на зону; снятие без исполнения — когда цена ушла от середины, с учётом фитиля
           и бар не торговал сетку. День ограничен числом сделок и лимитом убытка.
         </p>
       </article>
@@ -789,10 +864,11 @@
         <h4>Если автоторги выключены</h4>
         <p>Робот — <strong>сигнальный ассистент</strong>. Он показывает план, вы решаете:</p>
         <ol class="signal-guide-steps">
-          <li>Полоска: Side / Mode / потенциал TP1.</li>
+          <li>Полоска: сторона, режим и потенциал цели 1.</li>
           <li>«Робот · …» — почему ждёт или пропускает, ветер, фаза, касание.</li>
-          <li>График: ENTRY / SL / TP — у открытой позиции или у actionable-плана.</li>
+          <li>График: вход, стоп и цель — у открытой позиции или у готового плана.</li>
           <li>Стакан — контекст, не отдельный сигнал «купить потому что толпа».</li>
+          <li>В режиме «Ручная» клик по цене стакана или графика открывает пульт песочницы. Брокер этот пульт не вызывает.</li>
           <li>Решение входить и размер — за вами.</li>
         </ol>
         <p class="signal-guide-note">
@@ -804,13 +880,13 @@
       <article class="signal-guide-section" id="guide-skip" data-guide-scope="range">
         <h4>Когда робот сознательно молчит</h4>
         <ul class="signal-guide-list">
-          <li>Против ветра без сильного сценария; RETEST long в дамп.</li>
-          <li>Нет reject / слабое касание полки; тонкая или невалидная полка.</li>
-          <li>Gap-fill против открытого гэпа или HTF не согласен на сделку «в заполнение».</li>
+          <li>Против ветра без сильного сценария; покупка на ретесте в день падения.</li>
+          <li>Нет отказа / слабое касание полки; тонкая или невалидная полка.</li>
+          <li>Закрытие гэпа против открытого гэпа или старший час не согласен на сделку «в заполнение».</li>
           <li>Окно событий (EIA/API), края сессии и <strong>вечерка после 19:00</strong> —
             тонкий рынок, новых сетапов нет. Основная сессия ≈ 10:20–18:30.</li>
-          <li>Цена в середине между TOP и BOT без сетапа.</li>
-          <li>Микро против: нож / сбор стопов / импульс против HTF —
+          <li>Цена в середине между верхней и нижней полкой без сетапа.</li>
+          <li>Микро против: нож / сбор стопов / импульс против старшего часа —
             в блоке «как видит робот» будет явная ловушка.</li>
         </ul>
         <p>Тишина чаще значит «фильтр сработал», а не «робот сломался».</p>
@@ -820,9 +896,9 @@
         <h4>Риск и цели (BR)</h4>
         <ul class="signal-guide-list">
           <li>Ширина торговой полки обычно <strong>15–20 пунктов</strong> — калибровка под нефть.</li>
-          <li>Стоп за зоной. TP1 ≈ стопа по величине → часть снять, стоп в БУ, трейл.
-            TP2 — основная фиксация (~75%). TP3 — хвост 25%, на полстопы дальше TP2 (только при полном наборе сетки).</li>
-          <li>Размер на старте дробный (сетка); до TP1 стоп не двигаем.</li>
+          <li>Стоп за зоной. Цель 1 ≈ стопу по величине → часть снять, стоп в БУ, трейл.
+            Цель 2 — основная фиксация (~75%). Цель 3 — хвост 25%, на полстопы дальше цели 2 (только при полном наборе сетки).</li>
+          <li>Размер на старте дробный (сетка); до цели 1 стоп не двигаем.</li>
           <li>Лимит числа сделок и дневной убыток закрывают новые входы — уже открытое живёт правилами выхода.</li>
         </ul>
       </article>
@@ -832,7 +908,7 @@
         <p>
           <strong>BRM мини</strong> — не «другая стратегия вверх», а тот же чеклист диапазонной нефти
           на контракте <strong>BRM</strong>: 1 баррель, примерно в 10 раз мельче по ₽ за пункт, чем полный BR.
-          День — тот же коридор TOP/BOT, те же bounce и retest, тот же ветер часа —
+          День — тот же коридор верхней и нижней полки, те же отскок и ретест, тот же ветер часа —
           другой размер шага под небольшой счёт.
         </p>
         <p class="signal-guide-note">
@@ -846,17 +922,17 @@
         <div class="signal-guide-flow" aria-hidden="true">
           <span>карта дня BRM</span><i>→</i>
           <span>ветер H1</span><i>→</i>
-          <span>касание TOP/BOT</span><i>→</i>
-          <span>лимит · стоп · TP</span>
+          <span>касание верхней или нижней полки</span><i>→</i>
+          <span>лимит · стоп · цель</span>
         </div>
         <ol class="signal-guide-steps">
-          <li>Строит полки на front-month <strong>BRM</strong> (не подмешивает полный BR).</li>
-          <li>Ждёт отскок с reject или ретест после пробоя — те же фильтры ветра, фазы,
-            узкого micro-veto, окна сессии ≈ 10:20–18:30 (вечерка после 19:00 — новых сетапов нет).</li>
+          <li>Строит полки на ближайшем контракте <strong>BRM</strong> (не подмешивает полный BR).</li>
+          <li>Ждёт отскок с отказом или ретест после пробоя — те же фильтры ветра, фазы,
+            узкого микрофильтра, окна сессии ≈ 10:20–18:30 (вечерка после 19:00 — новых сетапов нет).</li>
           <li>Ставит лимиты у зоны; на малом счёте обычно <strong>1 контракт</strong>
             (редко 2 на верхней границе капитала). Сетку как на BR не раздуваем.</li>
-          <li>Fair-paper по <em>закрытым</em> M5; решения пишет в корпус <code>retail-brm-m5</code> —
-            отдельно от BR, чтобы soft-уроки не смешивались.</li>
+          <li>Бумажная торговля по <em>закрытым</em> пятиминуткам; решения пишет в журнал BRM —
+            отдельно от BR, чтобы уроки из истории не смешивались.</li>
         </ol>
       </article>
 
@@ -869,36 +945,36 @@
         <ul class="signal-guide-list">
           <li>50–100 тыс. — обычно 1 контракт BRM.</li>
           <li>150–250 тыс. — 1, редко 2.</li>
-          <li>Дневной kill новых входов ≈ −2% капитала sleeve.</li>
+          <li>Дневной запрет новых входов ≈ −2% капитала этого рукава.</li>
         </ul>
       </article>
 
       <article class="signal-guide-section" id="guide-how-brm" data-guide-scope="brm" hidden>
         <h4>Как торгует — те же полки, другой контракт</h4>
         <p>
-          Карта дня и входы — как у диапазонной: полки по объёму, отскок от TOP/BOT или ретест
+          Карта дня и входы — как у диапазонной: полки по объёму, отскок от верхней или нижней полки или ретест
           после пробоя, стоп за полкой,
-          <strong>TP1</strong> → часть / БУ / трейл → <strong>TP2</strong> (основное) →
-          <strong>TP3</strong> (хвост ~25%, только если сетка набралась полностью).
-          На 1 лоте треть снять нельзя и TP3 нет — только БУ, трейл и закрытие на TP2.
+          <strong>Цель 1</strong> → часть / БУ / трейл → <strong>Цель 2</strong> (основное) →
+          <strong>Цель 3</strong> (хвост ~25%, только если сетка набралась полностью).
+          На 1 лоте треть снять нельзя и цели 3 нет — только безубыток, трейл и закрытие на цели 2.
         </p>
         <ul class="signal-guide-list">
-          <li>Жёсткий micro-veto тот же: нож на BUY, импульс против HTF. Кит/толпа/spoof — soft.</li>
-          <li>WTI/CL — фильтр и bias, не «купили, потому что дёрнули американцы».</li>
-          <li>Не подменяет календарный арбитраж месяцев и не смешивается с AO/АП.</li>
+          <li>Жёсткий микрофильтр тот же: нож при покупке, импульс против старшего часа. Кит, толпа и ложные заявки — мягкие проверки.</li>
+          <li>WTI/CL — фильтр и общий уклон, не «купили, потому что дёрнули американцы».</li>
+          <li>Не подменяет календарный арбитраж месяцев и не смешивается со спредом обыкновенных и привилегированных акций (АО/АП).</li>
         </ul>
       </article>
 
       <article class="signal-guide-section" id="guide-mutex-brm" data-guide-scope="brm" hidden>
-        <h4>С диапазонной нефтью — mutex</h4>
+        <h4>С диапазонной нефтью — взаимное исключение</h4>
         <p>
           BRM и диапазонная на BR <strong>не торгуют вместе</strong>: один чеклист — один боевой рукав.
-          Включён BRM → диапазонная паркуется, но пишет ENTER/SKIP в корпус (shadow).
-          Включена диапазонная → BRM в shadow без сделок.
+          Включён BRM → диапазонная паркуется, но пишет входы и пропуски в журнал наблюдения, без сделок.
+          Включена диапазонная → BRM только наблюдает, без сделок.
           Позиционная H1 от этого не зависит — свой тумблер.
         </p>
         <p class="signal-guide-note">
-          Режим <code>both</code> BRM сам не включает: иначе тот же сигнал ушёл бы и в BR, и в BRM.
+          Режим совместной работы сам не включает BRM: иначе тот же сигнал ушёл бы и в BR, и в BRM.
         </p>
       </article>
 
@@ -906,12 +982,12 @@
         <h4>Если автоторги включены</h4>
         <ol class="signal-guide-steps">
           <li>Тот же чеклист полок на инструменте BRM.</li>
-          <li>Fair-paper по закрытым M5; журнал и research-corpus <code>retail-brm-m5</code>.</li>
+          <li>Бумажная торговля по закрытым пятиминуткам; журнал BRM.</li>
           <li>Тумблер на экране =
             <a href="/view/settings#brm-playbook-settings">Настройки · BRM мини</a>.</li>
         </ol>
         <p class="signal-guide-note">
-          Обкатка на paper (SANDBOX_FAIR). Живые заявки на срочном — отдельный флаг, не этот тумблер.
+          Обкатка в бумажной торговле. Живые заявки на срочном — отдельный флаг, не этот тумблер.
           Полное описание — <a href="/view/trend-strategy#brm">стратегия тренда · BRM</a>.
         </p>
       </article>
@@ -921,7 +997,7 @@
         <ul class="signal-guide-list">
           <li>Шаг в ₽ меньше, чем у BR, правила те же: стоп за зоной, лимит дня, не ловить середину канала.</li>
           <li>Малый счёт не отменяет дисциплину: один сетап на зону, без усреднения против ветра.</li>
-          <li>На 1 лоте нет дробления на TP1/TP3 — выход проще, но и «полный грид» реже.</li>
+          <li>На 1 лоте нет дробления на цели 1 и 3 — выход проще, но полная сетка набирается реже.</li>
         </ul>
       </article>
     </div>
@@ -946,7 +1022,7 @@
         Разбор агрессии
       </button>
       <button type="button" class="btn btn-ghost btn-xs" id="signal-sync-brief-fp" hidden>
-        Включить footprint
+        Включить профиль ленты
       </button>
     </div>
     <div class="signal-sync-brief-body" id="signal-sync-brief-body" hidden></div>
@@ -955,6 +1031,41 @@
 
 <script src="https://unpkg.com/lightweight-charts@3.8.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="/js/trinity-fast-boot.js?v=20260921-sess8"></script>
-<script src="/js/trinity-chart-kit.js?v=20261029-domexact"></script>
-<script src="/js/trinity-decision-frame.js?v=20261015-dfru"></script>
-<script src="/js/trend-signal-desk.js?v=20261029-domexact"></script>
+<div class="manual-ticket" id="manual-ticket" hidden>
+  <div class="manual-ticket-card" role="dialog" aria-modal="true" aria-labelledby="manual-ticket-title">
+    <div class="manual-ticket-head">
+      <div>
+        <p class="manual-ticket-kicker">Пульт · песочница</p>
+        <h3 id="manual-ticket-title">Приказ</h3>
+      </div>
+      <button type="button" class="btn btn-ghost btn-xs" id="manual-ticket-close" aria-label="Закрыть">Закрыть</button>
+    </div>
+    <p class="manual-ticket-note" id="manual-ticket-note">Брокер не вызывается. Исполнение только в бумажном журнале.</p>
+    <p class="manual-ticket-state" id="manual-ticket-state"></p>
+    <div class="manual-ticket-sides" role="group" aria-label="Сторона">
+      <button type="button" class="manual-ticket-side is-buy" data-side="BUY">Покупка</button>
+      <button type="button" class="manual-ticket-side is-sell" data-side="SELL">Продажа</button>
+    </div>
+    <div class="manual-ticket-types" role="group" aria-label="Тип">
+      <button type="button" class="manual-ticket-type is-on" data-type="LIMIT">Лимит</button>
+      <button type="button" class="manual-ticket-type" data-type="MARKET">Рынок</button>
+    </div>
+    <label class="manual-ticket-field">Цена
+      <input id="manual-ticket-price" type="number" step="0.01" min="0">
+    </label>
+    <label class="manual-ticket-field">Лоты
+      <input id="manual-ticket-qty" type="number" step="1" min="1" max="50" value="1">
+    </label>
+    <p class="manual-ticket-confirm" id="manual-ticket-confirm" hidden></p>
+    <p class="manual-ticket-error" id="manual-ticket-error" hidden></p>
+    <div class="manual-ticket-actions">
+      <button type="button" class="btn btn-primary" id="manual-ticket-submit">Проверить</button>
+      <button type="button" class="btn btn-ghost" id="manual-ticket-cancel-order" hidden>Снять лимит</button>
+      <button type="button" class="btn btn-ghost" id="manual-ticket-flatten" hidden>Закрыть позицию</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/trinity-chart-kit.js?v=20261222-clarity4"></script>
+<script src="/js/trinity-decision-frame.js?v=20261221-clear8"></script>
+<script src="/js/trend-signal-desk.js?v=20261222-parity2"></script>

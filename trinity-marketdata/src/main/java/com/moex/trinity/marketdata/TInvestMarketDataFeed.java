@@ -14,7 +14,9 @@ import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +50,10 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
     private final AtomicReference<String> status = new AtomicReference<>("T-Invest feed idle (no token / not started)");
     private final Map<String, String> figiByInstrument = new ConcurrentHashMap<>();
     private final Map<String, DomBook> books = new ConcurrentHashMap<>();
+    /** Tick/change-sampled book history for iceberg (not written to disk every tick). */
+    private final Map<String, Deque<DomBook>> bookRings = new ConcurrentHashMap<>();
+    private final Map<String, Long> lastBookRingMs = new ConcurrentHashMap<>();
+    private final Map<String, Integer> lastBookRingFp = new ConcurrentHashMap<>();
     private final Map<String, String> instrumentByFigi = new ConcurrentHashMap<>();
     private final Map<String, Long> lastDomArchiveMs = new ConcurrentHashMap<>();
     private final Map<String, Integer> lastDomArchiveFp = new ConcurrentHashMap<>();
@@ -56,6 +62,9 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
     /** Min gap between persisted DOM snapshots. Live book still updates every stream tick.
      * Replay/{@code loadDomDay} keeps ≤1 book/min — denser disk writes only inflate MEGA. */
     private static final long DOM_ARCHIVE_MIN_MS = 60_000;
+    /** In-memory ring: keep up to N books; sample at most every RING_MIN_MS or on ladder change. */
+    private static final int BOOK_RING_CAP = 60;
+    private static final long BOOK_RING_MIN_MS = 2_000;
     private static final long RECONNECT_MAX_DELAY_MS = 60_000L;
     /** gRPC can hang with streaming=true and no onError — reconnect during FORTS hours. */
     private static final long STALE_STREAM_MS = 60_000L;
@@ -303,10 +312,11 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
             return;
         }
         try (TInvestBrokerMarketData md = new TInvestBrokerMarketData(creds)) {
-            String figi = md.resolveFigi(instrumentId);
-            start(creds.token(), creds.sandbox(), Map.of(instrumentId, figi));
-            DomBook book = md.fetchOrderBook(instrumentId, figi, orderbookDepth);
-            storeBook(instrumentId, book);
+            String mapped = MiniOilTicker.brokerTicker(instrumentId);
+            String figi = md.resolveFigi(mapped);
+            start(creds.token(), creds.sandbox(), Map.of(mapped, figi));
+            DomBook book = md.fetchOrderBook(mapped, figi, orderbookDepth);
+            storeBook(mapped, book);
         }
     }
 
@@ -423,7 +433,7 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
             if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null || e.getValue().isBlank()) {
                 continue;
             }
-            String inst = e.getKey().trim().toUpperCase(Locale.ROOT);
+            String inst = MiniOilTicker.brokerTicker(e.getKey());
             String figi = e.getValue().trim();
             String prev = figiByInstrument.put(inst, figi);
             instrumentByFigi.put(figi, inst);
@@ -531,9 +541,54 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
             return;
         }
         books.put(key, book);
+        pushBookRing(key, book);
         TapeTickBus bus = tickBus;
         if (bus != null) {
             bus.publishBook(book);
+        }
+    }
+
+    private void pushBookRing(String key, DomBook book) {
+        if (book == null || book.emptyLevels()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int fp = domArchiveFingerprint(book);
+        Long prevMs = lastBookRingMs.get(key);
+        Integer prevFp = lastBookRingFp.get(key);
+        boolean changed = prevFp == null || prevFp != fp;
+        boolean due = prevMs == null || now - prevMs >= BOOK_RING_MIN_MS;
+        if (!changed && !due) {
+            return;
+        }
+        lastBookRingMs.put(key, now);
+        lastBookRingFp.put(key, fp);
+        Deque<DomBook> ring = bookRings.computeIfAbsent(key, k -> new ArrayDeque<>(BOOK_RING_CAP + 2));
+        synchronized (ring) {
+            ring.addLast(book);
+            while (ring.size() > BOOK_RING_CAP) {
+                ring.removeFirst();
+            }
+        }
+    }
+
+    @Override
+    public List<DomBook> recentBookRing(String instrumentId, int max) {
+        if (instrumentId == null || instrumentId.isBlank()) {
+            return List.of();
+        }
+        String key = instrumentId.trim().toUpperCase(Locale.ROOT);
+        Deque<DomBook> ring = bookRings.get(key);
+        if (ring == null || ring.isEmpty()) {
+            return List.of();
+        }
+        int cap = Math.max(1, Math.min(max <= 0 ? BOOK_RING_CAP : max, BOOK_RING_CAP));
+        synchronized (ring) {
+            if (ring.size() <= cap) {
+                return List.copyOf(ring);
+            }
+            List<DomBook> all = new ArrayList<>(ring);
+            return List.copyOf(all.subList(all.size() - cap, all.size()));
         }
     }
 
@@ -542,7 +597,7 @@ public final class TInvestMarketDataFeed implements MarketDataFeed, AutoCloseabl
         if (instrumentId == null) {
             return Optional.empty();
         }
-        String key = instrumentId.trim().toUpperCase(Locale.ROOT);
+        String key = MiniOilTicker.brokerTicker(instrumentId);
         DomBook b = books.get(key);
         if (b != null) {
             return Optional.of(b);

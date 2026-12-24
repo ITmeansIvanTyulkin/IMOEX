@@ -73,17 +73,37 @@
     return "active";
   }
 
+  function plaqueDockSlot() {
+    const slot = $("signal-plaque-slot");
+    if (!slot) return null;
+    try {
+      if (window.getComputedStyle(slot).display === "none") return null;
+    } catch (_) {
+      return null;
+    }
+    return slot;
+  }
+
   function ensureHost() {
     let host = $("trinity-plaque-host");
-    if (host) return host;
-    host = document.createElement("div");
-    host.id = "trinity-plaque-host";
-    host.className = "trinity-plaque-host";
-    host.setAttribute("aria-live", "off");
-    host.innerHTML =
-      '<div class="trinity-plaque-rail" id="trinity-wind-rail" hidden></div>'
-      + '<div class="trinity-plaque-stack" id="trinity-robot-stack"></div>';
-    document.body.appendChild(host);
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "trinity-plaque-host";
+      host.className = "trinity-plaque-host";
+      host.addEventListener("scroll", function () {
+        host.dataset.userScrolled = host.scrollTop > 4 ? "1" : "0";
+      }, { passive: true });
+      host.setAttribute("aria-live", "off");
+      host.innerHTML =
+        '<div class="trinity-plaque-rail" id="trinity-wind-rail" hidden></div>'
+        + '<div class="trinity-plaque-stack" id="trinity-robot-stack"></div>';
+    }
+    const slot = plaqueDockSlot();
+    const parent = slot || document.body;
+    if (host.parentNode !== parent) {
+      parent.appendChild(host);
+    }
+    host.classList.toggle("is-docked", !!slot);
     return host;
   }
 
@@ -101,9 +121,101 @@
     el.classList.add(toneClass(tone));
   }
 
+  function plaqueTextRu(text) {
+    let s = text == null ? "" : String(text);
+    if (!s) return s;
+    s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
+      "В истории есть похожий убыточный случай — ");
+    s = s.replace(/soft lesson[^—]*—\s*/ig, "В истории есть похожий случай — ");
+    s = s.replace(/\bLOSS\b/g, "убыток");
+    s = s.replace(/Последняя:\s*PATH\b/g, "Последняя: выход по ходу бара");
+    s = s.replace(/Последняя:\s*SL sweep\b/g, "Последняя: стоп после выноса");
+    s = s.replace(/Последняя:\s*SL\b/g, "Последняя: стоп");
+    s = s.replace(/Последняя:\s*TP\d?\b/g, "Последняя: цель");
+    s = s.replace(/в зоне BOT/g, "в нижней полке");
+    s = s.replace(/в зоне TOP/g, "в верхней полке");
+    s = s.replace(/к BOT\b/g, "к нижней полке");
+    s = s.replace(/к TOP\b/g, "к верхней полке");
+    s = s.replace(/Фаза дня:\s*фаза:\s*/gi, "Фаза дня: ");
+    s = s.replace(/рынок в диапазоне,\s*без ясного импульса/gi, "рынок в диапазоне");
+    s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
+    s = s.replace(/· TP по касанию/g, "· цель по касанию");
+    s = s.replace(/^\s*SKIP_ROLL\s*$/i, "Переход на следующий контракт пропущен — ждём условия входа");
+    s = s.replace(/\bMTM\b/g, "текущий результат");
+    s = s.replace(/§1:\s*playbook #1 is BR futures only \(got ([^)]+)\)/gi,
+      "Диапазонная стратегия рассчитана на фьючерс BR, а здесь передан контракт $1.");
+    s = s.replace(/§1:\s*playbook BRM is mini futures only \(got ([^)]+)\)/gi,
+      "Стратегия BRM рассчитана на мини-контракт, а здесь передан контракт $1.");
+    s = s.replace(/ракета в ленте — не шортить в импульс вверх/gi, "ракета в ленте — не продавать в импульс вверх");
+    s = s.replace(/плейбук рассчитан только на фьючерс на нефть BR/gi,
+      "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
+    s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
+      "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/(?:§\d+\s*)?zero point\s+([\d.,]+)\s+not broken by current trend\s*[—-]\s*no trade\.?/gi,
+      "нулевая точка тренда $1 ещё не пробита — нового входа нет");
+    s = s.replace(/§\d+\s*TOP\+BOT monitor\s*[—-]\s*nearest\s+(TREND_HI|TREND_LO|TOP|BOT)\s+([\d.,]+)\s*[–-]\s*([\d.,]+)\s*[—-]\s*waiting:?\s*/gi,
+      function (m, side, lo, hi) {
+        return "Следим за " + (/HI|TOP/i.test(side) ? "верхней" : "нижней") + " полкой " + lo + "–" + hi + ": ";
+      });
+    s = s.replace(/TOP bounce:\s*waiting closed rejection candle in zone/gi,
+      "у верхней полки ждём закрытую свечу отбоя");
+    s = s.replace(/BOT bounce:\s*waiting closed rejection candle in zone/gi,
+      "у нижней полки ждём закрытую свечу отбоя");
+    s = s.replace(/price below TOP\s*[—-]\s*waiting return to shelf/gi,
+      "цена ниже верхней полки, ждём возвращения к полке");
+    s = s.replace(/price above BOT\s*[—-]\s*waiting return to shelf/gi,
+      "цена выше нижней полки, ждём возвращения к полке");
+    s = s.replace(/§\d+\s*RANGE:\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, b, sl, n) {
+        return "диапазон: покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = s.replace(/TOP shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине верхней полки, подтверждения отбоя пока нет");
+    s = s.replace(/BOT shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине нижней полки, подтверждения отбоя пока нет");
+    s = s.replace(/§\d+\s*TREND_(UP|DOWN):\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, dir, b, sl, n) {
+        return "тренд " + (/up/i.test(dir) ? "вверх" : "вниз") + ": покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = s.replace(/BE_STOP/g, "стоп в безубытке");
+    s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
+      function (m, sd, sh) {
+        return "Прежняя заявка на " + (/buy/i.test(sd) ? "покупку" : "продажу")
+          + " от ретеста отменена: цена закрылась обратно внутри "
+          + (/top/i.test(sh) ? "верхней" : "нижней") + " полки.";
+      });
+    s = s.replace(/day (TOP|BOT) shelf cleared(?: after break)?\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня снята — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (TOP|BOT) re-locked elsewhere\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня перенесена на другой уровень — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (HI|LO) superseded locked (TOP|BOT)\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, ext, sh, sd, md) {
+        return (ext.toUpperCase() === "HI" ? "Максимум дня" : "Минимум дня")
+          + " ушёл дальше " + (/top/i.test(sh) ? "верхней" : "нижней") + " полки — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
+    s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
+    s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
   function setText(el, text) {
     if (!el) return false;
-    const next = text == null ? "" : String(text);
+    const next = plaqueTextRu(text);
     if (el.textContent === next) return false;
     el.textContent = next;
     return true;
@@ -187,7 +299,7 @@
     }
     changed = setText(btn.querySelector(".signal-robot-fab-detail"), detail) || changed;
     btn.setAttribute("aria-label", "Робот · " + status + (scope ? (" · " + scope) : ""));
-    btn.title = status + (scope ? (" · " + scope) : "") + " — " + detail;
+    btn.title = plaqueTextRu(status + (scope ? (" · " + scope) : "") + " — " + detail);
     return changed;
   }
 
@@ -228,7 +340,7 @@
     }
     changed = paintWindLegs(btn.querySelector(".signal-wind-rows-host"), wind) || changed;
     changed = setText(btn.querySelector(".signal-robot-fab-detail"), explain) || changed;
-    btn.title = explain;
+    btn.title = plaqueTextRu(explain);
     btn.setAttribute("aria-label", "Ветер (тренд) · " + inst);
     return changed;
   }
@@ -309,8 +421,12 @@
   }
 
   function layoutPlaques(force) {
-    const host = $("trinity-plaque-host");
+    const host = ensureHost();
     if (!host) return;
+    const slot = plaqueDockSlot();
+    const docked = !!(slot && host.parentNode === slot);
+    host.classList.toggle("is-docked", docked);
+
     const clipTop = chromeBottomPx();
     const pressure = $("signal-pressure-fab");
     let padBottom = 22;
@@ -318,15 +434,37 @@
       const ph = Math.round(pressure.getBoundingClientRect().height || 0);
       padBottom = Math.max(padBottom, Math.max(ph, 48) + 18);
     }
-    const key = [clipTop, padBottom, host.scrollHeight, host.clientHeight].join("|");
+    const narrow = window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+    const pressureVisible = !!(pressure && !pressure.hidden && pressure.getBoundingClientRect().height > 0);
+    const key = [docked ? "dock" : "float", narrow ? "narrow" : "wide", pressureVisible ? "pressure" : "nopressure",
+      clipTop, padBottom, host.scrollHeight, host.clientHeight, window.innerHeight].join("|");
     if (!force && key === lastLayoutKey) return;
     lastLayoutKey = key;
 
-    host.style.top = clipTop + "px";
-    host.style.right = "0";
-    host.style.bottom = "0";
-    host.style.width = "12.2rem";
-    host.style.paddingBottom = padBottom + "px";
+    if (docked || narrow) {
+      host.style.top = "";
+      host.style.right = "";
+      host.style.bottom = "";
+      host.style.width = "";
+      host.style.paddingBottom = "";
+    } else {
+      host.style.top = clipTop + "px";
+      host.style.right = "0";
+      host.style.bottom = "0";
+      host.style.width = "12.2rem";
+      host.style.paddingBottom = "8px";
+    }
+    host.classList.toggle("is-narrow", narrow && !docked);
+
+    /* The book-pressure button joins the plaque column, so it cannot cover a robot plaque. */
+    const stack = $("trinity-robot-stack");
+    if (pressure && stack && pressure.parentNode !== stack) {
+      stack.insertBefore(pressure, stack.firstChild);
+      pressure.style.position = "relative";
+      pressure.style.right = "auto";
+      pressure.style.bottom = "auto";
+      pressure.style.left = "auto";
+    }
 
     const robots = host.querySelectorAll(".trinity-plaque-robot");
     robots.forEach(function (el) {
@@ -341,10 +479,8 @@
       rail.style.bottom = "";
       rail.style.maxHeight = "";
     }
-    /* Keep the lower plaques (current desk) in view; scroll up for the rest. */
-    if (host.scrollHeight > host.clientHeight) {
-      host.scrollTop = host.scrollHeight;
-    } else {
+    /* Start at the top so the upper plaques stay visible; the column scrolls down to the rest. */
+    if (host.dataset.userScrolled !== "1") {
       host.scrollTop = 0;
     }
   }

@@ -80,6 +80,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/trend/ws/**").permitAll()
                         /* soft commercial beacons — не должны триггерить login prompt */
                         .requestMatchers(HttpMethod.POST, "/api/upsell/events").permitAll()
+                        /* User desktop sends closed lessons here. The inbox token is checked in the controller. */
+                        .requestMatchers(HttpMethod.POST, "/api/lessons/inbox").permitAll()
                         .requestMatchers("/view/**").authenticated()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()

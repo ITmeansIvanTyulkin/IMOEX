@@ -687,7 +687,7 @@
         ]);
       } else if (fp.buy > fp.sell * 1.25) {
         tapeBit = " " + hashPick(seed + ":tapeB", [
-          "В ленте преобладают покупки: рыночными снимали оферы, продавцы не удержали потолок.",
+          "В ленте преобладают покупки: рыночными снимали заявки на продажу, продавцы не удержали потолок.",
           "Агрессор — покупатели; цена шла выше.",
           "Продаж мало, покупок много — давление снизу вверх."
         ]);
@@ -717,32 +717,32 @@
     if (pattern === "STOP_HUNT" && extra.sweptLow) {
       why = hashPick(seed + ":why", [
         "Сначала продавили вниз — туда, где покупателей почти нет, зато висят чужие стопы. Стопы сработали, продавцы остались без защиты. Но закрытие вернулось выше — вынос не удержали.",
-        "Классический сбор лоев: дёрнули под очевидный уровень, как будто снимают яблоки с нижней ветки — собрали стопы и сразу вернули цену наверх. Никакого нового тренда, чистая охота.",
+        "Классический сбор минимумов: дёрнули под очевидный уровень, как будто снимают яблоки с нижней ветки — собрали стопы и сразу вернули цену наверх. Никакого нового тренда, чистая охота.",
         "Фитиль пробил пол, но закрытие вернулось выше. Это не обвал — это охота за стопами. Настоящий пробой вниз так не выглядит: он не оставляет фитиль и не возвращает цену.",
         "Продали в пустоту под уровнем, затем откупили. Ложный пробой низа. Логика — вынести стопы перед движением вверх, а не начать падение.",
-        "Сняли стопы под минимумом — деньги забрали у тех, кто стоял слишком близко к уровню. Цена вернулась выше. Если ты шортил пробой — это была ловушка."
+        "Сняли стопы под минимумом — деньги забрали у тех, кто стоял слишком близко к уровню. Цена вернулась выше. Если ты продавал на пробое — это была ловушка."
       ]) + tail;
       wait = positional
-        ? "Дёрнули вниз — но целиться в шорт здесь опасно. Часто это разгон перед движением вверх. Позиционный подход: сторона берётся только с часового тренда, вход — от промежуточной полки объёма. Дно выноса не покупаем и не шортим — ждём подтверждения."
+        ? "Дёрнули вниз — но продавать здесь опасно. Часто это разгон перед движением вверх. Позиционный подход: сторона берётся только с часового тренда, вход — от промежуточной полки объёма. Дно выноса не покупаем и не продаём — ждём подтверждения."
         : hashPick(seed + ":wait", [
-          "Дёрнули вниз, чтобы потом идти вверх — типичный сценарий. Шортить дно выноса нельзя, ловить нож в фитиле — тем более. Что смотрим: удержит ли цена уровень над вынесенным лоем. Если да — это был сбор стопов. Что делает робот: покупает только от нижней полки дня, только после закрытой свечи-отбоя. Середину такой свечи не трогает.",
-          "Если цена останется над вынесенным лоем — это был сбор стопов, а не разворот. Робот ждёт закрытую свечу-отбой от нижней зоны дня и только тогда покупает.",
-          "Дёрнули вниз, чтобы потом идти вверх. Проверка простая: удержат ли уровень над лоем. Робот в середину выноса не лезет — только от нижней полки дня, после закрытия свечи."
+          "Дёрнули вниз, чтобы потом идти вверх — типичный сценарий. Продавать на дне выноса нельзя, ловить нож в фитиле — тем более. Что смотрим: удержит ли цена уровень над вынесенным минимумом. Если да — это был сбор стопов. Что делает робот: покупает только от нижней полки дня, только после закрытой свечи-отбоя. Середину такой свечи не трогает.",
+          "Если цена останется над вынесенным минимумом — это был сбор стопов, а не разворот. Робот ждёт закрытую свечу-отбой от нижней зоны дня и только тогда покупает.",
+          "Дёрнули вниз, чтобы потом идти вверх. Проверка простая: удержат ли уровень над минимумом. Робот в середину выноса не лезет — только от нижней полки дня, после закрытия свечи."
         ]);
     } else if (pattern === "STOP_HUNT") {
       why = hashPick(seed + ":why", [
-        "Сначала вынесли стопы над максимумом — купили туда, где продавцов почти нет. Стопы покупателей сработали, цена ушла выше без сопротивления. Но закрытие вернулось ниже — вынос хая не удержали.",
-        "Классический сбор хаёв: дёрнули выше очевидного уровня, сняли стопы покупателей и сразу вернули цену вниз. Охота, а не прорыв.",
+        "Сначала вынесли стопы над максимумом — купили туда, где продавцов почти нет. Стопы покупателей сработали, цена ушла выше без сопротивления. Но закрытие вернулось ниже — вынос максимума не удержали.",
+        "Классический сбор максимумов: дёрнули выше очевидного уровня, сняли стопы покупателей и сразу вернули цену вниз. Охота, а не прорыв.",
         "Фитиль пробил потолок, но закрытие ниже. Это не пробой вверх — это вынос стопов перед движением вниз. Настоящий прорыв так не выглядит: он не оставляет длинный ус и не возвращает цену.",
         "Купили в пустоту над уровнем, потом продали обратно. Ложный пробой верха. Логика — снять стопы перед падением, а не начать рост.",
-        "Сняли стопы над максимумом — деньги забрали у тех, кто стоял слишком близко к хаю. Цена вернулась ниже. Если ты покупал пробой — это была ловушка."
+        "Сняли стопы над максимумом — деньги забрали у тех, кто стоял слишком близко к максимуму. Цена вернулась ниже. Если ты покупал пробой — это была ловушка."
       ]) + tail;
       wait = positional
-        ? "Дёрнули вверх — но лонг здесь опасен. Часто это разгон перед движением вниз. Позиционный подход: шорт только если час вниз, вход — от промежуточной полки объёма. Верхушку выноса не покупаем и не шортим — ждём подтверждения."
+        ? "Дёрнули вверх — но покупка здесь опасна. Часто это разгон перед движением вниз. Позиционный подход: продажа только если час вниз, вход — от промежуточной полки объёма. Верхушку выноса не покупаем и не продаём — ждём подтверждения."
         : hashPick(seed + ":wait", [
-          "Дёрнули вверх, чтобы потом идти вниз — типичный сценарий. Покупать верхушку выноса нельзя, ловить шип — тем более. Что смотрим: останется ли цена под вынесенным хаем. Если да — это был сбор стопов. Что делает робот: шортит только от верхней полки дня, только после закрытой свечи-отбоя. Середину шипа не трогает.",
-          "Если хай оставят сверху — это был сбор стопов, а не разворот. Робот ждёт закрытую свечу-отбой от верхней зоны дня и только тогда продаёт.",
-          "Дёрнули вверх, чтобы потом идти вниз. Проверка простая: не вернут ли цену под вынесенный хай. Робот в середину шипа не лезет — только от верхней полки дня, после закрытия свечи."
+          "Дёрнули вверх, чтобы потом идти вниз — типичный сценарий. Покупать верхушку выноса нельзя, ловить шип — тем более. Что смотрим: останется ли цена под вынесенным максимумом. Если да — это был сбор стопов. Что делает робот: продаёт только от верхней полки дня, только после закрытой свечи-отбоя. Середину шипа не трогает.",
+          "Если максимум оставят сверху — это был сбор стопов, а не разворот. Робот ждёт закрытую свечу-отбой от верхней зоны дня и только тогда продаёт.",
+          "Дёрнули вверх, чтобы потом идти вниз. Проверка простая: не вернут ли цену под вынесенный максимум. Робот в середину шипа не лезет — только от верхней полки дня, после закрытия свечи."
         ]);
     } else if (pattern === "KNIFE") {
       why = hashPick(seed + ":why", [
@@ -753,7 +753,7 @@
         "Продажи съедали стакан уровень за уровнем. Это не фитиль-обманка — тело говорит: давление было до закрытия."
       ]) + tail;
       wait = positional
-        ? "Не ловить нож. Ждём остановку у полки объёма. Лонг только если час вверх и вход в промежуточную полку — не «дно»."
+        ? "Не ловить нож. Ждём остановку у полки объёма. Покупка только если час вверх и вход в промежуточную полку — не «дно»."
         : hashPick(seed + ":wait", [
           "Не ловить нож. Ждём остановку: сужение следующих свечей или касание нижней полки дня. Покупка у робота — только от нижней зоны после отбоя, не «догонять дно».",
           "Падающий нож не ловят руками. Смотрим, где ход затормозит. Робот не покупает середину слива.",
@@ -763,16 +763,16 @@
       why = hashPick(seed + ":why", [
         "Импульс вверх: покупали сразу по рынку. Заявки на продажу на каждом уровне исполнялись и исчезали — цена шла к следующей, более высокой. Закрытие у максимума: продавцы ход не остановили.",
         "Ракета, не отбой: длинное зелёное тело и закрытие у самого верха. Продавцы в этом баре не справились.",
-        "Вынос вверх внутри одной свечи. Так выглядит агрессивный набор лонгов или короткий covering, а не тихий набор.",
-        "Закрылись у максимума: оферы снимали до последнего тика. Это импульс, пока не встретит плотный объём сверху.",
+        "Вынос вверх внутри одной свечи. Так выглядит агрессивный набор покупок или закрытие коротких позиций, а не тихий набор.",
+        "Закрылись у максимума: заявки на продажу снимали до последней сделки. Это импульс, пока не встретит плотный объём сверху.",
         "Покупки съедали стакан вверх. Тело, не фитиль: давление было до закрытия."
       ]) + tail;
       wait = positional
-        ? "Не догонять импульс. Шорт только если час вниз и зона входа — средняя полка объёма."
+        ? "Не догонять импульс. Продажа только если час вниз и зона входа — средняя полка объёма."
         : hashPick(seed + ":wait", [
-          "Не догонять вверх. Шорт у робота — только от верхней полки дня после закрытого отбоя. Если зоны нет — ждём, не остановится ли ход на хае дня.",
-          "Поезд уже ушёл: середину ракеты не шортим и не докупаем. Смотрим, где ход упрётся.",
-          "Ждём реакцию у верхней зоны дня. Пока свеча закрывается у хая — это не продажа."
+          "Не догонять вверх. Продажа у робота — только от верхней полки дня после закрытого отбоя. Если зоны нет — ждём, не остановится ли ход на максимуме дня.",
+          "Поезд уже ушёл: в середине ракеты не продаём и не докупаем. Смотрим, где ход упрётся.",
+          "Ждём реакцию у верхней зоны дня. Пока свеча закрывается у максимума — это не продажа."
         ]);
     } else if (pattern === "SPIKE") {
       why = hashPick(seed + ":why", [
@@ -1137,7 +1137,7 @@
         },
         handleScale: {
           axisPressedMouseMove: true,
-          // Native wheel zoom — custom zoomTimeAtX was fighting barSpacing restore.
+          // Trader default: wheel zooms under cursor (TV-like).
           mouseWheel: true,
           pinch: true
         }
@@ -1378,7 +1378,7 @@
       const wantPan = ev.shiftKey || overTime || Math.abs(dx) > Math.abs(dy) * 1.15;
       const wantPrice = overPrice || ev.altKey;
       if (!wantPan && !wantPrice) {
-        // Plain wheel: do NOT preventDefault — Lightweight Charts native mouseWheel scale.
+        // Plain wheel → native handleScale.mouseWheel zoom at cursor.
         return;
       }
       ev.preventDefault();
@@ -1510,8 +1510,7 @@
       chart.timeScale().subscribeVisibleLogicalRangeChange(function () { syncGoLive(); });
     } catch (_) {}
 
-    // Only intercept Shift/Alt/axis wheel. Plain wheel → native handleScale.mouseWheel.
-    // A capture handler that always preventDefault()'d was killing zoom.
+    // Shift/Alt/axis wheel intercepted; plain wheel → native zoom.
     host.addEventListener("wheel", onWheel, { passive: false, capture: true });
     host.addEventListener("dblclick", onDblClick);
     host.addEventListener("pointerdown", onPointerDown, true);
@@ -2755,6 +2754,9 @@
         return;
       }
       selectObject(null);
+      if (typeof opts.onIdleClick === "function") {
+        try { opts.onIdleClick(param); } catch (_) {}
+      }
     }
 
     function onCrosshairMove(param) {
@@ -3297,6 +3299,8 @@
     let fpByTime = {};
     let showProfile = false;
     let showClusters = false;
+    /** Live curtain marks: absorb / iceberg at price with optional delta & lots. */
+    let microMarks = null;
     let fpTool = false;
     let fpFrom = null;
     let fpTo = null;
@@ -3603,9 +3607,15 @@
       const bars = getBars() || [];
       if (bars.length < 8) return false;
       const i1 = bars.length - 1;
-      const i0 = Math.max(0, bars.length - 18);
-      const TARGET = 18;
+      const TARGET = 76;
       const CAP = 120;
+      let plotW = 600;
+      try {
+        const tw = chart.timeScale().width();
+        if (tw > 80) plotW = tw;
+      } catch (_) {}
+      const fitCount = Math.max(5, Math.min(24, Math.floor((plotW - 12) / TARGET)));
+      const i0 = Math.max(0, i1 - fitCount + 1);
       let spacing = 8;
       let visFrom = 0;
       let visTo = 0;
@@ -3619,14 +3629,18 @@
       } catch (_) {}
       const vis = visTo - visFrom;
       // Don't fight the user's mouse zoom — only nudge once when clusters need readable cells.
-      if (vis >= 16 && spacing >= TARGET && spacing <= CAP) return false;
-      const already = vis > 0 && vis <= 22 && visFrom <= i0 + 4 && visTo >= i1 - 2 && spacing >= TARGET;
+      if (spacing >= TARGET && spacing <= CAP
+          && visFrom <= i0 + 1 && visTo >= i1 - 0.5 && visTo <= i1 + 3) return false;
+      const already = vis > 0 && vis <= fitCount + 3 && visFrom <= i0 + 2 && visTo >= i1 - 2 && spacing >= TARGET;
       if (already) return false;
       try {
-        chart.timeScale().applyOptions({ barSpacing: Math.min(CAP, Math.max(spacing, TARGET)) });
+        chart.timeScale().applyOptions({
+          barSpacing: Math.min(CAP, Math.max(spacing, TARGET)),
+          rightOffset: 2
+        });
         chart.timeScale().setVisibleLogicalRange({
-          from: Math.max(0, i0 - 0.4),
-          to: i1 + 1.4
+          from: Math.max(0, i0),
+          to: i1 + 2
         });
         return true;
       } catch (_) {
@@ -3730,7 +3744,20 @@
       }
       if (!times.length) return;
       const ts = chart.timeScale();
-      const colW = Math.max(8, Math.min(spacing * 0.86, 78));
+      let colW = Math.max(8, Math.min(spacing * 0.88, 92));
+      const xs = [];
+      times.forEach(function (t) {
+        let cx = null;
+        try { cx = ts.timeToCoordinate(t); } catch (_) {}
+        if (cx != null && isFinite(cx)) xs.push(cx);
+      });
+      xs.sort(function (a, b) { return a - b; });
+      let minGap = Infinity;
+      for (let i = 1; i < xs.length; i++) {
+        const gap = xs[i] - xs[i - 1];
+        if (gap > 1 && gap < minGap) minGap = gap;
+      }
+      if (isFinite(minGap)) colW = Math.max(8, Math.min(colW, minGap - 4));
       const showPair = colW >= 34;
       const showTot = !showPair && colW >= 20;
       const tickH = showPair
@@ -3738,7 +3765,7 @@
         : showTot
           ? Math.max(11, Math.min(14, Math.round(colW * 0.42)))
           : Math.max(4, Math.min(8, Math.round(Math.max(spacing, 8) * 0.28)));
-      const binPx = Math.max(showPair ? 12 : 3, Math.round(tickH * 0.85));
+      const binPx = Math.max(showPair ? 15 : (showTot ? 13 : 4), Math.round(tickH + 2));
       let ticks = 0;
       times.forEach(function (t) {
         const fb = lookupFp(t);
@@ -3763,6 +3790,21 @@
           }).slice(0, 6);
         }
         if (!use.length) return;
+        const absorbPxCol = microMarks && isFinite(Number(microMarks.absorbPx))
+          ? Number(microMarks.absorbPx) : null;
+        const icePxCol = microMarks && isFinite(Number(microMarks.icePx))
+          ? Number(microMarks.icePx) : null;
+        const markTolCol = Math.max(pointSize * 1.5, 0.015);
+        [absorbPxCol, icePxCol].forEach(function (markPx) {
+          if (markPx == null) return;
+          if (use.some(function (b) { return Math.abs(Number(b.price) - markPx) <= markTolCol; })) return;
+          let nearest = null;
+          bins.forEach(function (b) {
+            const d = Math.abs(Number(b.price) - markPx);
+            if (d <= markTolCol && (!nearest || d < Math.abs(Number(nearest.price) - markPx))) nearest = b;
+          });
+          if (nearest && use.indexOf(nearest) < 0) use.push(nearest);
+        });
         let poc = use[0];
         use.forEach(function (b) {
           if ((b.buy + b.sell) > (poc.buy + poc.sell)) poc = b;
@@ -3771,23 +3813,50 @@
         col.className = "charts-cluster-col" + (fromTape ? "" : " is-ohlc");
         col.style.left = (x - colW / 2) + "px";
         col.style.width = colW + "px";
+        const absorbPx = microMarks && isFinite(Number(microMarks.absorbPx))
+          ? Number(microMarks.absorbPx) : null;
+        const icePx = microMarks && isFinite(Number(microMarks.icePx))
+          ? Number(microMarks.icePx) : null;
+        const markTol = Math.max(pointSize * 1.5, 0.015);
         use.forEach(function (b) {
           const tot = b.buy + b.sell;
           const delta = b.buy - b.sell;
           const buyN = Math.round(b.buy);
           const sellN = Math.round(b.sell);
+          const px = Number(b.price);
+          const isAbsorb = absorbPx != null && Math.abs(px - absorbPx) <= markTol;
+          const isIce = !isAbsorb && icePx != null && Math.abs(px - icePx) <= markTol;
           const cell = document.createElement("div");
           cell.className = "charts-cluster-cell"
             + (delta > tot * 0.08 ? " is-buy" : delta < -tot * 0.08 ? " is-sell" : " is-even")
             + (b === poc ? " is-poc" : "")
-            + (fromTape ? "" : " is-ohlc");
+            + (fromTape ? "" : " is-ohlc")
+            + (isAbsorb ? " is-absorb" : "")
+            + (isIce ? " is-iceberg" : "");
           cell.style.top = (b.y - tickH / 2) + "px";
-          cell.style.height = tickH + "px";
+          cell.style.height = (isAbsorb || isIce ? Math.max(tickH, 15) : tickH) + "px";
           cell.style.opacity = String(0.62 + 0.38 * (tot / maxV));
           cell.title = Number(b.price).toFixed(2)
             + " sell " + sellN + " × buy " + buyN
-            + (fromTape ? "" : " · по свече");
-          if (showPair) {
+            + " · Δ" + (delta >= 0 ? "+" : "") + Math.round(delta)
+            + (fromTape ? "" : " · по свече")
+            + (isAbsorb ? " · поглощение" : "")
+            + (isIce ? " · айсберг" : "");
+          if (isAbsorb) {
+            const latestCol = t === times[times.length - 1];
+            const absDelta = microMarks && microMarks.absorbDelta != null && isFinite(Number(microMarks.absorbDelta))
+              ? Number(microMarks.absorbDelta) : delta;
+            const absLots = microMarks && microMarks.absorbLots != null && isFinite(Number(microMarks.absorbLots))
+              ? Number(microMarks.absorbLots) : (buyN + sellN);
+            const shownDelta = latestCol ? absDelta : delta;
+            const shownLots = latestCol ? absLots : (buyN + sellN);
+            const dLab = (shownDelta >= 0 ? "+" : "") + fmtClusterVol(Math.round(shownDelta));
+            cell.title += " · Δ" + (absDelta >= 0 ? "+" : "") + Math.round(absDelta)
+              + " · " + Math.round(absLots) + "л";
+            cell.innerHTML = "<span class=\"t\">" + (latestCol ? "" : "погл. ") + "Δ" + dLab + "</span>"
+              + "<span class=\"x\">·</span>"
+              + "<span class=\"t\">" + fmtClusterVol(Math.round(shownLots)) + "л</span>";
+          } else if (showPair) {
             cell.innerHTML = "<span class=\"s\">" + fmtClusterVol(sellN) + "</span>"
               + "<span class=\"x\">×</span>"
               + "<span class=\"b\">" + fmtClusterVol(buyN) + "</span>";
@@ -3803,12 +3872,192 @@
         });
         ov.appendChild(col);
       });
+      const absorbCells = Array.from(ov.querySelectorAll(".charts-cluster-cell.is-absorb"));
+      if (absorbCells.length && microMarks) {
+        const latestAbsorb = absorbCells[absorbCells.length - 1];
+        const absDelta = microMarks.absorbDelta != null && isFinite(Number(microMarks.absorbDelta))
+          ? Number(microMarks.absorbDelta) : null;
+        const absLots = microMarks.absorbLots != null && isFinite(Number(microMarks.absorbLots))
+          ? Number(microMarks.absorbLots) : null;
+        if (absDelta != null || absLots != null) {
+          const dText = absDelta != null
+            ? ("Δ" + (absDelta >= 0 ? "+" : "") + fmtClusterVol(Math.round(absDelta))) : "";
+          const lText = absLots != null ? (fmtClusterVol(Math.round(absLots)) + "л") : "";
+          latestAbsorb.innerHTML = "<span class=\"t\">" + dText + "</span>"
+            + (dText && lText ? "<span class=\"x\">·</span>" : "")
+            + "<span class=\"t\">" + lText + "</span>";
+        }
+      }
       ov.dataset.ticks = String(ticks);
       if (!ticks) {
         const miss = document.createElement("div");
         miss.className = "charts-flow-miss";
         miss.textContent = Object.keys(fpByTime).length ? "приблизьте" : "нет ленты";
         ov.appendChild(miss);
+      }
+    }
+
+    /** Always-on price rails for absorption / iceberg / spoof + whale dots + edge flash. */
+    function layoutMicroMarks() {
+      const ov = ensureOv("charts-micro-overlay");
+      ov.innerHTML = "";
+      const whales = (microMarks && Array.isArray(microMarks.whales)) ? microMarks.whales : [];
+      const flash = microMarks && microMarks.flash && typeof microMarks.flash === "object"
+        ? microMarks.flash : null;
+      const flashLive = !!(flash && flash.until && Date.now() < Number(flash.until));
+      const has = !!(microMarks && (
+        isFinite(Number(microMarks.absorbPx))
+        || isFinite(Number(microMarks.icePx))
+        || isFinite(Number(microMarks.pulledPx))
+        || whales.length
+        || flashLive
+      ));
+      ov.hidden = !has;
+      if (!has || !series) return;
+      const marks = [];
+      if (isFinite(Number(microMarks.absorbPx))) {
+        marks.push({
+          kind: "absorb",
+          px: Number(microMarks.absorbPx),
+          side: microMarks.absorbSide || "",
+          lots: microMarks.absorbLots,
+          delta: microMarks.absorbDelta
+        });
+      }
+      if (isFinite(Number(microMarks.icePx))) {
+        marks.push({
+          kind: "iceberg",
+          px: Number(microMarks.icePx),
+          side: microMarks.iceSide || "",
+          lots: microMarks.iceLots,
+          delta: null
+        });
+      }
+      if (isFinite(Number(microMarks.pulledPx))) {
+        marks.push({
+          kind: "pulled",
+          px: Number(microMarks.pulledPx),
+          side: microMarks.pulledSide || "",
+          lots: null,
+          delta: null
+        });
+      }
+      // Place labels with collision avoidance: rails stay on true price, badges stack.
+      const LABEL_H = 22;
+      const MIN_GAP = 24;
+      const placed = [];
+      marks.forEach(function (m) {
+        let y = null;
+        try { y = series.priceToCoordinate(m.px); } catch (_) {}
+        if (y == null || !isFinite(y)) return;
+        m._railY = y;
+        let labelY = y - 10;
+        let guard = 0;
+        while (guard < 8) {
+          let hit = null;
+          for (let i = 0; i < placed.length; i++) {
+            if (Math.abs(labelY - placed[i]) < MIN_GAP) {
+              hit = placed[i];
+              break;
+            }
+          }
+          if (hit == null) break;
+          labelY = hit + MIN_GAP;
+          guard += 1;
+        }
+        m._labelY = labelY;
+        placed.push(labelY);
+      });
+      marks.forEach(function (m) {
+        if (m._railY == null) return;
+        const rail = document.createElement("div");
+        rail.className = "charts-micro-rail is-" + m.kind;
+        rail.style.top = m._railY + "px";
+        ov.appendChild(rail);
+        const row = document.createElement("div");
+        row.className = "charts-micro-mark is-" + m.kind
+          + (Math.abs(m._labelY - (m._railY - 10)) > 2 ? " is-offset" : "");
+        row.style.top = m._labelY + "px";
+        let txt;
+        if (m.kind === "pulled") {
+          txt = "СПУФ · сняли " + m.px.toFixed(2);
+          if (m.side === "BUY" || m.side === "BID") txt += " · bid";
+          else if (m.side === "SELL" || m.side === "ASK") txt += " · ask";
+        } else {
+          txt = (m.kind === "absorb" ? "ПОГЛОЩЕНИЕ" : "АЙСБЕРГ")
+            + " " + m.px.toFixed(2);
+          if (m.side === "BUY" || m.side === "BID") txt += " · спрос";
+          else if (m.side === "SELL" || m.side === "ASK") txt += " · предл.";
+          if (m.delta != null && isFinite(Number(m.delta))) {
+            const d = Math.round(Number(m.delta));
+            txt += " · Δ" + (d >= 0 ? "+" : "") + d;
+          }
+          if (m.lots != null && isFinite(Number(m.lots))) {
+            txt += " · " + Math.round(Number(m.lots)) + "л";
+          }
+        }
+        row.textContent = txt;
+        if (Math.abs(m._labelY - (m._railY - 10)) > 2) {
+          const stub = document.createElement("i");
+          stub.className = "charts-micro-stub is-" + m.kind;
+          stub.style.top = Math.min(m._railY, m._labelY + LABEL_H / 2) + "px";
+          stub.style.height = Math.max(4, Math.abs(m._railY - (m._labelY + LABEL_H / 2))) + "px";
+          ov.appendChild(stub);
+        }
+        ov.appendChild(row);
+      });
+      // Whale prints: labeled chips on the right (readable without hover).
+      const whalePlaced = [];
+      whales.slice(0, 2).forEach(function (w) {
+        if (!w || !isFinite(Number(w.px))) return;
+        let y = null;
+        try { y = series.priceToCoordinate(Number(w.px)); } catch (_) {}
+        if (y == null || !isFinite(y)) return;
+        let labelY = y - 10;
+        let guard = 0;
+        while (guard < 6) {
+          let hit = null;
+          for (let i = 0; i < whalePlaced.length; i++) {
+            if (Math.abs(labelY - whalePlaced[i]) < MIN_GAP) {
+              hit = whalePlaced[i];
+              break;
+            }
+          }
+          if (hit == null) break;
+          labelY = hit + MIN_GAP;
+          guard += 1;
+        }
+        whalePlaced.push(labelY);
+        const side = String(w.side || "").toUpperCase();
+        const sell = side === "SELL" || side === "ASK";
+        const lots = Number(w.lots);
+        const rail = document.createElement("div");
+        rail.className = "charts-micro-rail is-whale " + (sell ? "is-sell" : "is-buy");
+        rail.style.top = y + "px";
+        ov.appendChild(rail);
+        const chip = document.createElement("div");
+        chip.className = "charts-micro-mark is-whale " + (sell ? "is-sell" : "is-buy")
+          + (Math.abs(labelY - (y - 10)) > 2 ? " is-offset" : "");
+        chip.style.top = labelY + "px";
+        let txt = "КИТ " + Number(w.px).toFixed(2);
+        if (isFinite(lots)) txt += " · " + Math.round(lots) + "л";
+        txt += sell ? " · продажа" : " · покупка";
+        chip.textContent = txt;
+        chip.title = txt;
+        ov.appendChild(chip);
+      });
+      if (flashLive) {
+        const kinds = Array.isArray(flash.kinds) ? flash.kinds : [];
+        const bits = [];
+        if (kinds.indexOf("iceberg") >= 0) bits.push("айсберг");
+        if (kinds.indexOf("absorb") >= 0) bits.push("поглощение");
+        if (kinds.indexOf("pulled") >= 0) bits.push("спуф");
+        if (bits.length) {
+          const toast = document.createElement("div");
+          toast.className = "charts-micro-flash";
+          toast.textContent = "Вспышка · " + bits.join(" + ");
+          ov.appendChild(toast);
+        }
       }
     }
 
@@ -3890,16 +4139,46 @@
           ov.appendChild(col);
           return;
         }
-        (fb.levels || []).slice(0, 18).forEach(function (lv) {
+        const absorbFpPx = microMarks && isFinite(Number(microMarks.absorbPx))
+          ? Number(microMarks.absorbPx) : null;
+        const iceFpPx = microMarks && isFinite(Number(microMarks.icePx))
+          ? Number(microMarks.icePx) : null;
+        const fpMarkTol = Math.max(pointSize * 1.5, 0.015);
+        let fpLevels = (fb.levels || []).slice(0, 18);
+        [absorbFpPx, iceFpPx].forEach(function (markPx) {
+          if (markPx == null) return;
+          if (fpLevels.some(function (lv) { return Math.abs(Number(lv.price) - markPx) <= fpMarkTol; })) return;
+          const extra = (fb.levels || []).filter(function (lv) {
+            return Math.abs(Number(lv.price) - markPx) <= fpMarkTol;
+          });
+          if (extra.length) fpLevels = fpLevels.concat(extra.slice(0, 1));
+        });
+        fpLevels.forEach(function (lv) {
           const y = series.priceToCoordinate(lv.price);
           if (y == null) return;
-          const cell = document.createElement("div");
-          cell.className = "signal-fp-cell";
-          cell.style.top = (y - 6) + "px";
           const buy = lv.buy || 0;
           const sell = lv.sell || 0;
-          cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell;
-          cell.innerHTML = "<span class=\"b\">" + buy + "</span><span class=\"x\">×</span><span class=\"s\">" + sell + "</span>";
+          const isAbsorb = absorbFpPx != null && Math.abs(Number(lv.price) - absorbFpPx) <= fpMarkTol;
+          const isIce = !isAbsorb && iceFpPx != null && Math.abs(Number(lv.price) - iceFpPx) <= fpMarkTol;
+          const cell = document.createElement("div");
+          cell.className = "signal-fp-cell" + (isAbsorb ? " is-absorb" : "") + (isIce ? " is-iceberg" : "");
+          cell.style.top = (y - 6) + "px";
+          cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell
+            + (isAbsorb ? " · поглощение · Δ" + ((buy - sell) >= 0 ? "+" : "") + Math.round(buy - sell)
+              + " · " + Math.round(buy + sell) + "л" : "")
+            + (isIce ? " · айсберг" : "");
+          if (isAbsorb) {
+            const latestPin = t === keys[keys.length - 1];
+            const absDelta = latestPin && microMarks && microMarks.absorbDelta != null && isFinite(Number(microMarks.absorbDelta))
+              ? Number(microMarks.absorbDelta) : (buy - sell);
+            const absLots = latestPin && microMarks && microMarks.absorbLots != null && isFinite(Number(microMarks.absorbLots))
+              ? Number(microMarks.absorbLots) : (buy + sell);
+            const delta = Math.round(absDelta);
+            cell.innerHTML = "<span class=\"t fp-absorb-proof\">Δ" + (delta >= 0 ? "+" : "") + delta
+              + " · " + Math.round(absLots) + "л</span>";
+          } else {
+            cell.innerHTML = "<span class=\"b\">" + buy + "</span><span class=\"x\">×</span><span class=\"s\">" + sell + "</span>";
+          }
           col.appendChild(cell);
         });
         painted += 1;
@@ -3982,6 +4261,7 @@
     function layoutNow() {
       layoutProfile();
       layoutClusters();
+      layoutMicroMarks();
       layoutFootprint();
       host.classList.toggle("is-fp-tool", !!fpTool);
     }
@@ -4056,6 +4336,15 @@
         onChange();
       },
       getShowClusters: function () { return showClusters; },
+      zoomForClusters: function () {
+        if (!showClusters) return false;
+        return maybeZoomForClusters();
+      },
+      setMicroMarks: function (marks) {
+        microMarks = marks && typeof marks === "object" ? marks : null;
+        layoutNow();
+      },
+      getMicroMarks: function () { return microMarks; },
       setFpTool: function (on) {
         fpTool = !!on;
         if (!fpTool) {
@@ -4119,6 +4408,8 @@
         if (!st) return;
         showProfile = !!st.showProfile;
         showClusters = !!st.showClusters;
+        clusterZoomTried = false;
+        if (showClusters) maybeZoomForClusters();
         clusterZoomTried = true;
         if (st.fpFrom != null && st.fpTo != null) {
           fpFrom = st.fpFrom;
@@ -4129,7 +4420,7 @@
       },
       destroy: function () {
         host.classList.remove("is-clusters", "is-session-profile", "is-fp-tool");
-        ["charts-flow-profile", "charts-cluster-overlay", "charts-fp-overlay"].forEach(function (cls) {
+        ["charts-flow-profile", "charts-cluster-overlay", "charts-micro-overlay", "charts-fp-overlay"].forEach(function (cls) {
           const el = host.querySelector("." + cls);
           if (el && el.parentNode) el.parentNode.removeChild(el);
         });
@@ -4159,7 +4450,7 @@
         || (raw.length >= 2 && raw.charAt(0) === "R" && raw.charAt(1) === "i")) return "RI";
     if (u.indexOf("NG") === 0) return "NG";
     // BRM before BR — otherwise BRMV6 collapses into Exclusive BR.
-    if (u === "BRM" || u.indexOf("BRM") === 0) return "BRM";
+    if (u === "BRM" || /^(BM|BRM)[FGHJKMNQUVXZ]\d$/.test(u)) return "BRM";
     if (u.indexOf("BR") === 0) return "BR";
     return u.slice(0, 2);
   }

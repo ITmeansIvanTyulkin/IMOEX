@@ -3,6 +3,7 @@ package com.moex.cointegration.controller;
 import com.moex.cointegration.service.CapitalWeightService;
 import com.moex.cointegration.service.DecisionFrameJournalService;
 import com.moex.cointegration.service.OperatorTradeToastService;
+import com.moex.cointegration.service.MarketMemoryService;
 import com.moex.cointegration.service.TrendDeskService;
 import com.moex.cointegration.service.TrendExecutionBridge;
 import com.moex.cointegration.service.TrendPaperJournalService;
@@ -55,6 +56,7 @@ public class TrendRobotController {
     private final CapitalWeightService capitalWeights;
     private final com.moex.cointegration.ops.LiveExecutionGate liveGate;
     private final TrendSandboxStopService sandboxStop;
+    private final MarketMemoryService marketMemory;
 
     public TrendRobotController(
             TrendResearchService researchService,
@@ -68,7 +70,8 @@ public class TrendRobotController {
             CapitalWeightService capitalWeights,
             com.moex.cointegration.ops.LiveExecutionGate liveGate,
             @org.springframework.beans.factory.annotation.Autowired(required = false)
-            TrendSandboxStopService sandboxStop
+            TrendSandboxStopService sandboxStop,
+            MarketMemoryService marketMemory
     ) {
         this.researchService = researchService;
         this.engine = engine;
@@ -81,6 +84,16 @@ public class TrendRobotController {
         this.capitalWeights = capitalWeights;
         this.liveGate = liveGate;
         this.sandboxStop = sandboxStop;
+        this.marketMemory = marketMemory;
+    }
+
+    /** Past shelf analogs for the analytics block. Not a robot gate. */
+    @GetMapping("/market-memory")
+    public Map<String, Object> marketMemory(
+            @RequestParam(name = "instrument", required = false) String instrument,
+            @RequestParam(name = "playbook", required = false) String playbook
+    ) {
+        return marketMemory.memory(instrument, playbook);
     }
 
     @GetMapping("/settings")

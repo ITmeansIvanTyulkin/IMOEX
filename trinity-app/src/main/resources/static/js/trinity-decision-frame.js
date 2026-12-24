@@ -87,31 +87,49 @@
   }
 
   /**
-   * Effective badge status — same truth as plaques / journal.
+   * Same rules as DecisionFrameJournalService.looksLikeWaitingFill (Java).
+   * Keep narrow: «лимит» alone is too broad and hid real ENTER under «вошёл».
+   */
+  function looksLikeWaitingFill(text) {
+    var s = String(text || "");
+    if (!s) return false;
+    if (/в позиции|вед[её]т сделку|в fair-paper позиции/i.test(s)) return false;
+    return /лимитки|сетка вооружен|ждёт касани|ждет касани|ждёт исполнения|ждет исполнения|WAITING_FILL|waiting_fill/i.test(s);
+  }
+
+  function waitingFillHero(frame, entrySummary) {
+    var bits = [];
+    if (entrySummary) bits.push(String(entrySummary));
+    if (frame && frame.summary) bits.push(String(frame.summary));
+    var hero = robotDetailText(frame);
+    if (hero) bits.push(hero);
+    return scrubPairs(bits.join(" "));
+  }
+
+  /**
+   * Effective badge status — same truth as plaques / journal / Java normalizeRobotStatus.
    * Old cores tagged WAITING_FILL as ENTER («в сделке»); limits text → WAIT.
    * @param {object} frame
    * @param {string=} entryStatus optional journal robotStatus override
+   * @param {string=} entrySummary optional journal summary (same as Java)
    */
-  function effectiveStatus(frame, entryStatus) {
+  function effectiveStatus(frame, entryStatus, entrySummary) {
     var robot = (frame && frame.robot) || {};
     var status = String(robot.status || entryStatus || "").toUpperCase();
     if (status !== "ENTER") return status || "";
-    var hero = robotDetailText(frame) || scrubPairs(frame && frame.summary) || "";
-    if (/лимит|лестниц|ждёт касани|ждет касани|сетка вооружен|WAITING_FILL|WORKING_ORDERS|ждёт исполнения|ждет исполнения|fair-paper выставит/i.test(hero)
-        && !/в позиции|вед[её]т сделку|в fair-paper позиции/i.test(hero)) {
-      return "WAIT";
-    }
+    var hero = waitingFillHero(frame, entrySummary);
+    if (looksLikeWaitingFill(hero)) return "WAIT";
     return "ENTER";
   }
 
   /** Operator label aligned with right-rail plaques. */
-  function statusRu(status, frame, entryStatus) {
+  function statusRu(status, frame, entryStatus, entrySummary) {
     var s = frame
-      ? effectiveStatus(frame, entryStatus)
+      ? effectiveStatus(frame, entryStatus, entrySummary)
       : String(status || entryStatus || "").toUpperCase();
     if (s === "WAIT" && frame) {
-      var hero = robotDetailText(frame) || scrubPairs(frame.summary) || "";
-      if (/лимит|лестниц|сетка вооружен|ждёт касани|ждет касани|WAITING_FILL|WORKING_ORDERS|ждёт исполнения|ждет исполнения|fair-paper выставит/i.test(hero)) {
+      var hero = waitingFillHero(frame, entrySummary);
+      if (looksLikeWaitingFill(hero)) {
         return "ждёт исполнения";
       }
     }
@@ -146,7 +164,16 @@
     s = s.replace(/positional:\s*need\s*[≥>=]+\s*3\s*volume ranges on trend window/gi,
       "на окне тренда нужно не меньше трёх объёмных диапазонов");
     s = s.replace(/positional:\s*need clear H1 HH\/HL or LH\/LL trend/gi,
-      "нужен ясный часовой тренд (серия повышающихся или понижающихся экстремумов)");
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/На часе нет явного тренда[^.]*\.[^.]*\./gi,
+      "Лесенка экстремумов на окне позиционного входа пока не подтверждена.");
+    s = s.replace(/На выбранном инструменте мало часовых свечей для структуры[^.]*\./gi,
+      "Структура позиционного входа по выбранному инструменту пока не собрана.");
+    s = s.replace(/недостаточно часовой структуры для позиционного сетапа/gi,
+      "структура позиционного входа по выбранному инструменту пока не собрана");
+    s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
     s = s.replace(/positional:\s*need H1 trend \+\s*[≥>=]+\s*3 volume ranges/gi,
       "нужны часовой тренд и не меньше трёх объёмных диапазонов");
     s = s.replace(/positional:\s*/gi, "");
@@ -154,6 +181,67 @@
     s = s.replace(/\bneed\s*[≥>=]+\s*3 volume ranges on trend window/gi,
       "на окне тренда нужно не меньше трёх объёмных диапазонов");
     s = s.replace(/\bfootprint\b/gi, "лента");
+    s = s.replace(/§1:\s*playbook #1 is BR futures only \(got ([^)]+)\)/gi,
+      "диапазонная стратегия рассчитана на фьючерс BR, а здесь передан контракт $1");
+    s = s.replace(/§1:\s*playbook BRM is mini futures only \(got ([^)]+)\)/gi,
+      "стратегия BRM рассчитана на мини-контракт, а здесь передан контракт $1");
+    s = s.replace(/ракета в ленте — не шортить в импульс вверх/gi, "ракета в ленте — не продавать в импульс вверх");
+    s = s.replace(/плейбук рассчитан только на фьючерс на нефть BR/gi,
+      "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
+    s = s.replace(/ломиться лонгом/gi, "ломиться покупкой");
+    s = s.replace(/шортить в него/gi, "продавать в него");
+    s = s.replace(/Полка BOTTOM\b/g, "Нижняя полка");
+    s = s.replace(/Полка TOP\b/g, "Верхняя полка");
+    s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
+      "В истории есть похожий убыточный случай — ");
+    s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
+      "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
+      function (m, sd, sh) {
+        return "Прежняя заявка на " + (/buy/i.test(sd) ? "покупку" : "продажу")
+          + " от ретеста отменена: цена закрылась обратно внутри "
+          + (/top/i.test(sh) ? "верхней" : "нижней") + " полки.";
+      });
+    s = s.replace(/day (TOP|BOT) shelf cleared(?: after break)?\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня снята — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (TOP|BOT) re-locked elsewhere\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, sh, sd, md) {
+        return (/top/i.test(sh) ? "Верхняя" : "Нижняя") + " полка дня перенесена на другой уровень — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/day (HI|LO) superseded locked (TOP|BOT)\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      function (m, ext, sh, sd, md) {
+        return (ext.toUpperCase() === "HI" ? "Максимум дня" : "Минимум дня")
+          + " ушёл дальше " + (/top/i.test(sh) ? "верхней" : "нижней") + " полки — прежняя заявка на "
+          + (/buy/i.test(sd) ? "покупку" : "продажу") + " от "
+          + (/retest/i.test(md) ? "ретеста" : "отскока") + " отменена.";
+      });
+    s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
+    s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");
+    s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
+    s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
+    s = s.replace(/объём футпринта/gi, "объём профиля ленты");
+    s = s.replace(/в футпринте/gi, "в профиле ленты");
+    s = s.replace(/Полка BOT\b/g, "Нижняя полка");
+    s = s.replace(/Полка TOP\b/g, "Верхняя полка");
+    s = s.replace(/\(LIQUIDITY\)/g, "(ликвидность)");
+    s = s.replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется");
+    s = s.replace(/айсберг-прокси у ([^(]+)\(DOM\)/gi, "айсберг-прокси у $1(стакан)");
+    s = s.replace(/перевес bid\b/gi, "перевес спроса");
+    s = s.replace(/перевес ask\b/gi, "перевес предложения");
+    s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
+    s = s.replace(/\bfront-month\b/gi, "ближайший контракт");
+    s = s.replace(/пока qty живой/gi, "пока заявку продолжают пополнять");
+    s = s.replace(/\(источник TAPE_BOOK\)/g, "(источник: лента и стакан)");
+    s = s.replace(/без Exclusive M5 \/ CL/g, "без диапазонной стратегии и контекста CL");
+    s = s.replace(/не ждать close\b/gi, "не ждать закрытия свечи");
     return s.replace(/\s{2,}/g, " ").trim();
   }
 
@@ -198,7 +286,7 @@
       if (!d || !d.text || out.length >= 2) return;
       var src = String(d.source || "");
       if (src === "delta" || src === "dom" || src === "poc") return;
-      var chip = shortenChip(d.text, 64);
+      var chip = shortenChip(d.text, 400);
       if (!chip) return;
       var key = chip.toLowerCase();
       if (seen[key]) return;
@@ -796,13 +884,18 @@
   function entryBadge(e) {
     var frame = frameForBadge(e);
     var entryStatus = e && e.robotStatus;
-    var st = effectiveStatus(frame, entryStatus);
-    return { status: st, label: statusRu(st, frame, entryStatus), frame: frame };
+    var entrySummary = e && e.summary;
+    var st = effectiveStatus(frame, entryStatus, entrySummary);
+    return { status: st, label: statusRu(st, frame, entryStatus, entrySummary), frame: frame };
   }
 
+  /** Prefer server kind (already Java-normalized); fallback matches Java displayKind. */
   function displayKind(e) {
     if (!e) return "wait";
-    if (String(e.kind || "").toLowerCase() === "alloc") return "alloc";
+    var stored = String(e.kind || "").toLowerCase();
+    if (stored === "alloc" || stored === "capital") return "alloc";
+    if (stored === "enter" || stored === "skip" || stored === "wait") return stored;
+    if (stored === "why") return "wait";
     var st = entryBadge(e).status;
     if (st === "ENTER") return "enter";
     if (st === "SKIP") return "skip";
@@ -856,14 +949,14 @@
         .replace(/^Робот\s+(?:пропускает|ждёт|входит)[:：]\s*/i, "")
         .replace(/\.$/, "");
       if (/окн[оа].*закрыт|правил[оа] сессии/i.test(t)) t = "окно закрыто";
-      if (t.length > 42) t = t.slice(0, 41) + "…";
+      t = t.replace(/\s+/g, " ").trim();
       if (t && bits.indexOf(t) < 0) bits.push(t);
       if (bits.length >= 3) break;
     }
     if (!bits.length) {
       var s = scrubPairs(e.summary || frame.summary || "");
       s = s.replace(/^Робот\s+(?:пропускает|ждёт)[:：]\s*/i, "").replace(/\.$/, "");
-      if (s) bits.push(s.length > 52 ? s.slice(0, 51) + "…" : s);
+      if (s) bits.push(s);
     }
     return bits.join(" · ") || "тот же итог";
   }
@@ -961,12 +1054,22 @@
     var details = Array.isArray(frame.details) ? frame.details : [];
     var pick = "";
     var i;
+    // The robot's own decision is the reason. Session norm is market context, not why it skipped.
     for (i = 0; i < details.length; i++) {
-      var d = details[i];
-      if (!d || !d.text) continue;
-      if (d.source === "sessionNorm" || d.source === "robot" || d.source === "leadLag") {
-        pick = scrubPairs(d.text);
-        if (d.source === "sessionNorm" || d.source === "robot") break;
+      var robotDetail = details[i];
+      if (robotDetail && robotDetail.text && robotDetail.source === "robot") {
+        pick = scrubPairs(robotDetail.text);
+        break;
+      }
+    }
+    if (!pick) {
+      for (i = 0; i < details.length; i++) {
+        var d = details[i];
+        if (!d || !d.text) continue;
+        if (d.source === "leadLag" || d.source === "sessionNorm") {
+          pick = scrubPairs(d.text);
+          if (d.source === "leadLag") break;
+        }
       }
     }
     if (!pick) pick = scrubPairs(e.summary || frame.summary || "");
@@ -978,7 +1081,6 @@
       .replace(/\s+/g, " ")
       .trim();
     if (/окн[оа].*закрыт|правил[оа] сессии/i.test(pick)) pick = "окно входов закрыто";
-    if (pick.length > 96) pick = pick.slice(0, 95).replace(/\s+\S*$/, "") + "…";
     return pick;
   }
 
@@ -1011,7 +1113,7 @@
     }
     var head = (!day || day === todayYmd) ? "Сегодня" : ("День " + day);
     var bits = [];
-    if (enter > 0) bits.push(ruCount(enter, "вход", "входа", "входов"));
+    if (enter > 0) bits.push(ruCount(enter, "кадр в сделке", "кадра в сделке", "кадров в сделке"));
     if (skip > 0) bits.push(ruCount(skip, "пропуск", "пропуска", "пропусков"));
     if (wait > 0) bits.push(ruCount(wait, "ожидание", "ожидания", "ожиданий"));
     if (alloc > 0) bits.push(ruCount(alloc, "сдвиг капитала", "сдвига капитала", "сдвигов капитала"));
@@ -1062,7 +1164,10 @@
    *   filters?: string|HTMLElement,
    *   daySummary?: string|HTMLElement,
    *   humanizeSummary?: function(string): string,
-   *   shortTime?: function(*): string
+   *   shortTime?: function(*): string,
+   *   loadKind?: function(string, function(?Error, ?object): void): void
+   *     — when set, filter chips load that kind from the server (desk window may
+   *       omit older ENTER/SKIP that still appear in day kinds).
    * }} opts
    */
   function mountJournal(opts) {
@@ -1084,7 +1189,9 @@
     var cache = null;
     var bound = false;
     var openIds = Object.create(null);
+    var loadSeq = 0;
     var onFactFocus = typeof opts.onFactFocus === "function" ? opts.onFactFocus : null;
+    var loadKind = typeof opts.loadKind === "function" ? opts.loadKind : null;
     var humanize = typeof opts.humanizeSummary === "function"
       ? opts.humanizeSummary
       : function (t) { return scrubPairs(t) || "—"; };
@@ -1117,6 +1224,24 @@
       return null;
     }
 
+    function requestKind(nextKind) {
+      kind = nextKind || "";
+      if (!loadKind) {
+        paint(cache);
+        return;
+      }
+      var seq = ++loadSeq;
+      if (meta) meta.textContent = "грузим фильтр…";
+      loadKind(kind, function (err, payload) {
+        if (seq !== loadSeq) return;
+        if (err || !payload) {
+          paint(cache);
+          return;
+        }
+        paint(payload);
+      });
+    }
+
     function bind() {
       if (bound) return;
       bound = true;
@@ -1126,11 +1251,12 @@
             ? ev.target.closest("[data-df-kind]")
             : null;
           if (!btn) return;
-          kind = btn.getAttribute("data-df-kind") || "";
-          filters.querySelectorAll(".signal-df-kind").forEach(function (node) {
+          var next = btn.getAttribute("data-df-kind") || "";
+          /* Only chips with data-df-kind — skip export <a class="signal-df-kind">. */
+          filters.querySelectorAll("[data-df-kind]").forEach(function (node) {
             node.classList.toggle("is-active", node === btn);
           });
-          paint(cache);
+          requestKind(next);
         });
       }
       listEl.addEventListener("click", function (ev) {
@@ -1157,6 +1283,9 @@
         if (id) {
           if (open) openIds[id] = true;
           else delete openIds[id];
+        }
+        if (open && typeof opts.onFrameOpen === "function") {
+          try { opts.onFrameOpen(item, frameForJournalEl(item)); } catch (_) {}
         }
       });
       if (onFactFocus) {
@@ -1198,7 +1327,9 @@
       if (!daySummaryEl) return;
       var brief = payload && payload.dayBrief;
       var line = brief && brief.line ? String(brief.line) : "";
-      if (!line) line = buildDayBriefLine(payload, kindsFallback);
+      var rebuilt = buildDayBriefLine(payload, kindsFallback);
+      if (rebuilt && (!line || /…/.test(line))) line = rebuilt;
+      line = scrubOperatorText(line);
       if (!line) {
         daySummaryEl.hidden = true;
         daySummaryEl.textContent = "";
@@ -1210,17 +1341,44 @@
 
     function paint(payload) {
       bind();
+      /*
+       * Desk poll while a kind chip is active must not replace the kind-fetched
+       * list with the short «все» window (partial matches looked like a broken filter).
+       * Keep the filtered cache; only refresh day kinds / brief from the poll.
+       */
+      if (kind && loadKind && payload && payload._kindFetch !== kind) {
+        if (cache && cache._kindFetch === kind) {
+          payload = Object.assign({}, cache, {
+            kinds: payload.kinds || cache.kinds,
+            dayBrief: payload.dayBrief || cache.dayBrief,
+            day: payload.day || cache.day,
+            totalDay: payload.totalDay != null ? payload.totalDay : cache.totalDay,
+            _kindFetch: kind
+          });
+        } else {
+          paintDaySummary(payload, payload.kinds);
+          requestKind(kind);
+          return;
+        }
+      }
       cache = payload || null;
       var entries = (payload && Array.isArray(payload.entries)) ? payload.entries : [];
-      var kinds = (payload && payload.kinds) ? Object.assign({
-        wait: 0, enter: 0, skip: 0, alloc: 0
-      }, payload.kinds) : { wait: 0, enter: 0, skip: 0, alloc: 0 };
-      if (!payload || !payload.kinds) {
+      /* Prefer server day kinds (full day). Fall back to recount of this window. */
+      var kinds = { wait: 0, enter: 0, skip: 0, alloc: 0 };
+      if (payload && payload.kinds) {
+        kinds = Object.assign(kinds, payload.kinds);
+      } else {
         entries.forEach(function (e) {
-          var k = displayKind(e);
-          kinds[k] = (kinds[k] || 0) + 1;
+          var kk = displayKind(e);
+          if (kk !== "wait" && kk !== "enter" && kk !== "skip" && kk !== "alloc") kk = "wait";
+          kinds[kk] = (kinds[kk] || 0) + 1;
         });
       }
+      /*
+       * Server kind=… responses already contain only that kind. Desk «все» window
+       * may omit older ENTER/SKIP — still client-filter when kind is set so mixed
+       * payloads stay correct.
+       */
       var filtered = kind
         ? entries.filter(function (e) { return displayKind(e) === kind; })
         : entries;
@@ -1247,7 +1405,7 @@
           + " · кадров " + filtered.length
           + " / " + entries.length
           + " · ждёт " + (kinds.wait || 0)
-          + " · вошёл " + (kinds.enter || 0)
+          + " · в сделке " + (kinds.enter || 0)
           + " · пропуск " + (kinds.skip || 0)
           + " · капитал " + (kinds.alloc || 0)
           + (filtered.length === 0 && kind ? " · нет кадров с этим фильтром" : "");
@@ -1270,7 +1428,9 @@
           var id = g.id;
           var open = !!openIds[id];
           var inst = latest.instrument || frame.instrument || "";
-          return "<li class=\"signal-df-journal-item is-group\" data-df-id=\"" + esc(id) + "\">"
+          var groupBar = latest.barTime || latest.recordedAt || frame.barTime || "";
+          return "<li class=\"signal-df-journal-item is-group\" data-df-id=\"" + esc(id) + "\""
+            + " data-bar-time=\"" + esc(groupBar) + "\">"
             + "<button type=\"button\" class=\"signal-df-journal-toggle\" data-df-toggle"
             + " aria-expanded=\"" + (open ? "true" : "false") + "\">"
             + "<span class=\"signal-df-journal-status\" data-status=\"" + esc(badge.status) + "\">"
@@ -1279,7 +1439,6 @@
             + (inst ? ("<span class=\"signal-df-journal-inst\">" + esc(inst) + "</span> ") : "")
             + esc(g.label)
             + (g.why ? (" <span class=\"signal-df-journal-group-why\">— " + esc(g.why) + "</span>") : "")
-            + "<span class=\"signal-df-journal-group-count\">" + g.count + "</span>"
             + "</span>"
             + "<span class=\"signal-df-journal-time\">" + esc(g.range || "") + "</span>"
             + "</button>"
@@ -1321,6 +1480,8 @@
 
     return {
       paint: paint,
+      getKind: function () { return kind; },
+      setKind: requestKind,
       compressEntries: compressEntries,
       displayKind: displayKind,
       clearFactFocus: function () {

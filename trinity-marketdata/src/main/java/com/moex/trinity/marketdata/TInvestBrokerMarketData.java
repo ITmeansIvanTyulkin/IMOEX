@@ -89,6 +89,8 @@ public final class TInvestBrokerMarketData implements AutoCloseable {
         if (t.isEmpty()) {
             throw new IllegalArgumentException("empty ticker");
         }
+        // Desk alias BRMF7 is not a broker ticker. Exchange mini is BMF7.
+        t = MiniOilTicker.brokerTicker(t);
         Optional<Future> exact = findFutureByTicker(t);
         if (exact.isPresent() && exact.get().getFigi() != null && !exact.get().getFigi().isBlank()) {
             return exact.get().getFigi();
@@ -99,15 +101,19 @@ public final class TInvestBrokerMarketData implements AutoCloseable {
                 return f.getFigi();
             }
         }
-        // Prefer calendar / LTD-aware front among BR* — never lexicographic max (BRX6 > BRV6).
-        List<FrontMonth> brMonths = listFrontMonths("BR");
-        Optional<FrontMonth> liveBr = pickLiveMonth(brMonths, sec -> true);
-        if (liveBr.isPresent() && t.startsWith("BR")) {
-            log.warn("Exact FIGI for {} not found; using live front {}", t, liveBr.get().ticker());
-            return liveBr.get().figi();
+        // Family alias only. A concrete month must not borrow another contract,
+        // and mini oil must never fall through to full-size BR.
+        String family = familyOf(t);
+        boolean alias = family != null && (t.equalsIgnoreCase(family) || MiniOilTicker.isFamilyAlias(t));
+        if (alias) {
+            Optional<FrontMonth> live = resolveFrontMonth(family);
+            if (live.isPresent()) {
+                log.info("Resolved family {} → front-month {} ({})", t, live.get().ticker(), live.get().figi());
+                return live.get().figi();
+            }
         }
-        // Family-only (BR / RI / NG) → nearest open front-month
-        Optional<FrontMonth> fm = resolveFrontMonth(t);
+        // Family-only (BR / RI / NG / BRM) → nearest open front-month
+        Optional<FrontMonth> fm = alias ? Optional.empty() : resolveFrontMonth(t);
         if (fm.isPresent()) {
             log.info("Resolved family {} → front-month {} ({})", t, fm.get().ticker(), fm.get().figi());
             return fm.get().figi();
@@ -123,6 +129,7 @@ public final class TInvestBrokerMarketData implements AutoCloseable {
         if (t.isEmpty()) {
             return Optional.empty();
         }
+        t = MiniOilTicker.brokerTicker(t);
         return findFutureByTicker(t).flatMap(f -> {
             Instant last = f.hasLastTradeDate()
                     ? Instant.ofEpochSecond(f.getLastTradeDate().getSeconds(), f.getLastTradeDate().getNanos())
@@ -460,8 +467,8 @@ public final class TInvestBrokerMarketData implements AutoCloseable {
         if (u.startsWith("RI") || u.startsWith("RT")) {
             return "RI";
         }
-        // BRM before BR — otherwise mini oil collapses into Exclusive BR fan-out.
-        if (u.startsWith("BRM")) {
+        // Mini before BR. BRM7 is June full-size Brent and stays in the BR family.
+        if (MiniOilTicker.isFamilyAlias(u) || MiniOilTicker.isMini(u)) {
             return "BRM";
         }
         if (u.startsWith("BR")) {
@@ -487,10 +494,10 @@ public final class TInvestBrokerMarketData implements AutoCloseable {
             return t.startsWith("RI") || t.startsWith("RTS");
         }
         if ("BRM".equals(f)) {
-            return t.startsWith("BRM");
+            return MiniOilTicker.isMini(t);
         }
         if ("BR".equals(f)) {
-            return t.startsWith("BR") && !t.startsWith("BRM");
+            return t.startsWith("BR") && !MiniOilTicker.isMini(t) && !MiniOilTicker.isFamilyAlias(t);
         }
         return t.startsWith(f);
     }

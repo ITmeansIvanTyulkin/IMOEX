@@ -36,9 +36,10 @@
   let rightPadOn = true;
   let showVolume = false;
   let showProfile = true;
-  let showMacd = false;
+  let showMacd = true; /* default on under chart */
   let fpToolActive = false;
   let fpPinned = [];
+  let curtainFocusPx = null;
   let fpHoverTime = null;
   let fpAnchor = null;
   let fpRangeFrom = null;
@@ -163,7 +164,97 @@
     if (!mon || year == null) return u;
     return u + " · " + mon + " " + year;
   }
+  /** Stretch left column to paper bottom (red line) without moving chart/DOM/paper. */
+  let flushReadRaf = 0;
+  function flushReadToPaperBaseline() {
+    const desk = $("trend-signal-desk");
+    const read = $("signal-desk-read");
+    const paper = $("signal-paper-panel");
+    const grid = read && read.parentElement;
+    if (!desk || !read || !grid || !desk.classList.contains("is-dense")) return;
+    if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      read.classList.remove("is-flush-paper");
+      read.style.height = "";
+      read.style.marginBottom = "";
+      return;
+    }
+    if (!paper || paper.hidden) {
+      read.classList.remove("is-flush-paper");
+      read.style.height = "";
+      read.style.marginBottom = "";
+      return;
+    }
+    const readTop = read.getBoundingClientRect().top;
+    const gridBottom = grid.getBoundingClientRect().bottom;
+    const paperBottom = paper.getBoundingClientRect().bottom;
+    const extra = Math.round(paperBottom - gridBottom);
+    if (extra <= 0) {
+      read.classList.remove("is-flush-paper");
+      read.style.height = "";
+      read.style.marginBottom = "";
+      return;
+    }
+    const h = Math.round(paperBottom - readTop);
+    if (h < 120) return;
+    read.classList.add("is-flush-paper");
+    read.style.height = h + "px";
+    read.style.marginBottom = (-extra) + "px";
+  }
+  function scheduleFlushReadToPaper() {
+    if (flushReadRaf) return;
+    flushReadRaf = requestAnimationFrame(function () {
+      flushReadRaf = 0;
+      flushReadToPaperBaseline();
+    });
+  }
+  /**
+   * Stretch the book column down to the bottom of the chart and the left column.
+   * The grid bottom is not used: it grows with this column and would keep lengthening the page.
+   */
+  let fitRightRaf = 0;
+  function fitDeskRightToViewport() {
+    const desk = $("trend-signal-desk");
+    const right = $("signal-desk-right");
+    if (!desk || !right || !desk.classList.contains("is-dense")) return;
+    if (window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      right.style.height = "";
+      right.style.maxHeight = "";
+      right.style.minHeight = "";
+      return;
+    }
+    right.style.minHeight = "";
+    const top = right.getBoundingClientRect().top;
+    const chart = desk.querySelector(".signal-chart-wrap");
+    const read = $("signal-desk-read");
+    let bottom = window.innerHeight - 8;
+    if (chart && !chart.classList.contains("is-chart-expanded")) {
+      const chartBottom = chart.getBoundingClientRect().bottom;
+      if (chartBottom > top + 280) bottom = Math.max(bottom, chartBottom);
+    }
+    if (read) {
+      const readBottom = read.getBoundingClientRect().bottom;
+      if (readBottom > top + 280) bottom = Math.max(bottom, readBottom);
+    }
+    const h = Math.round(bottom - top);
+    if (h < 280) return;
+    const px = h + "px";
+    if (right.style.height !== px) right.style.height = px;
+    if (right.style.maxHeight !== px) right.style.maxHeight = px;
+  }
+  function scheduleFitDeskRight() {
+    if (fitRightRaf) return;
+    fitRightRaf = requestAnimationFrame(function () {
+      fitRightRaf = 0;
+      fitDeskRightToViewport();
+    });
+  }
+
   function applyDeskChrome() {
+    try {
+      document.body.classList.add("desk-trend");
+    } catch (_) {}
+    scheduleFlushReadToPaper();
+    scheduleFitDeskRight();
     const pos = deskScope() === "positional";
     const brm = deskScope() === "brm";
     const volLab = $("signal-desk-volume-label");
@@ -185,20 +276,20 @@
       if (gtitle) gtitle.textContent = "Как торгует позиционная";
       if (lead) {
         lead.textContent = "Часовой тренд → средняя полка объёма → пирамида 1:1:2:4, стоп в объёме. "
-          + "Гэп-рукав выключен. Далеко от полки не армим — слот уходит другой семье. "
+          + "Рукав закрытия гэпа выключен. Далеко от полки вход не готовим — слот уходит другой семье. "
           + "«Сканирует» = робот живой, сетапа сейчас нет.";
       }
     } else if (brm) {
       if (gtitle) gtitle.textContent = "Как торгует BRM мини";
       if (lead) {
         lead.textContent = "Тот же чеклист полок, что у диапазонной, на мини-контракте BRM (~50–150 тыс. ₽): "
-          + "TOP/BOT, bounce/retest, узкий micro-veto, TP1→TP2→TP3, обычно 1 лот, mutex с полным BR.";
+          + "верхняя и нижняя полки, отскок или ретест, узкий микрофильтр, цели 1, 2 и 3, обычно 1 лот, одновременно с полным BR не торгует.";
       }
     } else {
       if (gtitle) gtitle.textContent = "Как торгует диапазонная";
       if (lead) {
-        lead.textContent = "Нефть BR на M5: дневные полки TOP/BOT, отскок или ретест после пробоя, "
-          + "ветер часа и узкий micro-veto — потом лимитки, стоп за зоной, лестница TP1 → TP2 → TP3 (хвост).";
+        lead.textContent = "Нефть BR на M5: дневные верхняя и нижняя полки, отскок или ретест после пробоя, "
+          + "ветер часа и узкий микрофильтр — потом лимитки, стоп за зоной, лестница целей 1, 2 и 3.";
       }
     }
     // Stuck reset is automatic in the engine (soft ~20 мин) — no manual kick button.
@@ -346,9 +437,16 @@
     pctInput("cap-w-pos", uw.positional);
     pctInput("cap-w-arb", uw.arb);
     if (meta) {
-      meta.textContent = (cw.focusSlot || "—")
+      const focusRu = {
+        BALANCED: "сбалансировано",
+        TREND_M5: "диапазонная M5",
+        TREND_POSITIONAL: "позиционная",
+        ARB: "арбитраж",
+        PAIRS: "пары"
+      }[String(cw.focusSlot || "").toUpperCase()] || (cw.focusSlot || "—");
+      meta.textContent = focusRu
         + (cw.multiFocusOk ? "" : " · один рукав до 300к")
-        + (cw.liveRebalance ? " · live" : "");
+        + (cw.liveRebalance ? " · пересчёт включён" : "");
     }
     if (eff) {
       eff.textContent = "Эффективно: " + (cw.effectiveSummary || "—")
@@ -413,6 +511,67 @@
       seekChartToBarIso(btn.getAttribute("data-sync-at"), meta);
       openSyncBrief(btn.getAttribute("data-sync-at"), meta);
     });
+    const sparksHost = $("signal-sync-sparks");
+    if (sparksHost && !sparksHost._syncSparkBound) {
+      sparksHost._syncSparkBound = true;
+      sparksHost.addEventListener("click", function (ev) {
+        const card = ev.target && ev.target.closest
+          ? ev.target.closest("[data-sync-peer].signal-sync-spark")
+          : null;
+        if (!card) return;
+        openSyncBriefForPeer(card.getAttribute("data-sync-peer") || "");
+      });
+    }
+  }
+
+  /** Latest sync event for a spark peer → same modal as list row. */
+  function pickSyncEventForPeer(peer) {
+    const want = String(peer || "").trim().toUpperCase();
+    if (!want) return null;
+    const events = (syncContextCache && syncContextCache.events) || [];
+    let best = null;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      if (!e) continue;
+      const p = String(e.peer || "").trim().toUpperCase();
+      if (p !== want && p.indexOf(want) < 0 && want.indexOf(p) < 0) continue;
+      if (!best) {
+        best = e;
+        continue;
+      }
+      const a = !!e.anomaly;
+      const b = !!best.anomaly;
+      if (a && !b) {
+        best = e;
+        continue;
+      }
+      if (a === b) {
+        const ta = String(e.at || "");
+        const tb = String(best.at || "");
+        if (ta > tb) best = e;
+      }
+    }
+    return best;
+  }
+
+  function openSyncBriefForPeer(peer) {
+    const e = pickSyncEventForPeer(peer);
+    const meta = e
+      ? {
+          text: e.text || "",
+          peer: e.peer || peer || "",
+          kind: e.kind || "",
+          anomaly: !!e.anomaly
+        }
+      : {
+          text: peer ? ("Контекст · " + peer) : "Контекст peers",
+          peer: peer || "",
+          kind: "",
+          anomaly: false
+        };
+    const at = (e && e.at) || "";
+    if (at) seekChartToBarIso(at, meta);
+    openSyncBrief(at, meta);
   }
 
   let syncBriefBound = false;
@@ -497,7 +656,7 @@
       + "есть ли сетап по чеклисту. При желании включите профиль ленты на отмеченной свече — кто купил/продал.";
     if (k === "RI_LAGS" || k === "RI_DIVERGE" || k === "RI_HOUR_AGAINST") {
       core = "Не догоняйте нефть только потому, что она уже ушла. Дождитесь либо подтяжки RI, "
-        + "либо своего сетапа на полке (касание + подтверждение). Footprint на свече — чтобы увидеть, "
+        + "либо своего сетапа на полке (касание + подтверждение). Профиль ленты на свече — чтобы увидеть, "
         + "была ли агрессия или тонкий ход.";
     } else if (k === "VOL_ANOMALY" || k === "RANGE_ANOMALY") {
       core = "Сверьте со стаканом и профилем ленты: аномальна ли лента у полки, или просто «тихий/шумный» час. "
@@ -711,8 +870,8 @@
         color: color || "#c4a35a",
         lineWidth: 2,
         lineStyle: 0,
-        axisLabelVisible: true,
-        title: title || "факт"
+        axisLabelVisible: false,
+        title: ""
       });
       factFocusLines.push(line);
     } catch (_) {}
@@ -723,6 +882,7 @@
       clearTimeout(factFocusState.timer);
     }
     factFocusState = null;
+    curtainFocusPx = null;
     clearFactFocusLines();
     document.querySelectorAll(".is-df-focus").forEach(function (el) {
       el.classList.remove("is-df-focus");
@@ -770,8 +930,8 @@
     });
     const bestBid = Number(domSnap.bestBid);
     const bestAsk = Number(domSnap.bestAsk);
-    if (bestBid > 0) addFactFocusLine(bestBid, "DOM bid·кадр", "#15803d");
-    if (bestAsk > 0) addFactFocusLine(bestAsk, "DOM ask·кадр", "#b91c1c");
+    if (bestBid > 0) addFactFocusLine(bestBid, "спрос в стакане·кадр", "#15803d");
+    if (bestAsk > 0) addFactFocusLine(bestAsk, "предложение в стакане·кадр", "#b91c1c");
     const body = $("signal-dom-body");
     if (!body || !prices.length) {
       if (!prices.length) flashDomTopLevels();
@@ -885,6 +1045,509 @@
     } else {
       repaintFactFocusLines();
     }
+    if (factFocusState.source === "curtain" && factFocusState.px > 0) {
+      flashDomPrice(factFocusState.px, false);
+    }
+  }
+
+  function escAttr(t) {
+    return escHtml(t).replace(/"/g, "&quot;");
+  }
+
+  function flashDomPrice(px, scroll) {
+    const body = $("signal-dom-body");
+    if (!body || !(px > 0)) return;
+    body.querySelectorAll(".dom-row.is-df-focus").forEach(function (el) {
+      el.classList.remove("is-df-focus");
+    });
+    let hit = null;
+    let bestD = Infinity;
+    body.querySelectorAll(".dom-row[data-px]").forEach(function (row) {
+      const p = Number(row.getAttribute("data-px"));
+      if (!(p > 0)) return;
+      const d = Math.abs(p - px);
+      if (d < bestD) {
+        bestD = d;
+        hit = row;
+      }
+    });
+    if (!hit || bestD > 0.02) return;
+    hit.classList.add("is-df-focus");
+    if (scroll !== false && hit.scrollIntoView) {
+      try { hit.scrollIntoView({ block: "nearest" }); } catch (_) {}
+    }
+  }
+
+  function curtainAbsorbNums(data) {
+    const curtain = curtainBag(data) || {};
+    const sit = (data && data.situation) || {};
+    const hunt = huntBag(data);
+    const cluster = sit.cluster || {};
+    const delta = Number(
+      hunt.delta != null ? hunt.delta
+        : (cluster.delta != null ? cluster.delta : NaN)
+    );
+    const lots = curtain.absorptionLots != null
+      ? Number(curtain.absorptionLots)
+      : Number(hunt.largePrintLots != null ? hunt.largePrintLots
+        : (cluster.largePrintLots != null ? cluster.largePrintLots : NaN));
+    return { delta: delta, lots: lots };
+  }
+
+  function curtainProofRu(kind, curtain, data, row) {
+    const c = curtain || {};
+    const bits = [];
+    if (kind === "iceberg") {
+      bits.push("Класс: прокси, не номер заявки");
+      const src = String((row && row.iceSource) || c.icebergSource || "");
+      if (src) {
+        bits.push(src.replace("TAPE_BOOK", "лента+стакан").replace("TAPE", "лента").replace("DOM", "стакан"));
+      }
+      const tape = c.tapeIceberg || {};
+      const traded = row && row.tradedLots != null ? row.tradedLots : tape.tradedLots;
+      const drop = row && row.bookDropLots != null ? row.bookDropLots : tape.bookDropLots;
+      const nowLots = row && row.bookLotsNow != null ? row.bookLotsNow : tape.bookLotsNow;
+      if (traded != null && isFinite(Number(traded))) bits.push("лента " + Math.round(Number(traded)) + "л");
+      if (drop != null && isFinite(Number(drop))) bits.push("стакан −" + Math.round(Number(drop)) + "л");
+      if (nowLots != null && isFinite(Number(nowLots))) bits.push("сейчас " + Math.round(Number(nowLots)) + "л");
+      else if (c.wallLots != null) bits.push("стена " + Math.round(Number(c.wallLots)) + "л");
+    } else if (kind === "holds") {
+      bits.push("Класс: стена в агрегированном стакане");
+      if (c.wallLots != null) bits.push(Math.round(Number(c.wallLots)) + "л");
+      if (c.wallSide) bits.push(String(c.wallSide).toLowerCase());
+    } else if (kind === "pulled") {
+      bits.push("Класс: стену сняли со стакана");
+      if (c.wallSide) bits.push(String(c.wallSide).toLowerCase());
+    } else if (kind === "absorb") {
+      bits.push("Класс: поглощение по ленте и дельте");
+      const nums = curtainAbsorbNums(data);
+      const dlt = row && row.absorbDelta != null ? Number(row.absorbDelta) : nums.delta;
+      const lots = row && row.absorbLots != null ? Number(row.absorbLots) : nums.lots;
+      if (isFinite(dlt)) bits.push("Δ" + (dlt >= 0 ? "+" : "") + Math.round(dlt));
+      if (isFinite(lots)) bits.push(Math.round(lots) + "л");
+      if (c.absorptionSide === "BUY") bits.push("спрос держит");
+      else if (c.absorptionSide === "SELL") bits.push("предложение держит");
+    } else {
+      bits.push("Класс: уровень ширмы");
+    }
+    if (c.nowRu) bits.push(String(c.nowRu).replace(/^Прямо сейчас:\s*/i, ""));
+    return bits.join(" · ");
+  }
+
+  let curtainEvidenceBound = false;
+
+  function bindCurtainEvidence() {
+    if (curtainEvidenceBound) return;
+    const board = $("signal-curtain-board");
+    if (!board) return;
+    curtainEvidenceBound = true;
+    board.addEventListener("click", function (ev) {
+      const el = ev.target && ev.target.closest
+        ? ev.target.closest("[data-curtain-kind][data-px]")
+        : null;
+      if (!el || !board.contains(el)) return;
+      focusCurtainEvidence(el);
+    });
+  }
+
+  function footprintTimeNearPrice(preferPx, aroundSec) {
+    const keys = Object.keys(footprintByTime).map(Number).filter(function (t) { return isFinite(t); });
+    if (!keys.length) return null;
+    const tol = 0.015;
+    let best = null;
+    let bestD = Infinity;
+    keys.forEach(function (t) {
+      const fb = footprintByTime[t];
+      const levels = (fb && fb.levels) || [];
+      let hit = preferPx == null;
+      if (preferPx != null) {
+        for (let i = 0; i < levels.length; i++) {
+          if (finitePrice(levels[i].price) && Math.abs(Number(levels[i].price) - preferPx) <= tol) {
+            hit = true;
+            break;
+          }
+        }
+      } else if (!levels.length) {
+        hit = false;
+      }
+      if (!hit) return;
+      const d = aroundSec == null ? -t : Math.abs(t - aroundSec);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    });
+    return best;
+  }
+
+  function revealFootprintBar(iso, preferPx) {
+    let sec = iso ? toChartTime(iso) : null;
+    if (sec != null) sec = nearestBarTime(sec);
+    else {
+      const times = barTimesSorted();
+      sec = times.length ? times[times.length - 1] : null;
+    }
+    const px = preferPx != null && isFinite(Number(preferPx)) ? Number(preferPx) : null;
+    const fbSec = footprintTimeNearPrice(px, sec);
+    if (fbSec != null) sec = nearestBarTime(fbSec) || fbSec;
+    if (sec == null) return;
+    // One inspected bar at a time: earlier history clicks must not stack columns on top of each other.
+    fpPinned = [sec];
+    fpRangeFrom = null;
+    fpRangeTo = null;
+    fpSelected = false;
+    fpAnchor = null;
+    scrollChartToBarSec(sec);
+    layoutFootprint();
+  }
+
+  function showCurtainProof(text) {
+    const el = $("signal-curtain-proof");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+
+  function focusCurtainEvidence(el) {
+    if (!el) return;
+    const kind = el.getAttribute("data-curtain-kind") || "";
+    const px = Number(el.getAttribute("data-px"));
+    if (!(px > 0)) return;
+    const at = el.getAttribute("data-at") || lastBarIso();
+    const proof = el.getAttribute("data-proof")
+      || curtainProofRu(kind, curtainBag(lastDeskSnapshot), lastDeskSnapshot, null);
+    clearFactFocusVisuals();
+    curtainFocusPx = px;
+    const board = $("signal-curtain-board");
+    if (board) {
+      board.querySelectorAll(".is-on").forEach(function (n) { n.classList.remove("is-on"); });
+    }
+    el.classList.add("is-on");
+    const title = kind === "iceberg" ? "айсберг"
+      : (kind === "absorb" ? "поглощение"
+        : (kind === "pulled" ? "спуф" : "стена"));
+    const color = kind === "absorb" ? "#0f766e" : (kind === "pulled" ? "#475569" : "#c2410c");
+    factFocusState = {
+      source: "curtain",
+      px: px,
+      lines: [{ price: px, title: title, color: color }],
+      barIso: at || null
+    };
+    repaintFactFocusLines();
+    flashDomPrice(px, true);
+    if (at) {
+      seekChartToBarIso(at, {
+        kind: "CURTAIN",
+        color: color,
+        mark: "·",
+        title: title,
+        text: proof
+      });
+    }
+    revealFootprintBar(at, px);
+    showCurtainProof(proof + (at ? (" " + frameOutcomeRu(at)) : ""));
+    setChartExpanded(true);
+    factFocusState.timer = setTimeout(function () {
+      clearFactFocusVisuals();
+      curtainFocusPx = null;
+      if (board) board.querySelectorAll(".is-on").forEach(function (n) { n.classList.remove("is-on"); });
+    }, 20000);
+  }
+
+  function lastBarIso() {
+    const b = lastBarsRaw && lastBarsRaw.length ? lastBarsRaw[lastBarsRaw.length - 1] : null;
+    return b && b.time ? String(b.time) : "";
+  }
+
+  function bindBookChangesUi() {
+    const list = $("signal-book-changes");
+    if (!list || list.dataset.bound === "1") return;
+    list.dataset.bound = "1";
+    list.addEventListener("click", function (ev) {
+      const row = ev.target && ev.target.closest ? ev.target.closest("[data-px]") : null;
+      if (!row) return;
+      const px = Number(row.getAttribute("data-px"));
+      if (!(px > 0)) return;
+      clearFactFocusVisuals();
+      factFocusState = {
+        source: "curtain",
+        px: px,
+        lines: [{ price: px, title: "стакан", color: "#c4a35a" }]
+      };
+      repaintFactFocusLines();
+      flashDomPrice(px, true);
+    });
+  }
+
+  function paintBookChanges(payload) {
+    const list = $("signal-book-changes");
+    const meta = $("signal-book-changes-meta");
+    if (!list) return;
+    bindBookChangesUi();
+    if (meta) {
+      meta.textContent = "";
+      meta.hidden = true;
+    }
+    const rows = payload && Array.isArray(payload.changes) ? payload.changes : [];
+    if (!rows.length) {
+      const samples = payload && payload.samples != null ? Number(payload.samples) : 0;
+      list.innerHTML = "<div class=\"signal-book-changes-empty\">"
+        + (samples < 2
+          ? "срезы стакана ещё собираются"
+          : "за последние минуты крупных сдвигов нет")
+        + "</div>";
+      return;
+    }
+    list.innerHTML = rows.map(function (r) {
+      const side = String(r.side || "").toUpperCase();
+      const kind = String(r.kind || "").toLowerCase();
+      let t = "";
+      if (r.at) {
+        try {
+          t = new Date(r.at).toLocaleTimeString("ru-RU", {
+            hour: "2-digit", minute: "2-digit", second: "2-digit",
+            timeZone: "Europe/Moscow"
+          });
+        } catch (_) { t = ""; }
+      }
+      const px = Number(r.price);
+      const q0 = r.qtyBefore != null ? Math.round(Number(r.qtyBefore)) : "";
+      const q1 = r.qtyAfter != null ? Math.round(Number(r.qtyAfter)) : "";
+      return "<div class=\"signal-book-change is-" + (side === "ASK" ? "ask" : "bid")
+        + (kind ? (" is-" + kind) : "") + "\" data-px=\"" + (isFinite(px) ? px.toFixed(2) : "") + "\">"
+        + "<span>" + escHtml(t) + "</span>"
+        + "<span>" + escHtml(side === "ASK" ? "предложение" : "спрос") + "</span>"
+        + "<span>" + (isFinite(px) ? px.toFixed(2) : "—") + "</span>"
+        + "<span>" + escHtml(r.labelRu || kind) + " · " + q0 + "→" + q1 + "</span>"
+        + "</div>";
+    }).join("");
+  }
+
+  function bindBookSessionUi() {
+    const list = $("signal-book-session");
+    if (!list || list.dataset.bound === "1") return;
+    list.dataset.bound = "1";
+    list.addEventListener("click", function (ev) {
+      const row = ev.target && ev.target.closest ? ev.target.closest("[data-px]") : null;
+      if (!row) return;
+      const px = Number(row.getAttribute("data-px"));
+      if (!(px > 0)) return;
+      clearFactFocusVisuals();
+      factFocusState = {
+        source: "curtain",
+        px: px,
+        lines: [{ price: px, title: "сессия", color: "#c4a35a" }]
+      };
+      repaintFactFocusLines();
+      flashDomPrice(px, true);
+    });
+  }
+
+  function paintBookSession(payload) {
+    const list = $("signal-book-session");
+    const meta = $("signal-book-session-meta");
+    const head = list && list.previousElementSibling;
+    if (!list) return;
+    list.hidden = false;
+    if (head) head.hidden = false;
+    bindBookSessionUi();
+    const samples = payload && payload.samples != null ? Number(payload.samples) : 0;
+    if (meta) {
+      meta.textContent = samples > 0 ? ("срезов " + samples) : "";
+      meta.hidden = !(samples > 0);
+    }
+    const walls = payload && Array.isArray(payload.walls) ? payload.walls : [];
+    if (!walls.length) {
+      list.innerHTML = "<div class=\"signal-book-changes-empty\">"
+        + (samples ? "за сессию крупных стен пока нет" : "след сессии ещё собирается")
+        + "</div>";
+      return;
+    }
+    list.innerHTML = walls.map(function (w) {
+      const side = String(w.side || "").toUpperCase();
+      const px = Number(w.price);
+      return "<div class=\"signal-book-change is-" + (side === "ASK" ? "ask" : "bid")
+        + "\" data-px=\"" + (isFinite(px) ? px.toFixed(2) : "") + "\">"
+        + "<span>" + escHtml(side === "ASK" ? "предложение" : "спрос") + "</span>"
+        + "<span>" + (isFinite(px) ? px.toFixed(2) : "—") + "</span>"
+        + "<span>" + Math.round(Number(w.maxLots) || 0) + "л</span>"
+        + "<span>" + escHtml(w.statusRu || w.status || "") 
+        + (w.refills ? (" · пополн. " + w.refills) : "")
+        + "</span></div>";
+    }).join("");
+  }
+
+  let bookSessionInFlight = false;
+  let bookSessionAt = 0;
+  let bookSessionQuery = "";
+  function hideBookSession() {
+    const list = $("signal-book-session");
+    const head = list && list.previousElementSibling;
+    if (list) list.hidden = true;
+    if (head) head.hidden = true;
+  }
+
+  async function loadBookSession(force) {
+    const list = $("signal-book-session");
+    if (!list || bookSessionInFlight) return;
+    const query = deskInstrumentQuery();
+    if (!force && query === bookSessionQuery && Date.now() - bookSessionAt < 25000) return;
+    bookSessionInFlight = true;
+    try {
+      const res = await fetch("/api/marketdata/book-session" + query, {
+        headers: { Accept: "application/json" }
+      });
+      if (!res.ok) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">след сессии HTTP " + res.status + "</div>";
+        return;
+      }
+      bookSessionAt = Date.now();
+      bookSessionQuery = query;
+      const payload = await res.json();
+      const want = decodeURIComponent((query.split("instrument=")[1] || "")).toUpperCase();
+      const got = String((payload && payload.instrumentId) || "").toUpperCase();
+      if (want && got && instrumentFamily(want) !== instrumentFamily(got)) {
+        paintBookSession({ samples: 0, walls: [] });
+        return;
+      }
+      paintBookSession(payload);
+    } catch (_) {
+      if (!list.querySelector(".signal-book-change")) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">нет следа сессии</div>";
+      }
+    } finally {
+      bookSessionInFlight = false;
+    }
+  }
+
+  let bookChangesInFlight = false;
+  async function loadBookChanges() {
+    const list = $("signal-book-changes");
+    if (!list || bookChangesInFlight) return;
+    bookChangesInFlight = true;
+    try {
+      const res = await fetch("/api/marketdata/book-changes" + deskInstrumentQuery(), {
+        headers: { Accept: "application/json" }
+      });
+      if (!res.ok) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">лента стакана HTTP "
+          + res.status + "</div>";
+        return;
+      }
+      paintBookChanges(await res.json());
+    } catch (_) {
+      if (!list.querySelector(".signal-book-change")) {
+        list.innerHTML = "<div class=\"signal-book-changes-empty\">нет ленты стакана</div>";
+      }
+    } finally {
+      bookChangesInFlight = false;
+    }
+  }
+
+  function frameOutcomeRu(iso) {
+    const sec = toChartTime(iso);
+    if (sec == null) return "Время кадра не читается.";
+    const bars = (lastBarsRaw || []).map(function (b) {
+      const t = toChartTime(b && b.time);
+      if (t == null || b.close == null || !isFinite(Number(b.close))) return null;
+      return { t: t, close: Number(b.close) };
+    }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
+    if (!bars.length) return "Свечей на графике ещё нет.";
+    let idx = 0;
+    let bestD = Math.abs(bars[0].t - sec);
+    for (let i = 1; i < bars.length; i++) {
+      const d = Math.abs(bars[i].t - sec);
+      if (d < bestD) {
+        bestD = d;
+        idx = i;
+      }
+    }
+    const base = bars[idx].close;
+    const pt = deskPointSize(lastDeskInstrument, 0.01) || 0.01;
+    let out = "На кадре закрытие " + base.toFixed(2) + ".";
+    [3, 6].forEach(function (n) {
+      if (idx + n < bars.length) {
+        const later = bars[idx + n].close;
+        const pts = Math.round((later - base) / pt);
+        out += " Через " + n + " свечи " + later.toFixed(2)
+          + " (" + (pts >= 0 ? "+" : "") + pts + " пт).";
+      } else {
+        out += " Через " + n + " свечи следующих баров ещё нет.";
+      }
+    });
+    return out;
+  }
+
+  function scrollChartToBarSec(sec) {
+    if (!chart || sec == null) return;
+    const times = barTimesSorted();
+    if (!times.length) return;
+    const target = nearestBarTime(sec);
+    let idx = times.indexOf(target);
+    if (idx < 0) idx = 0;
+    followLive = false;
+    userPinned = true;
+    const follow = $("signal-desk-follow");
+    if (follow) follow.checked = false;
+    let span = 24;
+    try {
+      const plotW = chart.timeScale().width() || 0;
+      const clustersOn = !!(chartFlow && chartFlow.getShowClusters && chartFlow.getShowClusters());
+      if (plotW > 80 && (clustersOn || fpPinned.length)) {
+        span = Math.max(6, Math.min(24, Math.floor(plotW / 70)));
+      }
+    } catch (_) {}
+    const before = Math.max(2, Math.floor(span * 0.45));
+    let from = Math.max(0, idx - before);
+    let to = from + span;
+    const end = times.length + 1;
+    if (to > end) {
+      to = end;
+      from = Math.max(0, to - span);
+    }
+    try {
+      chart.timeScale().setVisibleLogicalRange({ from: from, to: to });
+    } catch (_) {}
+    if (typeof syncGoLiveBtn === "function") {
+      try { syncGoLiveBtn(); } catch (_) {}
+    }
+  }
+
+  function reviewJournalFrame(item) {
+    if (!item) return;
+    let iso = item.getAttribute("data-bar-time") || "";
+    if (!iso) {
+      const member = item.querySelector("[data-bar-time]");
+      if (member) iso = member.getAttribute("data-bar-time") || "";
+    }
+    if (iso) {
+      seekChartToBarIso(iso, {
+        kind: "DF_FACT",
+        color: "#c4a35a",
+        mark: "·",
+        title: "Кадр журнала",
+        text: iso
+      });
+      const sec = toChartTime(iso);
+      if (sec != null) scrollChartToBarSec(sec);
+      revealFootprintBar(iso);
+    }
+    let details = null;
+    for (let i = 0; i < item.children.length; i++) {
+      if (item.children[i].classList
+          && item.children[i].classList.contains("signal-df-journal-details")) {
+        details = item.children[i];
+        break;
+      }
+    }
+    if (!details) return;
+    let note = details.querySelector(".signal-df-journal-review");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "signal-df-journal-review";
+      details.appendChild(note);
+    }
+    note.textContent = frameOutcomeRu(iso);
   }
 
   function focusDecisionFact(detail, ctx) {
@@ -976,10 +1639,10 @@
       const domSnap = (snap && snap.dom && typeof snap.dom === "object") ? snap.dom : null;
       if (domSnap) {
         if (Number(domSnap.bestBid) > 0) {
-          keep.push({ price: Number(domSnap.bestBid), title: "DOM bid·кадр", color: "#15803d" });
+          keep.push({ price: Number(domSnap.bestBid), title: "спрос в стакане·кадр", color: "#15803d" });
         }
         if (Number(domSnap.bestAsk) > 0) {
-          keep.push({ price: Number(domSnap.bestAsk), title: "DOM ask·кадр", color: "#b91c1c" });
+          keep.push({ price: Number(domSnap.bestAsk), title: "предложение в стакане·кадр", color: "#b91c1c" });
         }
       }
       factFocusState = { source: source, lines: keep, barIso: barIso, domSnap: domSnap };
@@ -1157,14 +1820,16 @@
       const up = day == null ? null : day > 0;
       const dayLbl = day == null ? "—" : ((day > 0 ? "+" : "") + day + " пт");
       const dayCls = day == null ? "" : (day > 0 ? " is-up" : (day < 0 ? " is-down" : ""));
-      return "<article class='signal-sync-spark" + dayCls + "'>"
+      return "<button type='button' class='signal-sync-spark" + dayCls + "'"
+        + " data-sync-peer='" + escHtml(peer) + "'"
+        + " title='Разбор контекста · " + escHtml(peer) + "'>"
         + "<header class='signal-sync-spark-head'>"
         + "<span class='signal-sync-spark-peer'>" + escHtml(peer) + "</span>"
         + "<span class='signal-sync-spark-day'>" + escHtml(dayLbl) + "</span>"
         + "</header>"
         + sparklineSvg(s && s.closes, up)
         + "<p class='signal-sync-spark-secid'>" + escHtml((s && s.secid) || "") + "</p>"
-        + "</article>";
+        + "</button>";
     }).join("");
   }
 
@@ -1236,6 +1901,36 @@
 
   /** Shared DF journal (Exclusive / positional / BRM — same mount). */
   let dfJournalUi = null;
+  let dfJournalKindFetchGen = 0;
+
+  /** Server-side kind filter — desk «все» window is only the newest 40 frames. */
+  function loadDecisionFrameKind(kind, done) {
+    const gen = ++dfJournalKindFetchGen;
+    const q = [];
+    const inst = wantedDeskInstrument() || lastDeskInstrument || "";
+    const pb = viewPlaybookId();
+    if (inst) q.push("instrument=" + encodeURIComponent(inst));
+    if (pb && pb !== "both") q.push("playbook=" + encodeURIComponent(pb));
+    if (kind) q.push("kind=" + encodeURIComponent(kind));
+    q.push("limit=80");
+    fetch("/api/trend/decision-frames?" + q.join("&"), {
+      headers: { Accept: "application/json" },
+      credentials: "include"
+    }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (payload) {
+      if (gen !== dfJournalKindFetchGen) return;
+      if (payload && typeof payload === "object") {
+        payload._kindFetch = kind || "";
+      }
+      done(null, payload);
+    }).catch(function (err) {
+      if (gen !== dfJournalKindFetchGen) return;
+      done(err || new Error("fetch_failed"), null);
+    });
+  }
+
   function ensureDfJournalUi() {
     if (dfJournalUi) return dfJournalUi;
     if (!window.TrinityDecisionFrame || typeof TrinityDecisionFrame.mountJournal !== "function") {
@@ -1249,7 +1944,9 @@
       filters: "signal-df-journal-filters",
       humanizeSummary: humanizeFrameSummary,
       shortTime: shortTime,
-      onFactFocus: focusDecisionFact
+      onFactFocus: focusDecisionFact,
+      onFrameOpen: reviewJournalFrame,
+      loadKind: loadDecisionFrameKind
     });
     return dfJournalUi;
   }
@@ -1342,35 +2039,977 @@
     return { status: eff, label: label };
   }
 
+  function curtainBag(data) {
+    const sit = (data && data.situation) || {};
+    const hunt = (data && data.exclusiveHunt) || sit.exclusiveHunt || {};
+    return (data && data.curtain) || sit.curtain || hunt.curtain || null;
+  }
+
+  const CURTAIN_FILTER_KEY = "trinity.curtain.filters";
+  const CURTAIN_ALERT_KEY = "trinity.curtain.alerts";
+  const CURTAIN_HIST_CAP = 40;
+  const CURTAIN_HIST_SHOW = 12;
+  let curtainPrefsBound = false;
+  let microEdgePrev = { ice: false, absorb: false, pulled: false };
+  let microEdgeReady = false;
+  let microFlashTimer = 0;
+  let microFlashState = null;
+  let curtainHistPrev = null;
+  let curtainHistInst = "";
+
+  function defaultCurtainFilters() {
+    return { iceberg: true, absorb: true, pulled: true, whale: true };
+  }
+
+  function defaultCurtainAlerts() {
+    return { iceberg: true, absorb: true, pulled: true, native: false };
+  }
+
+  function loadCurtainFilters() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CURTAIN_FILTER_KEY) || "null");
+      if (!raw || typeof raw !== "object") return defaultCurtainFilters();
+      return Object.assign(defaultCurtainFilters(), {
+        iceberg: raw.iceberg !== false,
+        absorb: raw.absorb !== false,
+        pulled: raw.pulled !== false,
+        whale: raw.whale !== false
+      });
+    } catch (_) {
+      return defaultCurtainFilters();
+    }
+  }
+
+  function saveCurtainFilters(f) {
+    try { localStorage.setItem(CURTAIN_FILTER_KEY, JSON.stringify(f)); } catch (_) {}
+  }
+
+  function loadCurtainAlerts() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CURTAIN_ALERT_KEY) || "null");
+      if (!raw || typeof raw !== "object") return defaultCurtainAlerts();
+      return Object.assign(defaultCurtainAlerts(), {
+        iceberg: raw.iceberg !== false,
+        absorb: raw.absorb !== false,
+        pulled: raw.pulled !== false,
+        native: !!raw.native
+      });
+    } catch (_) {
+      return defaultCurtainAlerts();
+    }
+  }
+
+  function saveCurtainAlerts(a) {
+    try { localStorage.setItem(CURTAIN_ALERT_KEY, JSON.stringify(a)); } catch (_) {}
+  }
+
+  function curtainHistKey(inst) {
+    const id = String(inst || lastDeskInstrument || "BR").trim().toUpperCase() || "BR";
+    const scope = deskScope() === "positional" ? ".positional" : "";
+    return "trinity.curtain.history." + id + scope;
+  }
+
+  function loadCurtainHistory(inst) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(curtainHistKey(inst)) || "[]");
+      return Array.isArray(raw) ? raw.slice(-CURTAIN_HIST_CAP) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveCurtainHistory(inst, rows) {
+    try {
+      localStorage.setItem(curtainHistKey(inst), JSON.stringify((rows || []).slice(-CURTAIN_HIST_CAP)));
+    } catch (_) {}
+  }
+
+  function carrierRu(c) {
+    const v = String(c || "").toUpperCase();
+    if (v === "BUYER") return "покупатель";
+    if (v === "SELLER") return "продавец";
+    if (v === "MIXED") return "смешанный";
+    return "тихо";
+  }
+
+  function bindCurtainPrefs() {
+    if (curtainPrefsBound) return;
+    const root = $("signal-curtain-prefs");
+    if (!root) return;
+    curtainPrefsBound = true;
+    const filters = loadCurtainFilters();
+    const alerts = loadCurtainAlerts();
+    root.querySelectorAll("[data-curtain-filter]").forEach(function (inp) {
+      const k = inp.getAttribute("data-curtain-filter");
+      if (k && filters[k] != null) inp.checked = !!filters[k];
+    });
+    root.querySelectorAll("[data-curtain-alert]").forEach(function (inp) {
+      const k = inp.getAttribute("data-curtain-alert");
+      if (k && alerts[k] != null) inp.checked = !!alerts[k];
+    });
+    root.addEventListener("change", function (ev) {
+      const t = ev.target;
+      if (!t || !t.getAttribute) return;
+      const fk = t.getAttribute("data-curtain-filter");
+      if (fk) {
+        const next = loadCurtainFilters();
+        next[fk] = !!t.checked;
+        saveCurtainFilters(next);
+        if (lastDeskSnapshot) syncChartMicroMarks(lastDeskSnapshot);
+        return;
+      }
+      const ak = t.getAttribute("data-curtain-alert");
+      if (ak) {
+        const next = loadCurtainAlerts();
+        next[ak] = !!t.checked;
+        if (ak === "native" && next.native && typeof Notification !== "undefined"
+            && Notification.permission === "default") {
+          try { Notification.requestPermission(); } catch (_) {}
+        }
+        saveCurtainAlerts(next);
+      }
+    });
+  }
+
+  function maybeCurtainNativeNotify(kinds, curtain) {
+    const alerts = loadCurtainAlerts();
+    if (!alerts.native) return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const bits = [];
+    if (kinds.indexOf("iceberg") >= 0 && alerts.iceberg) bits.push("айсберг");
+    if (kinds.indexOf("absorb") >= 0 && alerts.absorb) bits.push("поглощение");
+    if (kinds.indexOf("pulled") >= 0 && alerts.pulled) bits.push("спуф");
+    if (!bits.length) return;
+    const px = curtain && (curtain.wallPrice || curtain.absorptionPrice);
+    const body = bits.join(" + ")
+      + (px != null && isFinite(Number(px)) ? (" · " + Number(px).toFixed(2)) : "")
+      + " · " + (lastDeskInstrument || "BR");
+    try {
+      new Notification("За ширмой · вспышка", {
+        body: body,
+        tag: "curtain-flash-" + bits.join("-"),
+        requireInteraction: false
+      });
+    } catch (_) {}
+  }
+
+  function pushCurtainHistory(data, curtain) {
+    if (!curtain || typeof curtain !== "object") return;
+    const inst = String((data && data.instrument) || lastDeskInstrument || "").trim().toUpperCase();
+    if (!inst) return;
+    if (inst !== curtainHistInst) {
+      curtainHistInst = inst;
+      curtainHistPrev = null;
+    }
+    const wall = String(curtain.wall || "NONE").toUpperCase();
+    const carrier = String(curtain.carrier || "QUIET").toUpperCase();
+    const ice = !!curtain.icebergSuspect;
+    const absorb = !!curtain.absorption;
+    const pulled = wall === "PULLED";
+    const px = ice && finitePrice(curtain.wallPrice) ? Number(curtain.wallPrice)
+      : (absorb && finitePrice(curtain.absorptionPrice) ? Number(curtain.absorptionPrice)
+        : (pulled && finitePrice(curtain.wallPrice) ? Number(curtain.wallPrice) : null));
+    const sig = [carrier, ice ? "1" : "0", absorb ? "1" : "0", pulled ? "1" : "0",
+      px != null ? px.toFixed(2) : ""].join("|");
+    if (curtainHistPrev === sig) {
+      paintCurtainHistory(inst);
+      return;
+    }
+    const prev = curtainHistPrev;
+    curtainHistPrev = sig;
+    if (prev == null) {
+      // Seed without writing a row on first sight.
+      paintCurtainHistory(inst);
+      return;
+    }
+    const now = new Date();
+    const tLabel = now.toLocaleTimeString("ru-RU", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow"
+    });
+    const parts = [carrierRu(carrier)];
+    if (ice) {
+      parts.push("айсберг" + (px != null ? (" " + px.toFixed(2)) : ""));
+    }
+    if (absorb) {
+      parts.push("поглощение" + (finitePrice(curtain.absorptionPrice)
+        ? (" " + Number(curtain.absorptionPrice).toFixed(2)) : ""));
+    }
+    if (pulled) parts.push("спуф · сняли");
+    const kind = ice ? "iceberg" : (absorb ? "absorb" : (pulled ? "pulled" : "carrier"));
+    const nums = curtainAbsorbNums(data);
+    const tape = curtain.tapeIceberg || {};
+    const row = {
+      t: now.toISOString(),
+      tLabel: tLabel,
+      text: parts.join(" · "),
+      carrier: carrier,
+      ice: ice,
+      absorb: absorb,
+      pulled: pulled,
+      px: px,
+      kind: kind,
+      iceSource: curtain.icebergSource || null,
+      tradedLots: tape.tradedLots != null ? tape.tradedLots : null,
+      bookDropLots: tape.bookDropLots != null ? tape.bookDropLots : null,
+      bookLotsNow: tape.bookLotsNow != null ? tape.bookLotsNow : null,
+      absorbDelta: isFinite(nums.delta) ? nums.delta : null,
+      absorbLots: isFinite(nums.lots) ? nums.lots : null,
+      absorbPx: finitePrice(curtain.absorptionPrice) ? Number(curtain.absorptionPrice) : null,
+      wallSide: curtain.wallSide || null,
+      absorbSide: curtain.absorptionSide || null
+    };
+    rememberProxyMark(inst, row);
+    const rows = loadCurtainHistory(inst);
+    rows.push(row);
+    saveCurtainHistory(inst, rows);
+    paintCurtainHistory(inst);
+  }
+
+  function paintCurtainHistory(inst) {
+    const wrap = $("signal-curtain-history");
+    const list = $("signal-curtain-history-list");
+    if (!wrap || !list) return;
+    const stored = loadCurtainHistory(inst || curtainHistInst || lastDeskInstrument);
+    // The same iceberg or absorption can return several times. Show it once,
+    // at its latest time, with the number of repeats.
+    const grouped = new Map();
+    stored.forEach(function (r, idx) {
+      if (!r) return;
+      const kind = r.kind || (r.ice ? "iceberg" : (r.absorb ? "absorb" : (r.pulled ? "pulled" : "carrier")));
+      const px = r.px != null && finitePrice(Number(r.px)) ? Number(r.px).toFixed(2) : "";
+      const key = (kind === "carrier")
+        ? ("carrier|" + String(r.text || ""))
+        : (kind + "|" + px + "|" + (r.ice ? "i" : "") + (r.absorb ? "a" : "") + (r.pulled ? "p" : ""));
+      const prev = grouped.get(key);
+      grouped.set(key, {
+        row: r,
+        idx: idx,
+        count: prev ? prev.count + 1 : 1
+      });
+    });
+    const rows = Array.from(grouped.values())
+      .sort(function (a, b) { return b.idx - a.idx; })
+      .slice(0, CURTAIN_HIST_SHOW)
+      .map(function (g) {
+        const copy = Object.assign({}, g.row);
+        copy.repeatCount = g.count;
+        return copy;
+      });
+    if (!rows.length) {
+      wrap.hidden = true;
+      list.innerHTML = "";
+      return;
+    }
+    wrap.hidden = false;
+    const curtainNow = curtainBag(lastDeskSnapshot);
+    list.innerHTML = rows.map(function (r) {
+      const cls = r.ice ? "is-iceberg" : (r.absorb ? "is-absorb" : (r.pulled ? "is-pulled" : "is-carrier"));
+      const kind = r.kind || (r.ice ? "iceberg" : (r.absorb ? "absorb" : (r.pulled ? "pulled" : "")));
+      const px = r.px != null && finitePrice(Number(r.px)) ? Number(r.px) : null;
+      const clickable = !!(kind && px != null && kind !== "carrier");
+      const proof = clickable
+        ? curtainProofRu(kind, curtainNow, lastDeskSnapshot, r)
+        : "";
+      return "<li class=\"signal-curtain-history-item " + cls
+        + (clickable ? " is-clickable" : "") + "\""
+        + (clickable
+          ? (" data-curtain-kind=\"" + escAttr(kind) + "\" data-px=\"" + px.toFixed(2)
+            + "\" data-at=\"" + escAttr(r.t || "") + "\" data-proof=\"" + escAttr(proof) + "\"")
+          : "")
+        + ">"
+        + "<span class=\"signal-curtain-history-time\">" + escHtml(r.tLabel || "") + "</span>"
+        + "<span class=\"signal-curtain-history-text\">" + escHtml(r.text || "")
+        + (r.repeatCount > 1 ? (" · повторов: " + r.repeatCount) : "")
+        + "</span>"
+        + "</li>";
+    }).join("");
+  }
+
+  function shelfBandForMicro(data) {
+    const plan = (data && data.plan) || {};
+    const st = (data && data.structure) || {};
+    const range = plan.range || null;
+    if (range && finitePrice(range.low) && finitePrice(range.high)) {
+      return {
+        lo: Math.min(Number(range.low), Number(range.high)),
+        hi: Math.max(Number(range.low), Number(range.high))
+      };
+    }
+    const top = st.zoneTop;
+    const bot = st.zoneBottom;
+    const close = lastSanitizedCandles.length
+      ? Number(lastSanitizedCandles[lastSanitizedCandles.length - 1].close) : null;
+    let z = null;
+    if (top && bot && finitePrice(close)) {
+      const tm = (Number(top.low) + Number(top.high)) / 2;
+      const bm = (Number(bot.low) + Number(bot.high)) / 2;
+      z = Math.abs(close - tm) <= Math.abs(close - bm) ? top : bot;
+    } else {
+      z = top || bot;
+    }
+    if (!z || !finitePrice(z.low) || !finitePrice(z.high)) return null;
+    return {
+      lo: Math.min(Number(z.low), Number(z.high)),
+      hi: Math.max(Number(z.low), Number(z.high))
+    };
+  }
+
+  /** Top-2 fat footprint levels near the active shelf (whale dots). */
+  function pickWhaleDots(data) {
+    const band = shelfBandForMicro(data);
+    const fps = (data && Array.isArray(data.footprint) && data.footprint.length)
+      ? data.footprint
+      : (lastFootprint || []);
+    if (!fps.length) return [];
+    const pad = band ? Math.max((band.hi - band.lo) * 0.75, 0.05) : 0.25;
+    const lo = band ? band.lo - pad : -Infinity;
+    const hi = band ? band.hi + pad : Infinity;
+    const byPx = Object.create(null);
+    fps.slice(-8).forEach(function (fb) {
+      (fb.levels || []).forEach(function (lv) {
+        if (!lv || !finitePrice(lv.price)) return;
+        const px = Number(lv.price);
+        if (px < lo || px > hi) return;
+        const buy = Number(lv.buy) || 0;
+        const sell = Number(lv.sell) || 0;
+        const tot = buy + sell;
+        if (tot < 50) return;
+        const key = px.toFixed(2);
+        const prev = byPx[key];
+        if (!prev || tot > prev.lots) {
+          byPx[key] = {
+            px: px,
+            lots: tot,
+            side: buy >= sell ? "BUY" : "SELL"
+          };
+        }
+      });
+    });
+    return Object.keys(byPx).map(function (k) { return byPx[k]; })
+      .sort(function (a, b) { return b.lots - a.lots; })
+      .slice(0, 2);
+  }
+
+  function syncChartMicroMarks(data) {
+    if (!chartFlow || typeof chartFlow.setMicroMarks !== "function") return;
+    const curtain = curtainBag(data);
+    if (!curtain || typeof curtain !== "object") {
+      chartFlow.setMicroMarks(null);
+      paintChartMarksStrip(null);
+      microEdgePrev = { ice: false, absorb: false, pulled: false };
+      microEdgeReady = false;
+      return;
+    }
+    const sit = (data && data.situation) || {};
+    const hunt = huntBag(data);
+    const cluster = sit.cluster || {};
+    const wall = String(curtain.wall || "NONE").toUpperCase();
+    const delta = Number(
+      hunt.delta != null ? hunt.delta
+        : (cluster.delta != null ? cluster.delta : NaN)
+    );
+    const large = Number(
+      hunt.largePrintLots != null ? hunt.largePrintLots
+        : (cluster.largePrintLots != null ? cluster.largePrintLots : NaN)
+    );
+    const absorbLots = curtain.absorptionLots != null
+      ? Number(curtain.absorptionLots)
+      : (isFinite(large) ? large : null);
+    const iceOn = !!curtain.icebergSuspect && finitePrice(curtain.wallPrice);
+    const absOn = !!curtain.absorption && finitePrice(curtain.absorptionPrice);
+    const pulledOn = wall === "PULLED" && (
+      finitePrice(curtain.wallPrice) || !!shelfBandForMicro(data)
+    );
+    let pulledPx = null;
+    if (pulledOn) {
+      if (finitePrice(curtain.wallPrice)) pulledPx = Number(curtain.wallPrice);
+      else {
+        const b = shelfBandForMicro(data);
+        if (b) pulledPx = (b.lo + b.hi) / 2;
+      }
+    }
+    const filters = loadCurtainFilters();
+    const alertPrefs = loadCurtainAlerts();
+    const risingRaw = [];
+    if (!microEdgeReady) {
+      // First paint: seed edges, do not toast already-live states.
+      microEdgeReady = true;
+    } else {
+      if (iceOn && !microEdgePrev.ice) risingRaw.push("iceberg");
+      if (absOn && !microEdgePrev.absorb) risingRaw.push("absorb");
+      if (pulledOn && !microEdgePrev.pulled) risingRaw.push("pulled");
+    }
+    microEdgePrev = { ice: iceOn, absorb: absOn, pulled: pulledOn };
+    const rising = risingRaw.filter(function (k) {
+      if (k === "iceberg") return !!alertPrefs.iceberg;
+      if (k === "absorb") return !!alertPrefs.absorb;
+      if (k === "pulled") return !!alertPrefs.pulled;
+      return false;
+    });
+    if (rising.length) {
+      const until = Date.now() + 4500;
+      microFlashState = { kinds: rising, until: until };
+      maybeCurtainNativeNotify(rising, curtain);
+      if (microFlashTimer) clearTimeout(microFlashTimer);
+      microFlashTimer = setTimeout(function () {
+        microFlashState = null;
+        microFlashTimer = 0;
+        if (lastDeskSnapshot) syncChartMicroMarks(lastDeskSnapshot);
+      }, 4600);
+    } else if (microFlashState && Date.now() >= Number(microFlashState.until)) {
+      microFlashState = null;
+    }
+    const whalesAll = pickWhaleDots(data);
+    const whales = filters.whale ? whalesAll : [];
+    const showIce = iceOn && filters.iceberg;
+    const showAbs = absOn && filters.absorb;
+    const showPulled = pulledOn && filters.pulled && pulledPx != null;
+    const flashLive = !!(microFlashState && microFlashState.until
+      && Date.now() < Number(microFlashState.until)
+      && microFlashState.kinds && microFlashState.kinds.length);
+    const marks = {
+      absorbPx: showAbs ? Number(curtain.absorptionPrice) : null,
+      absorbSide: curtain.absorptionSide || null,
+      absorbLots: showAbs && absorbLots != null && isFinite(absorbLots) ? absorbLots : null,
+      absorbDelta: showAbs && isFinite(delta) ? delta : null,
+      icePx: showIce ? Number(curtain.wallPrice) : null,
+      iceSide: curtain.wallSide || null,
+      iceLots: showIce && curtain.wallLots != null ? Number(curtain.wallLots) : null,
+      pulledPx: showPulled ? pulledPx : null,
+      pulledSide: showPulled ? (curtain.wallSide || null) : null,
+      whales: whales,
+      flash: flashLive ? microFlashState : null
+    };
+    paintChartMarksStrip(marks);
+    if (marks.absorbPx == null && marks.icePx == null && marks.pulledPx == null
+        && !(whales && whales.length) && !flashLive) {
+      chartFlow.setMicroMarks(null);
+      return;
+    }
+    chartFlow.setMicroMarks(marks);
+  }
+
+  function paintChartMarksStrip(marks) {
+    const box = $("signal-chart-marks");
+    if (!box) return;
+    const items = [];
+    const sideRu = function (side) {
+      const s = String(side || "").toUpperCase();
+      if (s === "BUY" || s === "BID") return "спрос";
+      if (s === "SELL" || s === "ASK") return "предл.";
+      return "";
+    };
+    if (marks && isFinite(Number(marks.absorbPx)) && marks.absorbPx != null) {
+      let t = "ПОГЛОЩЕНИЕ " + Number(marks.absorbPx).toFixed(2);
+      const sd = sideRu(marks.absorbSide);
+      if (sd) t += " · " + sd;
+      if (marks.absorbDelta != null && isFinite(Number(marks.absorbDelta))) {
+        const d = Math.round(Number(marks.absorbDelta));
+        t += " · Δ" + (d >= 0 ? "+" : "") + d;
+      }
+      if (marks.absorbLots != null && isFinite(Number(marks.absorbLots))) {
+        t += " · " + Math.round(Number(marks.absorbLots)) + "л";
+      }
+      items.push("<span class=\"signal-chart-mark is-absorb\">" + escHtml(t) + "</span>");
+    }
+    if (marks && isFinite(Number(marks.icePx)) && marks.icePx != null) {
+      let t = "АЙСБЕРГ " + Number(marks.icePx).toFixed(2);
+      const sd = sideRu(marks.iceSide);
+      if (sd) t += " · " + sd;
+      if (marks.iceLots != null && isFinite(Number(marks.iceLots))) {
+        t += " · " + Math.round(Number(marks.iceLots)) + "л";
+      }
+      items.push("<span class=\"signal-chart-mark is-iceberg\">" + escHtml(t) + "</span>");
+    }
+    if (marks && isFinite(Number(marks.pulledPx)) && marks.pulledPx != null) {
+      let t = "СПУФ · сняли " + Number(marks.pulledPx).toFixed(2);
+      const sd = sideRu(marks.pulledSide);
+      if (sd) t += " · " + sd;
+      items.push("<span class=\"signal-chart-mark is-pulled\">" + escHtml(t) + "</span>");
+    }
+    ((marks && marks.whales) || []).slice(0, 2).forEach(function (w) {
+      if (!w || !isFinite(Number(w.px))) return;
+      const side = String(w.side || "").toUpperCase();
+      const sell = side === "SELL" || side === "ASK";
+      let t = "КИТ " + Number(w.px).toFixed(2);
+      if (isFinite(Number(w.lots))) t += " · " + Math.round(Number(w.lots)) + "л";
+      t += sell ? " · агрессивные продажи" : " · агрессивные покупки";
+      items.push("<span class=\"signal-chart-mark is-whale " + (sell ? "is-sell" : "is-buy") + "\">"
+        + escHtml(t) + "</span>");
+    });
+    box.innerHTML = items.join("");
+    box.hidden = !items.length;
+  }
+
+  function sideDirection(side) {
+    const s = String(side || "").toUpperCase();
+    if (s === "BID" || s === "BUY") return "BUY";
+    if (s === "ASK" || s === "SELL") return "SELL";
+    return "";
+  }
+
+  /**
+   * One reading of the sides of iceberg, absorption and whale marks.
+   * Iceberg and absorption name the side of resting orders; a whale names
+   * the side of large trades that already happened.
+   */
+  function microSideAgreement(data) {
+    const curtain = curtainBag(data) || {};
+    const filters = loadCurtainFilters();
+    const items = [];
+    if (curtain.icebergSuspect && filters.iceberg) {
+      const dir = sideDirection(curtain.wallSide);
+      items.push({
+        kind: "iceberg",
+        dir: dir,
+        text: "айсберг"
+          + (finitePrice(Number(curtain.wallPrice)) ? (" у " + fmtPx(Number(curtain.wallPrice))) : "")
+          + (dir === "BUY" ? " — со стороны спроса" : (dir === "SELL" ? " — со стороны предложения" : ""))
+      });
+    }
+    if (curtain.absorption && filters.absorb) {
+      const dir = sideDirection(curtain.absorptionSide);
+      items.push({
+        kind: "absorb",
+        dir: dir,
+        text: "поглощение"
+          + (finitePrice(Number(curtain.absorptionPrice)) ? (" у " + fmtPx(Number(curtain.absorptionPrice))) : "")
+          + (dir === "BUY" ? " — со стороны спроса" : (dir === "SELL" ? " — со стороны предложения" : ""))
+      });
+    }
+    if (filters.whale) {
+      pickWhaleDots(data).slice(0, 2).forEach(function (w) {
+        if (!w || !finitePrice(Number(w.px))) return;
+        const dir = sideDirection(w.side);
+        items.push({
+          kind: "whale",
+          dir: dir,
+          text: "кит у " + fmtPx(Number(w.px))
+            + (isFinite(Number(w.lots)) ? (" · " + Math.round(Number(w.lots)) + "л") : "")
+            + (dir === "SELL" ? " — агрессивные продажи" : " — агрессивные покупки")
+        });
+      });
+    }
+    const dirs = items.map(function (it) { return it.dir; }).filter(Boolean);
+    const hasBuy = dirs.indexOf("BUY") >= 0;
+    const hasSell = dirs.indexOf("SELL") >= 0;
+    const conflict = hasBuy && hasSell;
+    let conclusion = "";
+    if (items.length >= 2 && conflict) {
+      conclusion = "Отметки смотрят в разные стороны, поэтому одного держателя цены сейчас нет.";
+    } else if (items.length >= 2 && hasBuy) {
+      conclusion = "Эти отметки смотрят в одну сторону — на покупателя.";
+    } else if (items.length >= 2 && hasSell) {
+      conclusion = "Эти отметки смотрят в одну сторону — на продавца.";
+    }
+    let text = "";
+    if (items.length) {
+      text = "Стороны отметок: " + items.map(function (it) { return it.text; }).join("; ") + ".";
+      if (items.some(function (it) { return it.kind === "whale"; })
+          && items.some(function (it) { return it.kind !== "whale"; })) {
+        text += " Айсберг и поглощение показывают сторону стоящих заявок, кит — сторону крупных прошедших сделок.";
+      }
+      if (conclusion) text += " " + conclusion;
+    }
+    return { items: items, conflict: conflict && items.length >= 2, text: text, hasBuy: hasBuy, hasSell: hasSell };
+  }
+
+  function microConflictSentence(data) {
+    const names = [];
+    const kinds = microSideAgreement(data).items.map(function (it) { return it.kind; });
+    if (kinds.indexOf("iceberg") >= 0) names.push("айсберг");
+    if (kinds.indexOf("absorb") >= 0) names.push("поглощение");
+    if (kinds.indexOf("whale") >= 0) names.push("кит");
+    const list = names.length > 1
+      ? names.slice(0, -1).join(", ") + " и " + names[names.length - 1]
+      : (names[0] || "отметки");
+    const verb = names.length === 1 ? "смотрит" : "смотрят";
+    return list.charAt(0).toUpperCase() + list.slice(1) + " " + verb
+      + " в разные стороны, поэтому по ним сейчас не выбираем направление.";
+  }
+
+  function paintCurtainSides(data) {
+    const board = $("signal-curtain-board");
+    if (!board) return;
+    let el = $("signal-curtain-sides");
+    if (!el) {
+      el = document.createElement("p");
+      el.id = "signal-curtain-sides";
+      el.className = "signal-curtain-sides";
+      const nowEl = $("signal-curtain-now");
+      if (nowEl && nowEl.parentNode) nowEl.parentNode.insertBefore(el, nowEl.nextSibling);
+      else board.appendChild(el);
+    }
+    const sides = microSideAgreement(data);
+    el.textContent = sides.text;
+    el.hidden = !sides.text;
+    el.classList.toggle("is-conflict", !!sides.conflict);
+  }
+
+  function paintCurtainBoard(data) {
+    const board = $("signal-curtain-board");
+    if (!board) return;
+    bindCurtainPrefs();
+    bindCurtainEvidence();
+    const curtain = curtainBag(data);
+    const sit = (data && data.situation) || {};
+    syncChartMicroMarks(data);
+    if (!curtain || typeof curtain !== "object") {
+      board.hidden = true;
+      board.removeAttribute("data-carrier");
+      board.removeAttribute("data-wall");
+      return;
+    }
+    const wall = String(curtain.wall || "NONE").toUpperCase();
+    const carrier = String(curtain.carrier || "QUIET").toUpperCase();
+    const iceberg = !!curtain.icebergSuspect;
+    const absorb = !!curtain.absorption;
+    board.hidden = false;
+    board.setAttribute("data-carrier", carrier);
+    board.setAttribute("data-wall", wall);
+    board.classList.toggle("is-iceberg", iceberg);
+    board.classList.toggle("is-absorb", absorb);
+    board.classList.toggle("is-pulled", wall === "PULLED");
+    board.classList.toggle("is-holds", wall === "HOLDS");
+
+    const asof = $("signal-curtain-asof");
+    if (asof) {
+      const raw = curtain.asOf || sit.domAsOf || "";
+      let label = "";
+      if (raw) {
+        try {
+          const d = new Date(raw);
+          if (!isNaN(d.getTime())) {
+            label = d.toLocaleTimeString("ru-RU", {
+              hour: "2-digit", minute: "2-digit", second: "2-digit",
+              timeZone: "Europe/Moscow"
+            }) + " MSK";
+          }
+        } catch (_) {}
+      }
+      asof.textContent = label || "live";
+    }
+
+    const chips = $("signal-curtain-chips");
+    if (chips) {
+      const items = [];
+      if (iceberg) {
+        const src = curtain.icebergSource
+          ? (" · " + String(curtain.icebergSource).replace("TAPE_BOOK", "лента+стакан")
+            .replace("TAPE", "лента").replace("DOM", "стакан"))
+          : "";
+        const iceSideChip = String(curtain.wallSide || "").toUpperCase();
+        items.push({ cls: "is-iceberg", kind: "iceberg",
+          px: curtain.wallPrice != null ? Number(curtain.wallPrice) : null,
+          text: "АЙСБЕРГ"
+          + (iceSideChip === "BID" || iceSideChip === "BUY" ? " · спрос"
+            : (iceSideChip === "ASK" || iceSideChip === "SELL" ? " · предложение" : ""))
+          + (curtain.wallPrice != null ? (" · " + fmtPx(Number(curtain.wallPrice))) : "")
+          + (curtain.wallLots != null ? (" · " + Math.round(Number(curtain.wallLots)) + "л") : "")
+          + src });
+      } else if (wall === "HOLDS") {
+        items.push({ cls: "is-holds", kind: "holds",
+          px: curtain.wallPrice != null ? Number(curtain.wallPrice) : null,
+          text: "СТЕНА ДЕРЖИТСЯ"
+          + (curtain.wallSide ? (" · " + String(curtain.wallSide).toLowerCase()) : "")
+          + (curtain.wallPrice != null ? (" " + fmtPx(Number(curtain.wallPrice))) : "")
+          + (curtain.wallLots != null ? (" · " + Math.round(Number(curtain.wallLots)) + "л") : "") });
+      } else if (wall === "PULLED") {
+        let pulledPx = curtain.wallPrice != null && finitePrice(Number(curtain.wallPrice))
+          ? Number(curtain.wallPrice) : null;
+        if (pulledPx == null) {
+          const band = shelfBandForMicro(data);
+          if (band) pulledPx = (band.lo + band.hi) / 2;
+        }
+        items.push({ cls: "is-pulled", kind: "pulled", px: pulledPx, text: "СПУФ · стену сняли" });
+      } else {
+        items.push({ cls: "is-quiet", text: "без стены" });
+      }
+      if (absorb) {
+        const nums = curtainAbsorbNums(data);
+        const dlt = nums.delta;
+        const lots = nums.lots;
+        items.push({ cls: "is-absorb", kind: "absorb",
+          px: curtain.absorptionPrice != null ? Number(curtain.absorptionPrice) : null,
+          text: "ПОГЛОЩЕНИЕ"
+          + (curtain.absorptionSide === "BUY" ? " · спрос"
+            : (curtain.absorptionSide === "SELL" ? " · предложение" : ""))
+          + (curtain.absorptionPrice != null && isFinite(Number(curtain.absorptionPrice))
+            ? (" · " + fmtPx(Number(curtain.absorptionPrice))) : "")
+          + (isFinite(dlt) ? (" · Δ" + (dlt >= 0 ? "+" : "") + Math.round(dlt)) : "")
+          + (isFinite(lots) ? (" · " + Math.round(lots) + "л") : "") });
+      }
+      const sidesNow = microSideAgreement(data);
+      if (sidesNow.conflict) items.push({ cls: "is-mixed", text: "смешанный носитель" });
+      else if (carrier === "BUYER") items.push({ cls: "is-buyer", text: "несёт покупатель" });
+      else if (carrier === "SELLER") items.push({ cls: "is-seller", text: "несёт продавец" });
+      else if (carrier === "MIXED") items.push({ cls: "is-mixed", text: "смешанный носитель" });
+      else items.push({ cls: "is-quiet", text: "тихо · пауза" });
+
+      const skew = Number(sit.domSkew);
+      if (isFinite(skew) && Math.abs(skew) >= 40) {
+        items.push({
+          cls: skew > 0 ? "is-buyer" : "is-seller",
+          text: "стакан " + (skew > 0 ? "спрос +" : "предложение +") + Math.round(Math.abs(skew))
+        });
+      }
+      chips.innerHTML = items.map(function (it) {
+        const clickable = !!(it.kind && it.px != null && isFinite(Number(it.px)) && Number(it.px) > 0);
+        if (!clickable) {
+          return "<span class=\"signal-curtain-chip " + it.cls + " is-inert\" role=\"listitem\">"
+            + escHtml(it.text) + "</span>";
+        }
+        const proof = curtainProofRu(it.kind, curtain, data, null);
+        const at = curtain.asOf || lastBarIso();
+        return "<button type=\"button\" class=\"signal-curtain-chip " + it.cls + "\" role=\"listitem\""
+          + " data-curtain-kind=\"" + escAttr(it.kind) + "\""
+          + " data-px=\"" + Number(it.px).toFixed(2) + "\""
+          + " data-at=\"" + escAttr(at) + "\""
+          + " data-proof=\"" + escAttr(proof) + "\""
+          + " title=\"Показать уровень и доказательство\">"
+          + escHtml(it.text) + "</button>";
+      }).join("");
+    }
+
+    const nowEl = $("signal-curtain-now");
+    if (nowEl) {
+      nowEl.textContent = String(curtain.nowRu || "Прямо сейчас: срез микро ещё собирается.")
+        .replace(/перевесом bid\b/gi, "перевесом спроса")
+        .replace(/перевесом ask\b/gi, "перевесом предложения")
+        .replace(/перевес bid\b/gi, "перевес спроса")
+        .replace(/перевес ask\b/gi, "перевес предложения")
+        .replace(/стена на bid\b/gi, "стена на стороне спроса")
+        .replace(/стена на ask\b/gi, "стена на стороне предложения")
+        .replace(/топ-5 bid\b/gi, "ближние 5 уровней: спрос")
+        .replace(/\/ ask\b/gi, "/ предложение");
+    }
+    const whyEl = $("signal-curtain-why");
+    if (whyEl) {
+      const w = String(curtain.whyRu || "")
+        .replace(/\(источник TAPE_BOOK\)/g, "(источник: лента и стакан)")
+        .replace(/\(источник TAPE\)/g, "(источник: лента)")
+        .replace(/\(источник DOM\)/g, "(источник: стакан)")
+        .replace(/перевес bid\b/gi, "перевес спроса")
+        .replace(/перевес ask\b/gi, "перевес предложения")
+        .replace(/стена на bid\b/gi, "стена на стороне спроса")
+        .replace(/стена на ask\b/gi, "стена на стороне предложения")
+        .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
+        .replace(/\(DOM\)/g, "(стакан)");
+      whyEl.textContent = w;
+      whyEl.hidden = !w;
+    }
+    paintCurtainSides(data);
+    const leadsEl = $("signal-curtain-leads");
+    if (leadsEl) {
+      let lead = String(curtain.leadsToRu || "")
+        .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется")
+        .replace(/и ask схлопнется/gi, "и предложение в стакане схлопнется")
+        .replace(/стена на bid\b/gi, "стена на стороне спроса")
+        .replace(/стена на ask\b/gi, "стена на стороне предложения")
+        .replace(/ломиться лонгом/gi, "ломиться покупкой")
+        .replace(/шортить в него/gi, "продавать в него")
+        .replace(/шорт в узкий ход опасен/gi, "продажа в узкий ход опасна")
+        .replace(/лонг в узкий ход опасен/gi, "покупка в узкий ход опасна")
+        .replace(/шорт против перевеса/gi, "продажа против перевеса")
+        .replace(/лонг против перевеса/gi, "покупка против перевеса");
+      if (microSideAgreement(data).conflict) {
+        lead = "К чему ведёт: " + microConflictSentence(data).replace(/^./, function (c) { return c.toLowerCase(); })
+          + " Ждём, когда отметки сойдутся на одной стороне или встречная отметка исчезнет.";
+      }
+      leadsEl.textContent = lead;
+      leadsEl.hidden = !lead;
+    }
+    paintCurtainRobotNote(data);
+    pushCurtainHistory(data, curtain);
+    paintCurtainQuality(data);
+  }
+
+  function paintCurtainRobotNote(data) {
+    const el = $("signal-curtain-robot");
+    if (!el) return;
+    if (!isRangeDesk()) {
+      el.textContent = "";
+      el.hidden = true;
+      return;
+    }
+    // Robot rules belong to the robot block. Beside the market, show only a pause
+    // when the session is closed, on its own line.
+    if (pictureSessionClosed(data)) {
+      el.hidden = false;
+      el.textContent = "Робот на паузе: сессия закрыта.";
+      return;
+    }
+    el.textContent = "";
+    el.hidden = true;
+  }
+
+  function proxyStoreKey(inst) {
+    const id = String(inst || lastDeskInstrument || "BR").trim().toUpperCase() || "BR";
+    const scope = deskScope() === "positional" ? ".positional" : "";
+    return "trinity.curtain.proxy." + id + scope;
+  }
+
+  function loadProxyMarks(inst) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(proxyStoreKey(inst)) || "[]");
+      return Array.isArray(raw) ? raw.slice(-80) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function rememberProxyMark(inst, row) {
+    if (!row || (!row.ice && !row.absorb)) return;
+    const marks = loadProxyMarks(inst);
+    function push(kind, px, side) {
+      if (px == null || !isFinite(Number(px))) return;
+      const last = marks.length ? marks[marks.length - 1] : null;
+      if (last && last.kind === kind && Number(last.px) === Number(px)
+          && String(last.t || "").slice(0, 16) === String(row.t || "").slice(0, 16)) {
+        return;
+      }
+      marks.push({ t: row.t, kind: kind, px: Number(px), side: side || "" });
+    }
+    if (row.ice) push("iceberg", row.px, row.wallSide);
+    if (row.absorb) push("absorb", row.absorbPx != null ? row.absorbPx : row.px, row.absorbSide);
+    try { localStorage.setItem(proxyStoreKey(inst), JSON.stringify(marks.slice(-80))); } catch (_) {}
+  }
+
+  function proxyMarksForQuality(inst) {
+    const stored = loadProxyMarks(inst);
+    if (stored.length) return stored;
+    const marks = [];
+    loadCurtainHistory(inst).forEach(function (row) {
+      if (!row) return;
+      if (row.ice && row.px != null) {
+        marks.push({ t: row.t, kind: "iceberg", px: Number(row.px), side: row.wallSide || "" });
+      }
+      if (row.absorb) {
+        const px = row.absorbPx != null ? row.absorbPx : row.px;
+        if (px != null) marks.push({ t: row.t, kind: "absorb", px: Number(px), side: row.absorbSide || "" });
+      }
+    });
+    return marks.slice(-80);
+  }
+
+  function proxyVerdict(mark) {
+    const sec = toChartTime(mark && mark.t);
+    if (sec == null) return "wait";
+    const bars = (lastBarsRaw || []).map(function (b) {
+      const t = toChartTime(b && b.time);
+      if (t == null || b.close == null || !isFinite(Number(b.close))) return null;
+      return { t: t, close: Number(b.close) };
+    }).filter(Boolean).sort(function (a, b) { return a.t - b.t; });
+    if (!bars.length) return "wait";
+    let idx = 0;
+    let bestD = Math.abs(bars[0].t - sec);
+    for (let i = 1; i < bars.length; i++) {
+      const d = Math.abs(bars[i].t - sec);
+      if (d < bestD) {
+        bestD = d;
+        idx = i;
+      }
+    }
+    if (idx + 6 >= bars.length) return "wait";
+    const pt = deskPointSize(lastDeskInstrument, 0.01) || 0.01;
+    const move = (bars[idx + 6].close - bars[idx].close) / pt;
+    const side = String(mark.side || "").toUpperCase();
+    const bull = side === "BID" || side === "BUY";
+    const bear = side === "ASK" || side === "SELL";
+    if (!bull && !bear) return Math.abs(move) <= 2 ? "held" : "wait";
+    if (bull) {
+      if (move >= 3) return "ok";
+      if (move <= -3) return "false";
+      return "held";
+    }
+    if (move <= -3) return "ok";
+    if (move >= 3) return "false";
+    return "held";
+  }
+
+  function paintCurtainQuality(data) {
+    const el = $("signal-curtain-quality");
+    if (!el) return;
+    const inst = String((data && data.instrument) || lastDeskInstrument || "").trim().toUpperCase();
+    const marks = proxyMarksForQuality(inst);
+    if (!marks.length) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    const tally = { iceberg: { ok: 0, bad: 0, held: 0, wait: 0 }, absorb: { ok: 0, bad: 0, held: 0, wait: 0 } };
+    marks.forEach(function (m) {
+      const bucket = m.kind === "absorb" ? tally.absorb : tally.iceberg;
+      const v = proxyVerdict(m);
+      if (v === "ok") bucket.ok += 1;
+      else if (v === "false") bucket.bad += 1;
+      else if (v === "held") bucket.held += 1;
+      else bucket.wait += 1;
+    });
+    function line(name, b) {
+      const n = b.ok + b.bad + b.held + b.wait;
+      if (!n) return "";
+      return name + ": подтвердились " + b.ok + ", ложные " + b.bad
+        + ", у уровня " + b.held + ", ещё рано " + b.wait;
+    }
+    const text = [line("Айсберг", tally.iceberg), line("Поглощение", tally.absorb)].filter(Boolean).join(". ");
+    el.hidden = !text;
+    el.textContent = text
+      ? ("Прокси за сессию, через 6 " + (deskScope() === "positional" ? "часовых свечей" : "свечей")
+        + ". " + text + ". Это проверка чтения, не сигнал робота.")
+      : "";
+  }
+
   function paintBriefHero(data) {
     const hero = $("signal-desk-brief-hero");
     if (!hero) return;
-    const frame = data && data.decisionFrame;
-    if (!frame || !frame.summary) {
-      hero.hidden = true;
-      hero.innerHTML = "";
+    const sit = (data && data.situation) || {};
+    const c = (data && data.commentary) || sit.commentary || {};
+    const impulse = sit.impulse || {};
+    // Context headline only — live curtain lives in #signal-curtain-board
+    let lead = "";
+    if (c.headline) {
+      lead = (c.verdict ? (c.verdict + " — ") : "")
+        + (userFacingStory(c.headline) || c.headline);
+    } else if (impulse.active && impulse.headline) {
+      lead = impulse.headline;
+    } else if (sit.gapFill && sit.gapFill.present && sit.gapFill.title) {
+      lead = sit.gapFill.title;
+    } else if (sit.dayMovePoints != null && isFinite(Number(sit.dayMovePoints))) {
+      const dm = Number(sit.dayMovePoints);
+      lead = "День " + (dm >= 0 ? "+" : "") + dm + "п от открытия сессии";
+    }
+    if (deskScope() === "positional") {
+      const bars = deskBars(data);
+      const last = bars.length ? bars[bars.length - 1] : null;
+      const close = last && typeof last.close === "number" ? last.close : null;
+      const sitPos = (data && data.situation) || {};
+      const stPos = (data && data.structure) || {};
+      lead = positionalMarketLead(data, close, bars, sitPos.htf || stPos.htf || "?");
+      hero.classList.remove("is-entry-open");
+      hero.innerHTML = "<span class=\"signal-brief-hero-lead\">" + escHtml(lead) + "</span>";
+      hero.hidden = !lead;
       return;
     }
-    const badge = dfBadge(frame);
-    const heroText = (window.TrinityDecisionFrame && TrinityDecisionFrame.robotDetailText)
-      ? TrinityDecisionFrame.robotDetailText(frame)
-      : humanizeFrameSummary(frame.summary);
-    const chips = (window.TrinityDecisionFrame && TrinityDecisionFrame.whyChips)
-      ? TrinityDecisionFrame.whyChips(frame, heroText)
-      : [];
-    let why = chips.map(function (c) { return c.text; }).filter(Boolean).slice(0, 2).join(" · ");
-    const laneNote = data && data.parallelPlaybooks
-      ? (deskScope() === "positional"
-        ? " · полоса H1 (диапазонная — на своей доске)"
-        : (deskScope() === "brm"
-          ? " · полоса BRM"
-          : " · полоса Exclusive M5 (позиционная — на своей доске)"))
-      : "";
-    hero.innerHTML = "<span class=\"signal-brief-hero-status\" data-status=\""
-      + escHtml(badge.status) + "\">" + escHtml(badge.label) + "</span>"
-      + escHtml(heroText || "—")
-      + (why ? (" <span class=\"signal-brief-note\">· " + escHtml(why) + "</span>") : "")
-      + (laneNote ? (" <span class=\"signal-brief-note\">" + escHtml(laneNote) + "</span>") : "");
+    if (isRangeDesk()) {
+      const picture = buildMarketPicture(data);
+      lead = picture.text;
+      hero.classList.remove("is-entry-open");
+      hero.innerHTML = "<span class=\"signal-brief-hero-lead\">" + escHtml(lead) + "</span>";
+      hero.hidden = false;
+      return;
+    }
+    if (!lead) {
+      hero.hidden = true;
+      hero.innerHTML = "";
+      hero.classList.remove("is-entry-open");
+      return;
+    }
+    const entryOpen = String(c.verdict || "") === "Вход открыт"
+      || sit.posture === "WAITING_FILL"
+      || (!!data && data.actionable === true && sit.posture !== "IN_TRADE");
+    hero.classList.toggle("is-entry-open", !!entryOpen);
+    hero.innerHTML = "<span class=\"signal-brief-hero-lead\">" + escHtml(lead) + "</span>";
     hero.hidden = false;
   }
 
@@ -1454,8 +3093,9 @@
       rangeAutoOn(data),
       "range-mode-hint",
       "Авто: планы уходят в журнал песочницы.",
-      "Ручная торговля: график без заявок."
+      "Ручная: клик по цене открывает пульт песочницы."
     );
+    syncManualTicketAvailability();
   }
   function brmAutoFlag(data) {
     if (!data) return null;
@@ -1481,8 +3121,9 @@
       !!on,
       "brm-mode-hint",
       "Авто: решения и сделки BRM пишутся в журнал и research-corpus.",
-      "Ручная торговля: график без заявок."
+      "Ручная: клик по цене открывает пульт песочницы."
     );
+    syncManualTicketAvailability();
   }
   function positionalAutoFlag(data) {
     if (!data) return null;
@@ -1740,6 +3381,10 @@
   function readStoredPlaybook() {
     try { return (localStorage.getItem(PB_STORE) || "").trim(); } catch (_) { return ""; }
   }
+  function isMiniOilSecid(secid) {
+    const u = String(secid || "").trim().toUpperCase();
+    return /^(BM|BRM)[FGHJKMNQUVXZ]\d$/.test(u);
+  }
   function instrumentFamily(secid) {
     const u = String(secid || "").trim();
     if (!u) return "";
@@ -1755,7 +3400,7 @@
       return "RI";
     }
     if (up.indexOf("NG") === 0) return "NG";
-    if (up === "BRM" || up.indexOf("BRM") === 0) return "BRM";
+    if (up === "BRM" || isMiniOilSecid(up)) return "BRM";
     if (up.indexOf("BR") === 0) return "BR";
     return up.slice(0, 2);
   }
@@ -1904,10 +3549,12 @@
     const rb = sit.robotBar ? shortTime(sit.robotBar) : "";
     const cb = sit.chartBar ? shortTime(sit.chartBar) : "";
     if (rb && cb && rb !== cb) {
-      return " · робот " + rb + " · график " + cb + " · SL по ходу бара";
+      return " · робот решает по закрытой свече " + rb + " · на графике текущая свеча " + cb + " · стоп по ходу бара";
     }
-    if (rb) return " · робот " + rb + " · SL по ходу бара";
-    if (sit.fillModeRu) return " · " + sit.fillModeRu;
+    if (rb) return " · робот " + rb + " · стоп по ходу бара";
+    if (sit.fillModeRu) return " · " + String(sit.fillModeRu)
+      .replace(/\bSL и TP\b/g, "Стоп и цель")
+      .replace(/не ждать close\b/gi, "не ждать закрытия свечи");
     return "";
   }
   function lastCloseBit(sit, fp, pbId) {
@@ -1916,8 +3563,16 @@
     if (!lc || !lc.exitReason) return "";
     const when = shortCloseWhen(lc.closedAt);
     const pnl = typeof lc.pnlRub === "number" ? (" " + fmtPnl(lc.pnlRub)) : "";
-    return "Последняя: " + lc.exitReason
-      + (lc.slKind === "SWEEP" ? " sweep" : "")
+    const reasonRu = {
+      PATH: "выход по ходу бара",
+      SL: "стоп",
+      TP: "цель",
+      TP1: "цель 1",
+      TP2: "цель 2",
+      TP3: "цель 3"
+    }[String(lc.exitReason).toUpperCase()] || lc.exitReason;
+    return "Последняя: " + reasonRu
+      + (lc.slKind === "SWEEP" ? " после выноса" : "")
       + pnl + (when ? (" " + when) : "");
   }
   function renderPaper(paper, desk) {
@@ -1982,6 +3637,7 @@
       panel.hidden = true;
       body.innerHTML = "";
       if (meta) meta.textContent = "";
+      scheduleFlushReadToPaper();
       return;
     }
     panel.hidden = false;
@@ -1993,8 +3649,8 @@
       const laneRu = deskScope() === "positional" ? "позиционная"
         : (deskScope() === "brm" ? "BRM мини" : "диапазонная");
       meta.textContent = "Сегодня · " + laneRu + " · " + ruDeals(rows.length)
-        + " · PnL " + fmtPnl(rowPnl)
-        + " · полный журнал — Statement в меню";
+        + " · результат " + fmtPnl(rowPnl)
+        + " · полный журнал — «Отчёт» в меню";
     }
     body.innerHTML = rows.map(function (t) {
       const pnl = t.pnlRub;
@@ -2005,20 +3661,28 @@
         + (t.entryPrice != null ? " · " + fmtPx(t.entryPrice) : "") + "</td>"
         + "<td>" + shortTime(t.closedAt)
         + (t.exitPrice != null ? " · " + fmtPx(t.exitPrice) : "") + "</td>"
-        + "<td>" + (t.side || "—") + "</td>"
+        + "<td>" + (t.side === "BUY" ? "покупка" : (t.side === "SELL" ? "продажа" : (t.side || "—"))) + "</td>"
         + "<td>" + fmtQtyFilledPlanned(t) + "</td>"
-        + "<td>" + (t.exitReason || "—") + "</td>"
+        + "<td>" + escHtml(({
+          PATH: "по ходу бара",
+          SL: "стоп",
+          TP: "цель",
+          TP1: "цель 1",
+          TP2: "цель 2",
+          TP3: "цель 3"
+        })[String(t.exitReason || "").toUpperCase()] || t.exitReason || "—") + "</td>"
         + "<td class='" + cls + "'>" + fmtPnl(pnl) + "</td>"
-        + "<td>" + (t.tag || "—") + "</td>"
+        + "<td>" + escHtml(String(t.tag || "—") === "SANDBOX_FAIR" ? "бумага" : (t.tag || "—")) + "</td>"
         + "</tr>";
     }).join("");
+    scheduleFlushReadToPaper();
   }
   function sameInstrumentFamily(a, b) {
     if (!a || !b) return !a && !b;
     if (String(a).toUpperCase() === String(b).toUpperCase()) return true;
     function fam(x) {
       const s = String(x).toUpperCase();
-      if (s.indexOf("BRM") === 0) return "BRM";
+      if (s === "BRM" || isMiniOilSecid(s)) return "BRM";
       if (s.indexOf("BR") === 0) return "BR";
       if (s.indexOf("RI") === 0 || s.indexOf("RTS") === 0) return "RI";
       if (s.indexOf("SI") === 0) return "SI";
@@ -2141,12 +3805,16 @@
     }
 
     if (whale === "WITH") {
-      lines.push("В ленте у полки крупный объём с нашей стороны — футпринт вход не отменяет.");
+      lines.push("В ленте у полки крупный объём с нашей стороны — профиль ленты вход не отменяет.");
+    } else if (whale === "AGAINST") {
+      lines.push("В профиле ленты у полки крупный объём против сетапа.");
+    } else if (crowd === "AGAINST") {
+      lines.push("В стакане у зоны толпа стоит против отскока.");
     } else if (whale === "NEUTRAL" && crowd === "NEUTRAL" && !lines.length) {
       lines.push("Сейчас в стакане и ленте явной ловушки против входа не видно.");
-    } else if (whale !== "AGAINST" && crowd === "WITH") {
+    } else if (crowd === "WITH") {
       lines.push("В стакане у зоны больше лотов с нашей стороны — толпа не против.");
-    } else if (whale !== "AGAINST" && crowd === "NEUTRAL" && !lines.length) {
+    } else if (crowd === "NEUTRAL" && !lines.length) {
       lines.push("Сейчас в стакане и ленте явной ловушки против входа не видно.");
     } else if (!lines.length) {
       lines.push("Сейчас в стакане и ленте явной ловушки против входа не видно.");
@@ -2158,51 +3826,209 @@
     return lines;
   }
 
-  function commentaryHtml(data) {
+  /** Market lead only (no robot status) — used in «Что произошло». */
+  function commentaryWhatHtml(data) {
     const c = (data && data.commentary) || ((data && data.situation) ? data.situation.commentary : null);
-    const microLines = microVisionPhrases(data);
-    if ((!c || !c.headline) && !microLines.length) return "";
-    const story = (c && Array.isArray(c.story)) ? c.story : [];
-    let html = "<div class='signal-narration'>";
-    html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Разбор · как видит робот</p>";
-    if (c && c.headline) {
-      html += "<p class='signal-narration-head'><strong>" + escHtml(c.verdict || "") + "</strong> — "
-        + escHtml(userFacingStory(c.headline) || c.headline) + "</p>";
-    }
+    if (!c || !c.headline) return "";
+    const story = Array.isArray(c.story) ? c.story : [];
+    let html = "<div class='signal-narration signal-narration--market'>";
+    html += "<p class='signal-narration-head'>";
+    if (c.verdict) html += "<strong>" + escHtml(c.verdict) + "</strong> — ";
+    html += escHtml(userFacingStory(c.headline) || c.headline) + "</p>";
     story.forEach(function (p) {
       if (!p) return;
       const text = userFacingStory(p);
       if (!text) return;
       const u = text.toLowerCase();
       if (u.indexOf("очк") >= 0 || u.indexOf("чек-лист") >= 0 || u.indexOf("playbook") >= 0) return;
+      if (u.indexOf("робот") >= 0 && (u.indexOf("вход") >= 0 || u.indexOf("ждёт") >= 0)) return;
       html += "<p class='signal-narration-p'>" + escHtml(text) + "</p>";
     });
-    if (microLines.length) {
-      html += "<p class='signal-narration-micro-kicker'>Микро · стакан и лента</p>";
-      microLines.forEach(function (line) {
-        html += "<p class='signal-narration-p signal-narration-micro'>" + escHtml(line) + "</p>";
-      });
-    }
-    if (c && c.disclaimer) {
+    if (c.disclaimer) {
       html += "<p class='signal-narration-disc'>" + escHtml(c.disclaimer) + "</p>";
     }
     html += "</div>";
     return html;
   }
+
+  /** Iceberg / DOM / tape — «Почему · кто несёт». */
+  function commentaryWhyHtml(data) {
+    const microLines = microVisionPhrases(data);
+    const hunt = (deskScope() === "positional" || (data && data.deskScope === "positional"))
+      ? ((data && data.positionalHunt) || ((data && data.situation) ? data.situation.positionalHunt : null) || {})
+      : ((data && data.exclusiveHunt) || ((data && data.situation) ? data.situation.exclusiveHunt : null) || {});
+    const ru = hunt && hunt.ru ? String(hunt.ru).trim() : "";
+    if (!microLines.length && !ru) return "";
+    let html = "<div class='signal-narration signal-narration--why'>";
+    if (ru && microLines.indexOf(ru) < 0) {
+      html += "<p class='signal-narration-p'>" + escHtml(ru) + "</p>";
+    }
+    microLines.forEach(function (line) {
+      html += "<p class='signal-narration-p signal-narration-micro'>" + escHtml(line) + "</p>";
+    });
+    html += "</div>";
+    return html;
+  }
+
+  function commentaryHtml(data) {
+    return commentaryWhatHtml(data) + commentaryWhyHtml(data);
+  }
   function contractExpiryBriefHtml(sit, esc) {
     const ex = sit && sit.contractExpiry;
     if (!ex || !ex.headline) return "";
     const cls = ex.isToday ? "signal-brief-expiry signal-brief-expiry--today" : "signal-brief-expiry";
-    let html = "<p class='" + cls + "'><strong>" + esc(ex.headline) + "</strong>";
-    if (ex.detail) html += " — " + esc(ex.detail);
+    let html = "<p class='" + cls + "'><strong>" + esc(humanizeDeskReason(ex.headline)) + "</strong>";
+    if (ex.detail) html += " — " + esc(humanizeDeskReason(ex.detail));
     html += "</p>";
     return html;
   }
   function isDeskEventUpcoming(e) {
     return e && (e.status === "UPCOMING" || e.status === "TODAY");
   }
+  function positionalWindText() {
+    const fab = $("signal-status-wind");
+    if (!fab) return "";
+    const text = String(fab.innerText || fab.textContent || "").replace(/\s+/g, " ").trim();
+    const parts = [];
+    const h1 = text.match(/час\s*[↑↓↔→←]?\s*([^\s,]+)/i);
+    const h4 = text.match(/4ч\s*[↑↓↔→←]?\s*([^\s,]+)/i);
+    const day = text.match(/день\s*[↑↓↔→←]?\s*([^\s,]+)/i);
+    if (h1 && h1[1] && h1[1] !== "—") parts.push("час — " + h1[1]);
+    if (h4 && h4[1] && h4[1] !== "—") parts.push("4 часа — " + h4[1]);
+    if (day && day[1] && day[1] !== "—") parts.push("день — " + day[1]);
+    return parts.join(", ");
+  }
+
+  function positionalMarketLead(data, close, bars, htf) {
+    const name = (data && data.instrument) || "";
+    const px = close != null ? fmtPx(close) : "—";
+    let trend = "на часе нет направленного движения";
+    if (htf === "UP") trend = "часовой тренд вверх";
+    else if (htf === "DOWN") trend = "часовой тренд вниз";
+    const last = bars && bars.length ? bars[bars.length - 1] : null;
+    let bar = "";
+    if (last && typeof last.open === "number" && typeof last.close === "number") {
+      const diff = last.close - last.open;
+      const dir = Math.abs(diff) < 0.005 ? "закрылась около открытия" : (diff > 0 ? "идёт вверх от открытия" : "идёт вниз от открытия");
+      bar = " Текущая часовая свеча " + dir
+        + (typeof last.low === "number" && typeof last.high === "number"
+          ? ", её диапазон " + fmtPx(last.low) + "–" + fmtPx(last.high) : "") + ".";
+    }
+    return (name ? name + " " : "") + px + ": " + trend + "." + bar;
+  }
+
+  function positionalRecentBars(bars) {
+    if (!bars || bars.length < 4) return "";
+    const look = bars.slice(-6).filter(function (b) {
+      return b && typeof b.high === "number" && typeof b.low === "number";
+    });
+    if (!look.length) return "";
+    const hi = Math.max.apply(null, look.map(function (b) { return b.high; }));
+    const lo = Math.min.apply(null, look.map(function (b) { return b.low; }));
+    const first = look[0];
+    const last = look[look.length - 1];
+    let move = "";
+    if (typeof first.close === "number" && typeof last.close === "number") {
+      const pts = Math.round((last.close - first.close) / 0.01);
+      if (pts > 3) move = " За эти часы закрытие поднялось на " + pts + " п.";
+      else if (pts < -3) move = " За эти часы закрытие опустилось на " + Math.abs(pts) + " п.";
+      else move = " За эти часы закрытие почти не изменилось.";
+    }
+    return "Последние " + look.length + " часовых свечей прошли диапазон " + fmtPx(lo) + "–" + fmtPx(hi) + "." + move;
+  }
+
+  function positionalVolumeNear(data, close) {
+    const profile = (data && Array.isArray(data.profile)) ? data.profile : [];
+    if (close == null || !profile.length) return "";
+    const near = profile.filter(function (p) {
+      return p && isFinite(Number(p.price)) && Math.abs(Number(p.price) - close) <= 0.8;
+    });
+    if (!near.length) return "";
+    const below = near.filter(function (p) { return Number(p.price) < close - 0.005; })
+      .sort(function (a, b) { return Number(b.volume || 0) - Number(a.volume || 0); })[0];
+    const above = near.filter(function (p) { return Number(p.price) > close + 0.005; })
+      .sort(function (a, b) { return Number(b.volume || 0) - Number(a.volume || 0); })[0];
+    const parts = [];
+    if (below) parts.push("ниже цены — у " + fmtPx(Number(below.price)));
+    if (above) parts.push("выше цены — у " + fmtPx(Number(above.price)));
+    if (!parts.length) return "";
+    return "Ближайшие скопления объёма на профиле: " + parts.join(", ") + ".";
+  }
+
+  function positionalFlowText(data) {
+    const sit = (data && data.situation) || {};
+    const lines = [];
+    if (sit.domBidLots5 != null && sit.domAskLots5 != null) {
+      const bid = Math.round(Number(sit.domBidLots5));
+      const ask = Math.round(Number(sit.domAskLots5));
+      let balance = "спрос и предложение близки";
+      if (bid > ask * 1.15) balance = "спроса больше";
+      else if (ask > bid * 1.15) balance = "предложения больше";
+        lines.push("Стакан, ближние 5 уровней: спрос " + bid + " / предложение " + ask + " — " + balance + ".");
+    }
+    const fps = (data && Array.isArray(data.footprint)) ? data.footprint : [];
+    const last = fps.length ? fps[fps.length - 1] : null;
+    if (last && Array.isArray(last.levels) && last.levels.length) {
+      let buy = 0;
+      let sell = 0;
+      let big = null;
+      last.levels.forEach(function (lv) {
+        const b = Number(lv.buy) || 0;
+        const s = Number(lv.sell) || 0;
+        buy += b;
+        sell += s;
+        if (!big || b + s > (Number(big.buy) || 0) + (Number(big.sell) || 0)) big = lv;
+      });
+      if (buy + sell > 0) {
+        const delta = Math.round(buy - sell);
+        let line = "Лента текущей часовой свечи: покупки " + Math.round(buy) + " л, продажи " + Math.round(sell)
+          + " л, дельта " + (delta >= 0 ? "+" : "") + delta
+          + " — агрессор " + (delta > 0 ? "покупатель" : (delta < 0 ? "продавец" : "не выражен")) + ".";
+        if (big) {
+          const bb = Number(big.buy) || 0;
+          const bs = Number(big.sell) || 0;
+          line += " Самый крупный объём этой свечи у " + fmtPx(Number(big.price))
+            + ": покупки " + Math.round(bb) + " × продажи " + Math.round(bs) + ".";
+        }
+        lines.push(line);
+        const bid = Number(sit.domBidLots5);
+        const ask = Number(sit.domAskLots5);
+        if (isFinite(bid) && isFinite(ask) && sit.domBidLots5 != null && sit.domAskLots5 != null) {
+          const bookSide = bid > ask * 1.15 ? "BUY" : (ask > bid * 1.15 ? "SELL" : "");
+          const tapeSide = delta > 0 ? "BUY" : (delta < 0 ? "SELL" : "");
+          if (bookSide && tapeSide && bookSide !== tapeSide) {
+            lines.push("Стакан показывает заявки, которые стоят в очереди: там больше "
+              + (bookSide === "BUY" ? "спроса" : "предложения")
+              + ". Лента показывает уже прошедшие сделки: там агрессор "
+              + (tapeSide === "BUY" ? "покупатель" : "продавец")
+              + ". Сейчас они смотрят в разные стороны.");
+          }
+        }
+      }
+    }
+    return lines;
+  }
+
+  function positionalMicroText(data) {
+    const hunt = (data && data.positionalHunt) || ((data && data.situation) ? data.situation.positionalHunt : null) || {};
+    const lines = [];
+    if (hunt.spoofPull) {
+      lines.push("У цены сняли крупную заявку без опоры — эту стену в стакане нельзя считать поддержкой.");
+    }
+    const impulse = ((data && data.situation) || {}).impulse || {};
+    if (impulse.active && impulse.headline) {
+      lines.push(String(impulse.headline));
+    }
+    const whale = String(hunt.whale || "").toUpperCase();
+    if (whale === "WITH" || whale === "AGAINST") {
+      lines.push("В профиле ленты у зоны есть крупный объём.");
+    }
+    return lines;
+  }
+
   function buildPositionalBrief(data) {
     const esc = escHtml;
+    const hasDf = !!(data && data.decisionFrame && data.decisionFrame.summary);
     const bars = deskBars(data);
     const last = bars.length ? bars[bars.length - 1] : null;
     const close = last && typeof last.close === "number" ? last.close : null;
@@ -2228,19 +4054,37 @@
     const range = plan.range || {};
     const grid = plan.grid || {};
 
-    let html = "<p class='signal-brief-kicker signal-brief-kicker--gold'>Рынок · позиционная H1</p>";
+    let html = "<div class='signal-analytics'><section class='signal-analytics-sec' data-sec='what'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Что произошло</p>";
+    html += "<p class='signal-analytics-lead'>" + esc(positionalMarketLead(data, close, bars, htf)) + "</p>";
     html += "<ul class='signal-brief-list'>";
     html += "<li>" + esc(title) + " · <strong>" + (close != null ? fmtPx(close) : "—")
       + "</strong> · " + (tf === "H1" ? "час" : esc(tf)) + "</li>";
     if (htf === "UP") {
-      html += "<li>Тренд на часе <strong>вверх</strong>: хаи и лои растут лесенкой. Сторона только лонг, шорт против тренда не берём.</li>";
+      html += "<li>Тренд на часе <strong>вверх</strong>: максимумы и минимумы растут лесенкой.</li>";
     } else if (htf === "DOWN") {
-      html += "<li>Тренд на часе <strong>вниз</strong>: хаи и лои снижаются. Сторона только шорт, лонг против тренда не берём.</li>";
+      html += "<li>Тренд на часе <strong>вниз</strong>: максимумы и минимумы снижаются.</li>";
     } else {
-      html += "<li>На часе нет явного тренда — ни восходящей лесенки (хаи/лои выше), ни нисходящей. Флэт или пила: в лонг и в шорт не лезем, ждём структуру.</li>";
+      html += "<li>Максимумы и минимумы часа не выстроились в лесенку, цена ходит в стороны.</li>";
+    }
+    const windText = positionalWindText();
+    if (windText) {
+      html += "<li>Ветер: " + esc(windText) + ".</li>";
+    }
+    const recent = positionalRecentBars(bars);
+    if (recent) {
+      html += "<li>" + esc(recent) + "</li>";
+    }
+    const volumeNear = positionalVolumeNear(data, close);
+    if (volumeNear) {
+      html += "<li>" + esc(volumeNear) + "</li>";
+    }
+    const snPos = sit.sessionNorm || {};
+    if (snPos.text) {
+      html += "<li>" + esc(String(snPos.text)) + "</li>";
     }
     if (range.low != null && range.high != null) {
-      html += "<li>Зона входа — промежуточная полка объёма: " + fmtPx(range.low) + "–" + fmtPx(range.high)
+      html += "<li>Промежуточная полка объёма: " + fmtPx(range.low) + "–" + fmtPx(range.high)
         + (range.valid === false ? " · пока не рабочая" : "") + "</li>";
     }
     const levels = st.checklistLevels || [];
@@ -2251,136 +4095,670 @@
       }).join("; ") + "</li>";
     }
     const noteRu = humanizeDeskReason(st.note || "");
-    if (noteRu && noteRu.indexOf("positional") < 0 && /[А-Яа-я]/.test(noteRu)) {
+    if (noteRu && noteRu.indexOf("positional") < 0 && noteRu.indexOf("Структура позиционного входа") < 0 && /[А-Яа-я]/.test(noteRu)) {
       html += "<li>" + esc(noteRu) + "</li>";
     }
     const srcRu = h1SourceRu(data.h1Source);
     html += "<li>На графике " + (data.barCount || bars.length) + " часовых свечей"
       + (srcRu ? (" · " + esc(srcRu)) : "") + "</li>";
-    html += "</ul>";
+    html += "</ul></section>";
 
-    html += instrumentSelectBriefHtml(data, esc);
-
-    if (hunt.blocksNewArm) {
-      html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Перед входом · стакан и лента</p>";
-      microVisionPhrases(data).forEach(function (line) {
+    html += "<section class='signal-analytics-sec' data-sec='why'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Почему · кто несёт</p>";
+    const posFlow = positionalFlowText(data);
+    if (posFlow.length) {
+      posFlow.forEach(function (line) {
         html += "<p class='signal-brief-note'>" + esc(line) + "</p>";
       });
-      html += "<p class='signal-brief-note'><strong>Новый вход отложен</strong> — сторону часа не переворачиваем.</p>";
+    }
+    const posMicro = positionalMicroText(data);
+    posMicro.forEach(function (line) {
+      html += "<p class='signal-brief-note'>" + esc(line) + "</p>";
+    });
+    if (!posFlow.length && !posMicro.length) {
+      html += "<p class='signal-brief-note'>Явного перевеса в стакане и ленте сейчас не видно.</p>";
+    }
+    if (hunt.fa) {
+      const fa = String(hunt.fa).toUpperCase();
+      const faRu = fa === "WITH" ? "с трендом часа"
+        : (fa === "AGAINST" ? "против тренда часа" : "нейтрален");
+      html += "<p class='signal-brief-note'>Фундамент (FA): <strong>" + esc(faRu) + "</strong>"
+        + (hunt.faDriver ? (" · драйвер " + esc(String(hunt.faDriver))) : "")
+        + ".</p>";
+    }
+    html += "</section>";
+
+    html += "<section class='signal-analytics-sec' data-sec='expect'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Что ждать</p>";
+    if (range.low != null && range.high != null) {
+      html += "<p>Ждём подход к промежуточной полке " + fmtPx(range.low) + "–" + fmtPx(range.high)
+        + " и подтверждение микро у зоны.</p>";
+    } else if (htf === "UP" || htf === "DOWN") {
+      html += "<p>Часовой тренд уже есть: " + (htf === "DOWN" ? "вниз" : "вверх")
+        + ". Ждём подход к рабочей промежуточной полке объёма по стороне этого тренда.</p>";
     } else {
-      const microOk = microVisionPhrases(data);
-      if (microOk.length) {
-        html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Перед входом · стакан и лента</p>";
-        microOk.forEach(function (line) {
-          html += "<p class='signal-brief-note'>" + esc(line) + "</p>";
-        });
+      html += "<p>Час пока без направления. Картина станет яснее, когда максимумы и минимумы часа выстроятся в лесенку и рядом с ценой соберётся промежуточная полка объёма.</p>";
+    }
+    html += "</section>";
+
+    if (!hasDf) {
+      html += "<p class='signal-brief-kicker signal-brief-kicker--robot"
+        + (posture === "IN_TRADE" ? " is-in-trade" : "")
+        + "'>Робот · " + esc(postureRu) + "</p>";
+      html += "<p>" + esc(engineStateRu(plan.state || sit.engineState || data.engineState || "SCAN"));
+      const side = (sit.setupLevels && sit.setupLevels.side) || plan.side || sig.side || "";
+      if (side === "BUY") html += " · лонг";
+      else if (side === "SELL") html += " · шорт";
+      html += " · "
+        + (sit.liveExecution || data.liveExecution ? "боевой счёт"
+          : ((deskScope() === "positional"
+              ? data.positionalAutoExecution
+              : (sit.autoExecution || data.autoExecution)) ? "песочница (бумага на H1)" : "только сигнал"))
+        + ".</p>";
+      html += "<p>" + esc(reason || "Робот включён и смотрит час. По чеклисту входа сейчас нет.") + "</p>";
+      html += "<p class='signal-brief-note'>" + esc(String(sit.fillModeRu || "Стоп и цель — по ходу бара, как у брокера.")
+        .replace(/\bSL и TP\b/g, "Стоп и цель")
+        .replace(/не ждать close\b/gi, "не ждать закрытия свечи")) + "</p>";
+      if (grid && grid.totalQty) {
+        html += "<p class='signal-brief-note'>Сетка усреднения 1:1:2:4, всего " + grid.totalQty + " лот."
+          + (grid.avg != null ? (" Средняя " + fmtPx(grid.avg) + ".") : "")
+          + (plan.stopLoss != null ? (" Стоп " + fmtPx(plan.stopLoss) + ".") : "")
+          + (plan.tp1 != null ? (" Тейк " + fmtPx(plan.tp1) + ".") : "")
+          + "</p>";
+      }
+      const fp = sit.fairPaper || {};
+      if (fp.open) {
+        const os = fp.open.side === "BUY" ? "лонг" : (fp.open.side === "SELL" ? "шорт" : (fp.open.side || ""));
+        html += "<p class='signal-brief-note'><strong>В бумаге открыто:</strong> "
+          + esc(os) + " по " + fmtPx(fp.open.avg) + ", " + fp.open.qty + " лот."
+          + (fp.open.sl != null ? (" Стоп " + fmtPx(fp.open.sl) + ".") : "")
+          + (fp.open.candleTrail
+            ? " Стоп за закрытой свечой: с нами подтягиваем, против нас стоит."
+            : " Пока сетка добирается, стоп в полке объёма.")
+          + "</p>";
+      } else if (fp.pending) {
+        html += "<p class='signal-brief-note'>Лимитки выставлены, ждём исполнение"
+          + (fp.pending.side ? (" (" + (fp.pending.side === "BUY" ? "лонг" : "шорт") + ")") : "")
+          + ".</p>";
+      }
+      if (fp.lastClose && fp.lastClose.pnlRub != null) {
+        html += "<p class='signal-brief-note'>Последнее закрытие: "
+          + esc(({ SL: "стоп", TP: "тейк", TP1: "тейк-1", TP2: "тейк-2", TP3: "тейк-3",
+              TP1_FULL: "тейк-1 (весь)", BE: "безубыток", BE_STOP: "стоп в БУ", TIME: "по времени" })[fp.lastClose.exitReason]
+            || humanizeDeskReason(fp.lastClose.exitReason || "выход"))
+          + " · "
+          + (fp.lastClose.pnlRub >= 0 ? "+" : "") + Math.round(fp.lastClose.pnlRub) + " ₽.</p>";
       }
     }
 
-    html += "<p class='signal-brief-kicker signal-brief-kicker--robot"
-      + (posture === "IN_TRADE" ? " is-in-trade" : "")
-      + "'>Робот · " + esc(postureRu) + "</p>";
-    html += "<p>" + esc(engineStateRu(plan.state || sit.engineState || data.engineState || "SCAN"));
-    const side = (sit.setupLevels && sit.setupLevels.side) || plan.side || sig.side || "";
-    if (side === "BUY") html += " · лонг";
-    else if (side === "SELL") html += " · шорт";
-    html += " · "
-      + (sit.liveExecution || data.liveExecution ? "боевой счёт"
-        : ((deskScope() === "positional"
-            ? data.positionalAutoExecution
-            : (sit.autoExecution || data.autoExecution)) ? "песочница (бумага на H1)" : "только сигнал"))
-      + ".</p>";
-    html += "<p>" + esc(reason || "Робот включён и смотрит час. По чеклисту входа сейчас нет.") + "</p>";
-    html += "<p class='signal-brief-note'>" + esc(sit.fillModeRu || "Стоп и тейк — по ходу бара, как у брокера.") + "</p>";
-    if (grid && grid.totalQty) {
-      html += "<p class='signal-brief-note'>Сетка усреднения 1:1:2:4, всего " + grid.totalQty + " лот."
-        + (grid.avg != null ? (" Средняя " + fmtPx(grid.avg) + ".") : "")
-        + (plan.stopLoss != null ? (" Стоп " + fmtPx(plan.stopLoss) + ".") : "")
-        + (plan.tp1 != null ? (" Тейк " + fmtPx(plan.tp1) + ".") : "")
-        + "</p>";
-    }
-    const fp = sit.fairPaper || {};
-    if (fp.open) {
-      const os = fp.open.side === "BUY" ? "лонг" : (fp.open.side === "SELL" ? "шорт" : (fp.open.side || ""));
-      html += "<p class='signal-brief-note'><strong>В бумаге открыто:</strong> "
-        + esc(os) + " по " + fmtPx(fp.open.avg) + ", " + fp.open.qty + " лот."
-        + (fp.open.sl != null ? (" Стоп " + fmtPx(fp.open.sl) + ".") : "")
-        + (fp.open.candleTrail
-          ? " Стоп за закрытой свечой: с нами подтягиваем, против нас стоит."
-          : " Пока сетка добирается, стоп в полке объёма.")
-        + "</p>";
-    } else if (fp.pending) {
-      html += "<p class='signal-brief-note'>Лимитки выставлены, ждём исполнение"
-        + (fp.pending.side ? (" (" + (fp.pending.side === "BUY" ? "лонг" : "шорт") + ")") : "")
-        + ".</p>";
-    }
-    if (fp.lastClose && fp.lastClose.pnlRub != null) {
-      html += "<p class='signal-brief-note'>Последнее закрытие: "
-        + esc(({ SL: "стоп", TP: "тейк", TP1: "тейк-1", TP2: "тейк-2", TP3: "тейк-3",
-            TP1_FULL: "тейк-1 (весь)", BE: "безубыток", BE_STOP: "стоп в БУ", TIME: "по времени" })[fp.lastClose.exitReason]
-          || humanizeDeskReason(fp.lastClose.exitReason || "выход"))
-        + " · "
-        + (fp.lastClose.pnlRub >= 0 ? "+" : "") + Math.round(fp.lastClose.pnlRub) + " ₽.</p>";
-    }
+    html += buildMarketMemorySection(data, esc) + buildDayReviewSection(data, esc);
 
-    html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Новости и сессия</p>";
+    html += "<section class='signal-analytics-sec signal-brief-dense' data-sec='fa'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Фундамент</p>";
     html += contractExpiryBriefHtml(sit, esc);
-    const upcoming = events.filter(isDeskEventUpcoming).slice(0, 3);
+    const expiryHeadline = sit.contractExpiry && sit.contractExpiry.headline
+      ? String(sit.contractExpiry.headline).trim() : "";
+    const upcoming = events.filter(isDeskEventUpcoming)
+      .filter(function (e) {
+        return !(expiryHeadline && String(e.title || "").trim() === expiryHeadline);
+      })
+      .slice(0, 3);
     if (upcoming.length) {
       html += "<p>Скоро: " + upcoming.map(function (e) {
         return "<strong>" + esc(e.title) + "</strong> " + esc(e.date || "") + " " + esc(e.time || "");
       }).join("; ") + ".</p>";
     } else {
-      html += "<p class='signal-brief-note'>Календарь этого инструмента пуст в горизонте desk — это не Exclusive EIA по нефти.</p>";
+      html += "<p class='signal-brief-note'>В календаре этого инструмента других ближайших событий нет.</p>";
     }
     if (sit.sessionBlock) {
       html += "<p class='signal-brief-note'>Сессия: " + esc(humanizeDeskReason(sit.sessionBlock)) + "</p>";
     }
-    if (sit.newsDisclaimer) {
-      html += "<p class='signal-brief-note'>" + esc(sit.newsDisclaimer) + "</p>";
+    if (sit.newsDisclaimer && !/диапазонн|Exclusive/i.test(String(sit.newsDisclaimer))) {
+      html += "<p class='signal-brief-note'>" + esc(humanizeDeskReason(sit.newsDisclaimer)) + "</p>";
     }
+    html += "</section>";
+    html += instrumentSelectBriefHtml(data, esc);
+    html += "</div>";
 
     if (paperSt && typeof paperSt.todayPnlRub === "number") {
-      html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Счёт бумаги · позиционная</p>"
+      html += "<div class='signal-brief-dense'><p class='signal-brief-kicker signal-brief-kicker--gold'>Счёт бумаги · позиционная</p>"
         + "<p>Сегодня <strong>" + ((paperSt.todayPnlRub >= 0 ? "+" : "")
           + Math.round(paperSt.todayPnlRub).toLocaleString("ru-RU")) + " ₽</strong>"
         + " · " + (paperSt.wins || 0) + "/" + (paperSt.losses || 0)
-        + " по этому инструменту / плейбуку.</p>";
+        + " по этому инструменту / плейбуку.</p></div>";
     }
     return html;
   }
-  function buildOperatorBrief(data) {
-    // Decision Frame is the why — do not duplicate market/robot essay underneath.
-    // Still surface §1 family rotation: it lived only in the long positional brief and vanished here.
-    if (data && data.decisionFrame && data.decisionFrame.summary) {
-      const esc = function (t) {
-        return String(t == null ? "" : t)
-          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      };
-      let html = "<div class='signal-brief-keep-brief'>"
-        + instrumentSelectBriefHtml(data, esc)
-        + "</div>";
-      html += "<div class='signal-brief-dense'>";
-      html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Дополнительно</p>";
-      html += "<p class='signal-brief-note'>Полный why — в <strong>кадре решения</strong> выше "
-        + "(тултип свечи остаётся микро-why одного бара).</p>";
-      const sit = data.situation || {};
-      if (sit.structureNote) {
-        html += "<p class='signal-brief-note'>" + esc(humanizeDeskReason(sit.structureNote)) + "</p>";
-      }
-      const paper = data.paper || {};
-      if (paper.todayCount != null || paper.todayPnlRub != null) {
-        html += "<p class='signal-brief-note'>Бумага сегодня: "
-          + esc(String(paper.todayCount != null ? paper.todayCount : "—"))
-          + " сделок"
-          + (paper.todayPnlRub != null
-            ? (", PnL " + Math.round(paper.todayPnlRub).toLocaleString("ru-RU") + " ₽")
-            : "")
-          + ".</p>";
-      }
-      html += "</div>";
-      return html;
+  /** Strip engine prefixes from hunt soft/wait lines. */
+  function cleanHuntReason(raw) {
+    let s = String(raw || "").trim();
+    if (!s) return "";
+    s = s.replace(/^exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/i, "");
+    s = s.replace(/^exclusive hunt:\s*/i, "");
+    s = s.replace(/^positional hunt:\s*/i, "");
+    s = s.replace(/\bsize\s*[×x]\s*0\.5\b/gi, "объём входа ×0.5");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function huntBag(data) {
+    const sit = (data && data.situation) || {};
+    return (data && data.exclusiveHunt) || sit.exclusiveHunt || {};
+  }
+
+  function clarityCarrierLead(data) {
+    const curtain = curtainBag(data);
+    if (curtain && curtain.whyRu) {
+      return String(curtain.whyRu);
     }
+    if (curtain && curtain.nowRu) {
+      return String(curtain.nowRu);
+    }
+    const sit = (data && data.situation) || {};
+    const hunt = huntBag(data);
+    const crowd = String(hunt.crowd || "").toUpperCase();
+    const whale = String(hunt.whale || "").toUpperCase();
+    const spoof = !!hunt.spoofPull;
+    const skew = Number(sit.domSkew);
+    const delta = Number(hunt.delta != null ? hunt.delta : ((sit.cluster && sit.cluster.delta) || 0));
+    const large = Number(hunt.largePrintLots != null ? hunt.largePrintLots
+      : ((sit.cluster && sit.cluster.largePrintLots) || 0));
+    const parts = [];
+    if (spoof) parts.push("у полки мелькнула и снялась стена (спуф) — якорем её не считаем");
+    if (whale === "AGAINST") parts.push("в ленте крупный объём против стороны сетапа");
+    else if (whale === "WITH") parts.push("в ленте крупный объём с нашей стороны");
+    else if (large > 0) parts.push("у полки были крупные принты (~" + Math.round(large) + " лот)");
+    if (crowd === "AGAINST") parts.push("толпа в стакане против отскока");
+    else if (crowd === "WITH") parts.push("толпа в стакане на стороне отскока");
+    if (isFinite(skew) && Math.abs(skew) >= 40) {
+      parts.push(skew > 0
+        ? ("стакан давит покупками (перевес спроса ~" + Math.round(skew) + " лот)")
+        : ("стакан давит продажами (перевес предложения ~" + Math.round(Math.abs(skew)) + " лот)"));
+    } else if (sit.domBidLots5 != null) {
+      parts.push("стакан около баланса");
+    }
+    if (isFinite(delta) && Math.abs(delta) >= 30) {
+      parts.push(delta > 0
+        ? ("дельта у полки +" + Math.round(delta) + " — агрессор покупатель")
+        : ("дельта у полки " + Math.round(delta) + " — агрессор продавец"));
+    }
+    if (!parts.length) {
+      return "Прямо сейчас за ширмой тихо: ни стены, ни поглощения, ни жирного кита — пауза, не «пусто».";
+    }
+    return "Сейчас за ценой: " + parts.join("; ") + ".";
+  }
+
+  function pictureLevelName(z, top, grammatical) {
+    const soft = isSoftZone(z);
+    if (grammatical === "gen") {
+      if (top) return soft ? "кандидата на верхнюю полку" : "верхней полки";
+      return soft ? "кандидата на нижнюю полку" : "нижней полки";
+    }
+    if (grammatical === "inst") {
+      if (top) return soft ? "кандидатом на верхнюю полку" : "верхней полкой";
+      return soft ? "кандидатом на нижнюю полку" : "нижней полкой";
+    }
+    if (grammatical === "acc") {
+      if (top) return soft ? "кандидата на верхнюю полку" : "верхнюю полку";
+      return soft ? "кандидата на нижнюю полку" : "нижнюю полку";
+    }
+    if (top) return soft ? "кандидат на верхнюю полку" : "верхняя полка";
+    return soft ? "кандидат на нижнюю полку" : "нижняя полка";
+  }
+
+  function pictureBand(z) {
+    if (!z || !finitePrice(Number(z.low)) || !finitePrice(Number(z.high))) return "";
+    return fmtPx(Number(z.low)) + "–" + fmtPx(Number(z.high));
+  }
+
+  function picturePoints(n) {
+    const x = Math.abs(Math.round(n));
+    const n10 = x % 10;
+    const n100 = x % 100;
+    if (n10 === 1 && n100 !== 11) return x + " пункт";
+    if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return x + " пункта";
+    return x + " пунктов";
+  }
+
+  function pictureSessionClosed(data) {
+    const sit = (data && data.situation) || {};
+    return sit.sessionTradable === false;
+  }
+
+  /**
+   * One market picture for the first screen:
+   * where price is, whether the level is a shelf or a candidate,
+   * who holds price, and what would remove this picture.
+   */
+  function buildMarketPicture(data) {
+    const bars = deskBars(data);
+    const last = bars.length ? bars[bars.length - 1] : null;
+    const close = last && typeof last.close === "number" ? last.close : null;
+    const st = (data && data.structure) || {};
+    const sit = (data && data.situation) || {};
+    const top = st.zoneTop && finitePrice(Number(st.zoneTop.low)) ? st.zoneTop : null;
+    const bot = st.zoneBottom && finitePrice(Number(st.zoneBottom.low)) ? st.zoneBottom : null;
+    const pad = 0.12;
+    const parts = [];
+    let focus = "";
+    let focusTop = false;
+    let focusZone = null;
+
+    if (close == null) {
+      return { text: "Срез рынка ещё подгружается.", pause: "" };
+    }
+
+    const nearTop = top && close >= Number(top.low) - pad && close <= Number(top.high) + pad;
+    const nearBot = bot && close >= Number(bot.low) - pad && close <= Number(bot.high) + pad;
+    if (nearTop && nearBot) {
+      const dt = Math.abs(close - (Number(top.low) + Number(top.high)) / 2);
+      const db = Math.abs(close - (Number(bot.low) + Number(bot.high)) / 2);
+      if (db <= dt) { focus = "BOT"; } else { focus = "TOP"; }
+    } else if (nearTop) {
+      focus = "TOP";
+    } else if (nearBot) {
+      focus = "BOT";
+    } else if (top && close > Number(top.high) + pad) {
+      focus = "ABOVE_TOP";
+    } else if (bot && close < Number(bot.low) - pad) {
+      focus = "BELOW_BOT";
+    } else if (top || bot) {
+      focus = "MID";
+    }
+
+    function place(z, isTop, relation) {
+      const name = pictureLevelName(z, isTop, "gen");
+      const band = pictureBand(z);
+      if (relation === "inside") return "внутри " + name + " " + band;
+      const edge = relation === "above" ? Number(z.high) : Number(z.low);
+      const pts = Math.round(Math.abs(close - edge) / 0.01);
+      return "на " + picturePoints(pts) + (relation === "above" ? " выше " : " ниже ") + name + " " + band;
+    }
+
+    if (focus === "TOP" || focus === "BOT") {
+      focusTop = focus === "TOP";
+      focusZone = focusTop ? top : bot;
+      let relation = "inside";
+      if (close > Number(focusZone.high)) relation = "above";
+      else if (close < Number(focusZone.low)) relation = "below";
+      parts.push("Цена " + fmtPx(close) + " — " + place(focusZone, focusTop, relation) + ".");
+      parts.push(isSoftZone(focusZone)
+        ? "Этот уровень ещё кандидат на полку: объём его пока не подтвердил."
+        : "Этот уровень уже полка.");
+    } else if (focus === "ABOVE_TOP") {
+      focusTop = true;
+      focusZone = top;
+      parts.push("Цена " + fmtPx(close) + " — " + place(top, true, "above") + ".");
+      parts.push(isSoftZone(top)
+        ? "Верхний уровень ещё кандидат на полку: объём его пока не подтвердил."
+        : "Верхний уровень уже полка.");
+    } else if (focus === "BELOW_BOT") {
+      focusZone = bot;
+      parts.push("Цена " + fmtPx(close) + " — " + place(bot, false, "below") + ".");
+      parts.push(isSoftZone(bot)
+        ? "Нижний уровень ещё кандидат на полку: объём его пока не подтвердил."
+        : "Нижний уровень уже полка.");
+    } else if (focus === "MID") {
+      let mid = "Цена " + fmtPx(close) + " — между уровнями дня";
+      const edges = [];
+      if (bot) edges.push((isSoftZone(bot) ? "кандидат на нижнюю полку " : "нижняя полка ") + pictureBand(bot));
+      if (top) edges.push((isSoftZone(top) ? "кандидат на верхнюю полку " : "верхняя полка ") + pictureBand(top));
+      if (edges.length) mid += ": " + edges.join(", ");
+      parts.push(mid + ".");
+    } else {
+      parts.push("Цена " + fmtPx(close) + ". Уровни дня ещё не размечены.");
+    }
+
+    const curtain = curtainBag(data) || {};
+    const holder = [];
+    if (curtain.icebergSuspect) {
+      const side = String(curtain.wallSide || "").toUpperCase();
+      holder.push("айсберг-прокси"
+        + (finitePrice(Number(curtain.wallPrice)) ? (" у " + fmtPx(Number(curtain.wallPrice))) : "")
+        + (side === "BID" || side === "BUY" ? " со стороны спроса"
+          : (side === "ASK" || side === "SELL" ? " со стороны предложения" : "")));
+    }
+    if (curtain.absorption) {
+      const side = String(curtain.absorptionSide || "").toUpperCase();
+      holder.push("поглощение"
+        + (finitePrice(Number(curtain.absorptionPrice)) ? (" у " + fmtPx(Number(curtain.absorptionPrice))) : "")
+        + (side === "BUY" ? " со стороны спроса"
+          : (side === "SELL" ? " со стороны предложения" : "")));
+    }
+    const carrier = String(curtain.carrier || "").toUpperCase();
+    if (!holder.length) {
+      if (carrier === "BUYER") holder.push("покупатель");
+      else if (carrier === "SELLER") holder.push("продавец");
+      else if (carrier === "MIXED") holder.push("смешанный поток, явного хозяина цены нет");
+      else {
+        const skew = Number(sit.domSkew);
+        if (isFinite(skew) && skew >= 40) holder.push("перевес заявок на покупку в стакане");
+        else if (isFinite(skew) && skew <= -40) holder.push("перевес заявок на продажу в стакане");
+      }
+    }
+    const iceSide = String(curtain.wallSide || "").toUpperCase();
+    const absSide = String(curtain.absorptionSide || "").toUpperCase();
+    const iceDemand = iceSide === "BID" || iceSide === "BUY";
+    const iceSupply = iceSide === "ASK" || iceSide === "SELL";
+    const absDemand = absSide === "BUY";
+    const absSupply = absSide === "SELL";
+    const oppositeMarks = curtain.icebergSuspect && curtain.absorption
+      && ((iceDemand && absSupply) || (iceSupply && absDemand));
+    const sideRead = microSideAgreement(data);
+    const whaleTexts = sideRead.items.filter(function (it) { return it.kind === "whale"; })
+      .map(function (it) { return it.text; });
+    if (sideRead.conflict) {
+      const seen = holder.concat(whaleTexts);
+      parts.push("У цены одновременно видны " + (seen.length ? seen.join("; ") : "отметки разных сторон")
+        + ". Эти отметки смотрят в разные стороны, поэтому одного держателя цены сейчас нет.");
+    } else if (holder.length) {
+      parts.push("Цену держит: " + holder.concat(whaleTexts).join("; ") + ".");
+    } else if (whaleTexts.length) {
+      parts.push("Крупные прошедшие сделки: " + whaleTexts.join("; ") + ".");
+    } else {
+      parts.push("Явного держателя цены сейчас не видно.");
+    }
+
+    let change = "";
+    if (focusZone && (focus === "TOP" || focus === "ABOVE_TOP")) {
+      if (focus === "ABOVE_TOP") {
+        change = "Картину сменит возврат и закрытие пятиминутки ниже " + fmtPx(Number(focusZone.high)) + ".";
+      } else {
+        change = "Картину снимет закрытие пятиминутки выше " + fmtPx(Number(focusZone.high)) + ".";
+      }
+    } else if (focusZone && (focus === "BOT" || focus === "BELOW_BOT")) {
+      if (focus === "BELOW_BOT") {
+        change = "Картину сменит возврат и закрытие пятиминутки выше " + fmtPx(Number(focusZone.low)) + ".";
+      } else {
+        change = "Картину снимет закрытие пятиминутки ниже " + fmtPx(Number(focusZone.low)) + ".";
+      }
+    } else if (focus === "MID") {
+      change = "Картина изменится, когда цена подойдёт к краю диапазона и там закроется свеча.";
+    }
+    if (change && curtain.icebergSuspect) {
+      change = change.replace(/\.$/, "") + ", либо если пополнение айсберга-прокси прекратится.";
+    }
+    if (change) parts.push(change);
+
+    let text = parts.join(" ");
+    const closed = pictureSessionClosed(data);
+    if (closed && deskScope() !== "positional") {
+      text = "Последний снимок рынка. " + text;
+    }
+    const pause = closed && isRangeDesk() ? "Робот на паузе: сессия закрыта." : "";
+    return { text: text, pause: pause, focus: focus };
+  }
+
+  function clarityWhatLead(data, close, peak1h, trough1h, pts) {
+    const sit = (data && data.situation) || {};
+    const impulse = sit.impulse || {};
+    const gap = sit.gapFill || {};
+    const bits = [];
+    if (impulse.active && impulse.headline) {
+      bits.push(String(impulse.headline).replace(/^Сейчас:\s*/i, "").replace(/^Недавно:\s*/i, ""));
+    }
+    if (gap.present) {
+      bits.push(gap.filled ? "ночной гэп уже закрыт" : (gap.title || "ночной гэп ещё открыт"));
+    }
+    if (sit.dayMovePoints != null && isFinite(Number(sit.dayMovePoints))) {
+      const dm = Number(sit.dayMovePoints);
+      bits.push("день " + (dm >= 0 ? "+" : "") + Math.round(dm) + "п от открытия");
+    }
+    const drop1 = (peak1h != null && close != null && peak1h > close + 0.08) ? pts(peak1h, close) : null;
+    const rally1 = (trough1h != null && close != null && close > trough1h + 0.08) ? pts(close, trough1h) : null;
+    if (drop1 != null && (rally1 == null || drop1 >= rally1) && drop1 >= 25) {
+      bits.push("за час срыв −" + drop1 + "п");
+    } else if (rally1 != null && rally1 >= 25) {
+      bits.push("за час отскок +" + rally1 + "п");
+    }
+    if (!bits.length) {
+      return (close != null)
+        ? ("Цена " + fmtPx(close) + " — спокойный участок без яркого импульса.")
+        : "Срез рынка ещё подгружается.";
+    }
+    return bits[0].charAt(0).toUpperCase() + bits[0].slice(1)
+      + (bits.length > 1 ? (" · " + bits.slice(1).join(" · ")) : "")
+      + ".";
+  }
+
+  function consistentImpulseText(impulse, text) {
+    let out = String(text || "");
+    if (!impulse) return out;
+    const head = String(impulse.headline || impulse.title || "");
+    const down = /Шип\s*[−-]/.test(head) || (String(impulse.pattern || "").toUpperCase() === "SPIKE"
+      && String(impulse.direction || "").toUpperCase() === "DUMP");
+    const up = /Шип\s*\+/.test(head) || (String(impulse.pattern || "").toUpperCase() === "SPIKE"
+      && String(impulse.direction || "").toUpperCase() === "SPIKE" && Number(impulse.rangePoints) > 0);
+    if (down && out.indexOf("Шип вверх") >= 0) {
+      out = out.replace(/Шип вверх/g, "Шип вниз");
+    } else if (up && out.indexOf("Шип вниз") >= 0) {
+      out = out.replace(/Шип вниз/g, "Шип вверх");
+    }
+    return out;
+  }
+
+  function eventWhenRu(e) {
+    const title = String((e && e.title) || "");
+    if (/через\s+\d+\s+(день|дня|дней)/i.test(title)) return "";
+    if (!e || e.minutesTo == null || !isFinite(Number(e.minutesTo))) {
+      return ((e && e.date) || "") + " " + ((e && e.time) || "");
+    }
+    const mins = Math.round(Number(e.minutesTo));
+    const abs = Math.abs(mins);
+    let span;
+    if (abs >= 1440) {
+      const days = Math.round(abs / 1440);
+      const n10 = days % 10;
+      const n100 = days % 100;
+      const word = (n10 === 1 && n100 !== 11) ? "день"
+        : ((n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? "дня" : "дней");
+      span = days + " " + word;
+    } else if (abs >= 60) {
+      span = Math.round(abs / 60) + " ч";
+    } else {
+      span = abs + " мин";
+    }
+    return mins >= 0 ? ("через " + span) : (span + " назад");
+  }
+
+  function clarityExpectLines(data, close, nearZone, esc) {
+    const sit = (data && data.situation) || {};
+    const st = (data && data.structure) || {};
+    const hunt = huntBag(data);
+    const lines = [];
+    const top = st.zoneTop;
+    const bot = st.zoneBottom;
+    const topNear = nearZone(top, close);
+    const botNear = nearZone(bot, close);
+    const curtainNow = curtainBag(data) || {};
+    const iceSideNow = String(curtainNow.wallSide || "").toUpperCase();
+    const iceSupplyNow = !!curtainNow.icebergSuspect && (iceSideNow === "ASK" || iceSideNow === "SELL");
+    const iceDemandNow = !!curtainNow.icebergSuspect && (iceSideNow === "BID" || iceSideNow === "BUY");
+    const icePxNow = finitePrice(Number(curtainNow.wallPrice)) ? fmtPx(Number(curtainNow.wallPrice)) : "";
+    let leadsMerged = false;
+    if (topNear && top) {
+      let line = "У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
+        + ": либо отбой вниз (продажа от края), либо закрепление выше "
+        + fmtPx(top.high) + " — тогда этот уровень уже не держит.";
+      if (iceDemandNow && close != null && finitePrice(Number(curtainNow.wallPrice))
+          && !microSideAgreement(data).conflict) {
+        line = "У " + pictureLevelName(top, true, "gen") + " " + fmtPx(top.low) + "–" + fmtPx(top.high)
+          + " продажа от края ждёт закрытый отбой вниз. "
+          + (icePxNow ? ("У " + icePxNow + " ") : "")
+          + "айсберг-прокси со стороны спроса может удержать цену от снижения, пока объём пополняется. "
+          + "Закрепление выше " + fmtPx(top.high) + " означает, что этот уровень уже не держит.";
+        leadsMerged = true;
+      }
+      lines.push(line);
+    } else if (botNear && bot) {
+      let line = "У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
+        + ": либо отбой вверх (покупка от края), либо закрепление ниже "
+        + fmtPx(bot.low) + " — тогда этот уровень уже не держит.";
+      if (iceSupplyNow && close != null && finitePrice(Number(curtainNow.wallPrice))
+          && !microSideAgreement(data).conflict) {
+        const wallAbove = Number(curtainNow.wallPrice) >= close - 0.005;
+        line = "У " + pictureLevelName(bot, false, "gen") + " " + fmtPx(bot.low) + "–" + fmtPx(bot.high)
+          + " отбой вверх возможен, пока цена держится выше " + fmtPx(bot.low) + ". "
+          + (icePxNow ? ((wallAbove ? "Выше, у " : "Рядом, у ") + icePxNow + ", ") : (wallAbove ? "Выше " : "Рядом "))
+          + "стоит айсберг-прокси со стороны предложения: пока он пополняется, ход вверх может остановиться у него. "
+          + "Закрытие пятиминутки ниже " + fmtPx(bot.low) + " снимает опору этого уровня.";
+        leadsMerged = true;
+      }
+      lines.push(line);
+    } else if (top || bot) {
+      let mid = "Между уровнями дня";
+      if (top && bot) mid += " (" + fmtPx(bot.high) + " … " + fmtPx(top.low) + ")";
+      lines.push(mid + " — не середина как вход. Ждём подход к краю и закрытую свечу отбоя.");
+    }
+    const htf = sit.htf || st.htf || "";
+    if (htf === "UP") {
+      lines.push("Ветер часа вверх: с ветром смотрим покупки у низа; продажи только после сильного отбоя у верхней полки.");
+    } else if (htf === "DOWN") {
+      lines.push("Ветер часа вниз: с ветром смотрим продажи у верха; покупки только после сильного отбоя у нижней полки.");
+    } else {
+      lines.push("Час без ясного хода — приоритет отбоя у полок, не пробой «на эмоциях».");
+    }
+    const curtainEx = curtainBag(data);
+    if (leadsMerged && !microSideAgreement(data).conflict) {
+      // The shelf expectation above already includes this iceberg.
+    } else if (leadsMerged) {
+      if (microSideAgreement(data).conflict) {
+        lines.push(microConflictSentence(data)
+          + " Ждём, когда отметки сойдутся на одной стороне или встречная отметка исчезнет.");
+      }
+    } else if (curtainEx && curtainEx.leadsToRu) {
+      if (microSideAgreement(data).conflict) {
+        lines.push(microConflictSentence(data)
+          + " Ждём, когда отметки сойдутся на одной стороне или встречная отметка исчезнет.");
+      } else {
+        lines.push(String(curtainEx.leadsToRu).replace(/^К чему ведёт:\s*/i, "")
+          .replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется"));
+      }
+    } else if (curtainEx && curtainEx.icebergSuspect) {
+      lines.push("Пока айсберг/стена у уровня жива — не ломимся сквозь скрытый объём; ждём снятие или отбой с лентой.");
+    } else if (curtainEx && curtainEx.absorption) {
+      lines.push("Идёт поглощение у полки — ждём, кто уступит: узкий ход при большом объёме ещё не пробой.");
+    }
+    if (hunt.blocksNewArm) {
+      const w = cleanHuntReason(hunt.waitReason) || "микро против входа";
+      lines.push("Пока микро против: " + w + " — новый вход откладываем, сторону не крутим.");
+    } else if (hunt.softReason) {
+      lines.push("Микро мягко против (" + cleanHuntReason(hunt.softReason)
+        + ") — если сетап соберётся, размер осторожнее.");
+    } else if (!(curtainEx && (curtainEx.icebergSuspect || curtainEx.absorption))) {
+      lines.push("Микро у полки не блокирует вход — решение по полке и отбою.");
+    }
+    if (sit.sessionPhaseRu) {
+      lines.push(String(sit.sessionPhaseRu)
+        + (sit.shelfLocal ? " · в фокусе ближняя полка" : "") + ".");
+    }
+    const upcoming = (data.events || []).filter(isDeskEventUpcoming).slice(0, 1);
+    if (upcoming.length) {
+      const e = upcoming[0];
+      const when = eventWhenRu(e).trim();
+      lines.push("На горизонте: " + (e.title || "событие") + (when ? (" (" + when + ")") : "")
+        + (e.inBlackout ? " — уже в blackout" : "") + ".");
+    }
+    return lines;
+  }
+
+  function clarityFaHtml(data, esc) {
+    const sit = (data && data.situation) || {};
+    const oil = sit.usOil || {};
+    const lead = (data && data.leadLag) || sit.leadLag || {};
+    const events = data.events || [];
+    let html = "<section class='signal-analytics-sec signal-brief-dense' data-sec='fa'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Фундамент · как стыкуется</p>";
+
+    // Verdict line: does FA agree with price action?
+    const dir = String(oil.direction || "").toUpperCase();
+    const dm = sit.dayMovePoints;
+    let verdict = "";
+    if (oil.ok !== false && dir && dm != null && isFinite(Number(dm))) {
+      const brUp = Number(dm) > 15;
+      const brDn = Number(dm) < -15;
+      const clUp = dir === "UP";
+      const clDn = dir === "DOWN";
+      if ((clUp && brUp) || (clDn && brDn)) {
+        verdict = "CL и BR сегодня смотрят в одну сторону — фон подтверждает ход нефти на Мосбирже.";
+      } else if ((clUp && brDn) || (clDn && brUp)) {
+        verdict = "CL и BR сейчас расходятся: внешний фон и локальная цена не в одной лодке — вход только от полки, не «догоняем CL».";
+      } else {
+        verdict = "CL задаёт фон, BR пока без сильного дневного хода — фундамент контекст, не сигнал сам по себе.";
+      }
+    }
+    if (verdict) {
+      html += "<p class='signal-analytics-lead'>" + esc(verdict) + "</p>";
+    }
+
+    if (oil.brief) {
+      html += "<p>" + esc(String(oil.brief)
+        .replace(/\bprev close\b/gi, "вчерашнего закрытия")
+        .replace(/\bUP\b/g, "вверх")
+        .replace(/\bDOWN\b/g, "вниз")
+        .replace(/\bExclusive\b/g, "диапазонный робот")
+        .replace(/\s+/g, " ").trim()) + "</p>";
+    }
+    if (oil.changePct != null && isFinite(Number(oil.changePct))) {
+      const pct = Number(oil.changePct);
+      html += "<p class='signal-brief-note'>WTI/CL: <strong>"
+        + (oil.last != null ? esc(String(oil.last)) : "—") + "</strong> ("
+        + (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%). "
+        + esc(oil.exclusiveNote
+          || "Сторону сетапа CL не переворачивает — это контекст гэпа и открытия.")
+        + "</p>";
+    }
+    if (oil.eiaLine) {
+      html += "<p class='signal-brief-note'>" + esc(String(oil.eiaLine)) + "</p>";
+    }
+    if (oil.waitReason) {
+      html += "<p class='signal-brief-note'>" + esc(humanizeDeskReason(oil.waitReason)) + "</p>";
+    }
+
+    if (lead.text || lead.summary) {
+      html += "<p class='signal-brief-kicker signal-brief-kicker--gold' style='margin-top:0.65rem'>Связка BR · Si · RI</p>";
+      if (lead.summary) {
+        html += "<p class='signal-analytics-lead'>" + esc(String(lead.summary)) + "</p>";
+      }
+      if (lead.text && lead.text !== lead.summary) {
+        html += "<p class='signal-brief-note'>" + esc(String(lead.text)) + "</p>";
+      }
+    }
+
+    html += contractExpiryBriefHtml(sit, esc);
+    const upcoming = events.filter(isDeskEventUpcoming).slice(0, 3);
+    const recent = events.filter(function (e) { return e && e.status === "PAST"; }).slice(0, 2);
+    if (sit.eventBlackout) {
+      html += "<p><strong>Blackout сейчас:</strong> " + esc(sit.eventBlock || "окно события") + "</p>";
+    }
+    if (upcoming.length) {
+      html += "<p>Календарь: " + upcoming.map(function (e) {
+        return "<strong>" + esc(e.title) + "</strong>"
+          + (e.time ? (" " + esc(e.time)) : "")
+          + (eventWhenRu(e).trim() ? (" · " + eventWhenRu(e).trim()) : "");
+      }).join("; ") + ".</p>";
+    } else if (!events.length) {
+      html += "<p class='signal-brief-note'>Рядом нет EIA/API в горизонте desk — живой RSS сюда не подмешивается.</p>";
+    }
+    if (recent.length && sit.dayMovePoints != null && Math.abs(Number(sit.dayMovePoints)) >= 40) {
+      html += "<p class='signal-brief-note'>После недавних событий в цене уже импульс "
+        + (Number(sit.dayMovePoints) >= 0 ? "+" : "")
+        + Math.round(Number(sit.dayMovePoints)) + "п — возможная реакция (прокси, не факт surprise).</p>";
+    }
+    html += "<p class='signal-brief-note'>"
+      + esc(humanizeDeskReason(sit.newsDisclaimer || "Фундамент: CL, календарь и связка соседних рынков."))
+      + "</p>";
+    html += "</section>";
+    return html;
+  }
+
+  /**
+   * Market clarity brief — Word canon:
+   * что произошло → почему (кто несёт) → что ждать → фундамент.
+   * Robot decision stays in Decision Frame parallel below.
+   */
+  function buildMarketClarityBrief(data) {
+    const esc = escHtml;
+    const hasDf = !!(data && data.decisionFrame && data.decisionFrame.summary);
     const bars = deskBars(data);
     const last = bars.length ? bars[bars.length - 1] : null;
     const close = last && typeof last.close === "number" ? last.close : null;
@@ -2402,10 +4780,6 @@
       if (a == null || b == null || !isFinite(a) || !isFinite(b)) return null;
       return Math.round(Math.abs(a - b) / 0.01);
     };
-    const signedPts = function (from, to) {
-      if (from == null || to == null || !isFinite(from) || !isFinite(to)) return null;
-      return Math.round((to - from) / 0.01);
-    };
     const nearZone = function (z, px) {
       if (!z || px == null) return false;
       const pad = 0.12;
@@ -2413,56 +4787,35 @@
     };
     const relZone = function (z, px, name) {
       if (!z || px == null) return "";
-      if (px > z.high + 0.05) return "выше " + name + " (+" + pts(px, z.high) + "п)";
-      if (px < z.low - 0.05) return "ниже " + name + " (−" + pts(z.low, px) + "п)";
-      return "в полосе " + name + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
-    };
-    const esc = function (t) {
-      return String(t == null ? "" : t)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    };
-    const minsLabel = function (m) {
-      if (m == null || !isFinite(m)) return "";
-      const abs = Math.abs(Math.round(m));
-      if (abs < 60) return (m >= 0 ? "через " : "") + abs + " мин" + (m < 0 ? " назад" : "");
-      const h = Math.floor(abs / 60);
-      const mm = abs % 60;
-      const core = h + "ч" + (mm ? " " + mm + "м" : "");
-      return m >= 0 ? "через " + core : core + " назад";
+      if (px > z.high + 0.05) return "выше " + pictureLevelName(z, name === "TOP", "gen") + " (+" + pts(px, z.high) + "п)";
+      if (px < z.low - 0.05) return "ниже " + pictureLevelName(z, name === "TOP", "gen") + " (−" + pts(z.low, px) + "п)";
+      const isTop = name === "TOP";
+      if (px >= z.low && px <= z.high) {
+        return "внутри " + pictureLevelName(z, isTop, "gen") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
+      }
+      return "рядом с " + pictureLevelName(z, isTop, "inst") + " (" + fmtPx(z.low) + "–" + fmtPx(z.high) + ")";
     };
 
-    const sit = data.situation || {};
-    const sig = data.signal || {};
-    const plan = data.plan || {};
-    const st = data.structure || {};
-    const paperSt = (data.paper && data.paper.statement) || {};
-    const events = data.events || [];
-    const manage = data.manage || {};
-    const posture = sit.posture || "SCANNING";
-    const state = plan.state || sig.state || data.engineState || sit.engineState || "—";
-    const reason = sit.why || data.summary || plan.rationale || sig.summary || "";
-    const side = (sit.setupLevels && sit.setupLevels.side)
-      || sig.side || plan.side || "NONE";
-    const mode = (sit.setupLevels && sit.setupLevels.mode) || plan.mode || sig.mode || "";
+    const sit = (data && data.situation) || {};
+    const st = (data && data.structure) || {};
+    const hunt = huntBag(data);
+    const impulse = sit.impulse || {};
+    const gap = sit.gapFill || {};
     const htf = sit.htf || st.htf || "?";
-    const htfSource = sit.htfSource || st.htfSource || "";
-    const bias = sit.bias || st.bias || "?";
     const mkt = sit.marketState || st.marketState || "?";
     const tapeLive = (data.barsSource === "tape")
       || String(data.barsSource || "").indexOf("tape") >= 0;
-    const liveBroker = !!sit.liveExecution || !!data.liveExecution;
-    const autoJ = !!sit.autoExecution || !!data.autoExecution;
+    const paperSt = (data.paper && data.paper.statement) || {};
 
-    if (deskScope() === "positional" || data.deskScope === "positional") {
-      return buildPositionalBrief(data);
-    }
+    // ——— 1. Что произошло ———
+    let what = "<section class='signal-analytics-sec' data-sec='what'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Что произошло</p>"
+      + "<p class='signal-analytics-lead'>" + esc(clarityWhatLead(data, close, peak1h, trough1h, pts)) + "</p>"
+      + "<ul class='signal-brief-list'>";
 
-    // ——— 1. Рынок сейчас ———
-    const marketItems = [];
     if (sit.contractExpiry && sit.contractExpiry.headline) {
-      marketItems.push("<strong class='signal-brief-expiry-inline'>"
-        + esc(sit.contractExpiry.headline) + "</strong>"
-        + (sit.contractExpiry.detail ? (" — " + esc(sit.contractExpiry.detail)) : ""));
+      what += "<li><strong class='signal-brief-expiry-inline'>" + esc(humanizeDeskReason(sit.contractExpiry.headline))
+        + "</strong>" + (sit.contractExpiry.detail ? (" — " + esc(humanizeDeskReason(sit.contractExpiry.detail))) : "") + "</li>";
     }
     let priceLine = esc(instrumentTitle(data)) + " <strong>" + (close != null ? fmtPx(close) : "—") + "</strong>";
     const topRel = relZone(st.zoneTop, close, "TOP");
@@ -2471,385 +4824,565 @@
     else if (botRel && nearZone(st.zoneBottom, close)) priceLine += " — " + botRel;
     else if (topRel && botRel) priceLine += " — между зонами: " + topRel + ", " + botRel;
     else if (topRel || botRel) priceLine += " — " + (topRel || botRel);
-    marketItems.push(priceLine);
+    what += "<li>" + priceLine + "</li>";
 
-    const impulse = sit.impulse || {};
-    if (impulse.active && impulse.headline && !impulse.headline.match(/EIA|API|CL\s/i)) {
-      marketItems.push("<strong>" + esc(impulse.headline) + "</strong>");
+    if (impulse.active) {
+      let imp = "<strong>" + esc(impulse.headline || impulse.title || "Импульс") + "</strong>";
+      if (impulse.body) imp += " — " + esc(consistentImpulseText(impulse, impulse.body));
+      if (impulse.cause === "CL_OVERNIGHT") imp += " <em>(связь с ночным CL)</em>";
+      else if (impulse.cause === "ZONE_SWEEP") imp += " <em>(вынос зоны)</em>";
+      else if (impulse.cause === "EVENT") imp += " <em>(событие)</em>";
+      else if (impulse.cause === "SESSION_OPEN") imp += " <em>(открытие)</em>";
+      what += "<li>" + imp + "</li>";
     }
-
-    const gap = sit.gapFill || {};
     if (gap.present) {
-      const gapTitle = gap.title || (gap.filled ? "Ночной гэп — закрыт" : "Ночной (утренний) гэп");
-      const gapNote = deMark(gap.note || "");
-      if (gapNote) {
-        marketItems.push("<strong>" + esc(gapTitle) + "</strong>. " + esc(gapNote));
-      } else {
-        marketItems.push("<strong>" + esc(gapTitle) + "</strong>.");
+      let g = "<strong>" + esc(gap.title || (gap.filled ? "Ночной гэп — закрыт" : "Ночной гэп")) + "</strong>";
+      if (gap.gapPoints != null) g += " · " + Math.round(Number(gap.gapPoints)) + "п";
+      if (gap.remainingPoints != null && !gap.filled) {
+        g += " · осталось ~" + Math.round(Number(gap.remainingPoints)) + "п";
       }
+      if (gap.priorClose != null) g += " · вчера " + fmtPx(gap.priorClose);
+      if (gap.note) g += ". " + esc(deMark(gap.note));
+      what += "<li>" + g + "</li>";
     }
-
     if (sit.dayMovePoints != null) {
-      const dm = sit.dayMovePoints;
-      let dayLine = "День " + (dm >= 0 ? "+" : "") + dm + "п от открытия сессии";
-      if (dm <= -80) dayLine += " — сильный слив, день медвежий";
-      else if (dm >= 80) dayLine += " — сильный разгон, день бычий";
-      marketItems.push(dayLine);
+      const dm = Number(sit.dayMovePoints);
+      let dayLine = "День " + (dm >= 0 ? "+" : "") + Math.round(dm) + "п от открытия";
+      if (dm <= -80) dayLine += " — сильный слив";
+      else if (dm >= 80) dayLine += " — сильный разгон";
+      what += "<li>" + esc(dayLine) + "</li>";
     }
     const drop1 = (peak1h != null && close != null && peak1h > close + 0.08) ? pts(peak1h, close) : null;
     const rally1 = (trough1h != null && close != null && close > trough1h + 0.08) ? pts(close, trough1h) : null;
     if (drop1 != null && (rally1 == null || drop1 >= rally1)) {
-      marketItems.push("За ~1ч срыв с " + fmtPx(peak1h) + " (−" + drop1 + "п)");
+      what += "<li>За ~1ч срыв с " + fmtPx(peak1h) + " (−" + drop1 + "п)</li>";
     } else if (rally1 != null) {
-      marketItems.push("За ~1ч отскок от " + fmtPx(trough1h) + " (+" + rally1 + "п)");
+      what += "<li>За ~1ч отскок от " + fmtPx(trough1h) + " (+" + rally1 + "п)</li>";
     }
     if (peakS != null && troughS != null && close != null) {
       const span = pts(peakS, troughS);
       if (span != null && span >= 40) {
-        marketItems.push("В сессии диапазон ~" + span + "п ("
-          + fmtPx(troughS) + "–" + fmtPx(peakS) + ")");
+        what += "<li>Диапазон сессии ~" + span + "п (" + fmtPx(troughS) + "–" + fmtPx(peakS) + ")</li>";
       }
     }
     let mktRu = "в диапазоне";
     if (mkt === "TREND_UP") mktRu = "тренд вверх";
     else if (mkt === "TREND_DOWN") mktRu = "тренд вниз";
-    let htfRu = "Час без явного направления";
-    if (htf === "UP") htfRu = "Час смотрит вверх";
-    else if (htf === "DOWN") htfRu = "Час смотрит вниз";
-    marketItems.push("Рынок " + mktRu + ". " + htfRu
-      + (htfSource === "H1" ? " (по закрытым часовым)" : (htfSource === "M15" ? " (по 15-минуткам)" : ""))
-      + ".");
-    marketItems.push("Лента " + (tapeLive ? "живая" : "из архива")
-      + ", пять минуток с открытия сессии.");
-    const oil = sit.usOil || {};
-    if (oil.brief) {
-      marketItems.push(esc(String(oil.brief)
-        .replace(/\bprev close\b/gi, "вчерашнего закрытия")
-        .replace(/\bUP\b/g, "вверх")
-        .replace(/\bDOWN\b/g, "вниз")
-        .replace(/\bExclusive\b/g, "робот")
-        .replace(/\s+/g, " ").trim()));
+    let htfRu = "час без явного направления";
+    if (htf === "UP") htfRu = "час смотрит вверх";
+    else if (htf === "DOWN") htfRu = "час смотрит вниз";
+    what += "<li>Рынок " + mktRu + ". " + htfRu
+      + (sit.htfSource === "H1" ? " (по закрытым часовым)" : (sit.htfSource === "M15" ? " (по 15-минуткам)" : ""))
+      + ".</li>";
+    const sn = sit.sessionNorm || {};
+    if (sn.text) {
+      what += "<li>" + esc(String(sn.text)) + "</li>";
+    } else {
+      what += "<li>Лента " + (tapeLive ? "живая" : "из архива") + " · M5 с открытия сессии.</li>";
     }
+    what += "</ul></section>";
 
-    let marketHtml = "<p class='signal-brief-kicker signal-brief-kicker--gold'>Рынок сейчас</p>"
+    // ——— 2. Почему · кто несёт ———
+    const curtain = curtainBag(data);
+    // Curtain facts live in #signal-curtain-board — here only DOM/tape detail under «Почему»
+    let why = "<section class='signal-analytics-sec' data-sec='why'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Почему · детали стакана и ленты</p>"
       + "<ul class='signal-brief-list'>";
-    marketItems.forEach(function (item) {
-      marketHtml += "<li>" + item + "</li>";
-    });
-    marketHtml += "</ul>";
 
-    if (st.zoneTop || st.zoneBottom) {
-      marketHtml += "<p class='signal-brief-note'>Зоны дня: ";
-      if (st.zoneTop) {
-        marketHtml += "<span class='lg-zone" + (isSoftZone(st.zoneTop) ? " is-soft-zone" : "") + "'>TOP</span> "
-          + fmtPx(st.zoneTop.low) + "–" + fmtPx(st.zoneTop.high)
-          + (isSoftZone(st.zoneTop) ? " <em>(ещё не полка)</em>" : " <em>(полка дня)</em>");
-      }
-      if (st.zoneBottom) {
-        marketHtml += (st.zoneTop ? ", " : "")
-          + "<span class='lg-zone-bot" + (isSoftZone(st.zoneBottom) ? " is-soft-zone" : "") + "'>BOT</span> "
-          + fmtPx(st.zoneBottom.low) + "–" + fmtPx(st.zoneBottom.high)
-          + (isSoftZone(st.zoneBottom) ? " <em>(ещё не полка)</em>" : " <em>(полка дня)</em>");
-      }
-      marketHtml += ". Хай/лой дня " + fmtPx(st.lookbackHigh) + " / " + fmtPx(st.lookbackLow) + ".";
-      if (sit.hiAboveTopPts != null && sit.hiAboveTopPts > 0 && !isSoftZone(st.zoneTop)) {
-        marketHtml += " <span class='signal-daylock-gap'>Хай дня выше верхней полки на "
-          + sit.hiAboveTopPts + "п — полку дня не двигаем за хаем.</span>";
-      }
-      if (sit.loBelowBotPts != null && sit.loBelowBotPts > 0 && !isSoftZone(st.zoneBottom)) {
-        marketHtml += " <span class='signal-daylock-gap'>Лой дня ниже нижней полки на "
-          + sit.loBelowBotPts + "п.</span>";
-      }
-      if (st.previousZeroPoint != null) {
-        marketHtml += " Ноль дня " + fmtPx(st.previousZeroPoint)
-          + (st.zeroPointBroken ? " — пробит." : " — держится.");
-      }
-      marketHtml += "</p>";
-      if (isSoftZone(st.zoneTop) && !softFarFromLast(st.zoneTop, close, deskPointSize(lastDeskInstrument, 0))) {
-        marketHtml += "<p class='signal-brief-note signal-soft-shelf-explain'>"
-          + "<span class='lg-zone is-soft-zone'>Верхняя зона</span> на графике бледно-розовая: "
-          + "объёмная полка у хая <strong>ещё не успела сформироваться</strong> "
-          + "(цена не отстояла край, нет 2–3 касаний с профилем). "
-          + "Фиксировать нечего — это только ориентир у максимума. "
-          + "Входов сверху нет, пока не появится настоящая полка и её не зафиксируют на день.</p>";
-      }
-      if (isSoftZone(st.zoneBottom) && !softFarFromLast(st.zoneBottom, close, deskPointSize(lastDeskInstrument, 0))) {
-        marketHtml += "<p class='signal-brief-note signal-soft-shelf-explain'>"
-          + "<span class='lg-zone-bot is-soft-zone'>Нижняя зона</span> на графике бледно-розовая: "
-          + "объёмная полка у лоя ещё не собралась. Фиксировать нечего — входов снизу нет, "
-          + "пока не будет настоящей полки дня.</p>";
-      }
+    if (curtain && curtain.icebergSuspect) {
+      why += "<li><strong>Айсберг:</strong> уровень "
+        + (curtain.wallPrice != null ? fmtPx(Number(curtain.wallPrice)) : "у полки")
+        + " пополняется — это не разовая стена. Новичку: «заявку докладывают». "
+        + "Профи: якорь держим, пока заявку продолжают пополнять.</li>";
     }
 
     if (sit.domBidLots5 != null) {
-      const skew = sit.domSkew || 0;
+      const skew = Number(sit.domSkew) || 0;
       let pressure = "баланс";
-      let pressureCls = "is-flat";
-      if (skew > 40) {
-        pressure = "давление покупателей";
-        pressureCls = "is-bid";
-      } else if (skew < -40) {
-        pressure = "давление продавцов";
-        pressureCls = "is-ask";
+      if (skew > 40) pressure = "давление покупателей";
+      else if (skew < -40) pressure = "давление продавцов";
+      why += "<li class='signal-dom-pressure " + (skew > 40 ? "is-bid" : (skew < -40 ? "is-ask" : "is-flat"))
+        + "' id='signal-dom-pressure'>Стакан, ближние 5 уровней: спрос <strong>" + Math.round(sit.domBidLots5)
+        + "</strong> / предложение <strong>" + Math.round(sit.domAskLots5 || 0)
+        + "</strong> — " + pressure + ".</li>";
+    }
+
+    const cluster = sit.cluster || {};
+    if (cluster.ru && !/очков нет|чек-лист/i.test(String(cluster.ru))) {
+      let clusterText = String(cluster.ru);
+      const clusterDelta = Number(cluster.delta);
+      const skewCluster = Number(sit.domSkew) || 0;
+      const clusterDiffers = isFinite(clusterDelta)
+        && ((skewCluster > 40 && clusterDelta < 0) || (skewCluster < -40 && clusterDelta > 0));
+      if (String(hunt.whale || "").toUpperCase() === "AGAINST") {
+        clusterText = clusterText
+          .replace(" — это может быть крупный игрок, но по одной сделке «кита» не объявляем.", ". Сама по себе одна сделка кита не определяет; отметка «Кит против» ниже смотрит на объём профиля ленты у полки.")
+          .replace("лента сетап не усиливает и не отменяет", "очки кластера сетап не усиливают");
       }
-      marketHtml += "<p class='signal-dom-pressure " + pressureCls + "' id='signal-dom-pressure'>"
-        + "Стакан (топ-5): bid <strong>" + Math.round(sit.domBidLots5)
-        + "</strong> / ask <strong>" + Math.round(sit.domAskLots5)
-        + "</strong> лотов — <span class='signal-dom-pressure-label'>" + pressure + "</span>.</p>";
-    }
-
-    // ——— 2. Робот ———
-    const postureTitle = ({
-      IN_TRADE: "Робот в сделке",
-      WAITING_FILL: "Робот ждёт исполнения",
-      WATCHING_ZONE: "Робот смотрит зону",
-      NOT_IN_TRADE: "Робот вне сделки",
-      SCANNING: "Робот сканирует"
-    })[posture] || "Робот";
-    const robotInTrade = posture === "IN_TRADE";
-    let robotHtml = "<p class='signal-brief-kicker signal-brief-kicker--robot"
-      + (robotInTrade ? " is-in-trade" : "")
-      + "'>" + esc(postureTitle) + "</p>";
-
-    const channelRu = liveBroker
-      ? "живой счёт — осторожно"
-      : (autoJ ? "учебный счёт, без реальных денег" : "только подсказки, заявок нет");
-    const stateRu = engineStateRu(state);
-    const openBrief = deskOpenTrade(data);
-    robotHtml += "<p>" + esc(stateRu);
-    const briefSide = (openBrief && openBrief.side)
-      || (side && side !== "NONE" ? side : "");
-    const briefMode = (openBrief && openBrief.mode) || mode || "";
-    if (briefSide) {
-      const sideWordBrief = briefSide === "BUY" ? "покупка" : (briefSide === "SELL" ? "продажа" : briefSide);
-      const modeWordBrief = modeRu(briefMode) || "";
-      robotHtml += " · " + esc(sideWordBrief) + (modeWordBrief ? (" (" + esc(modeWordBrief) + ")") : "");
-    }
-    robotHtml += " · " + channelRu + ".</p>";
-
-    // Senior TF wind — always visible in robot block
-    const srcLabel = htfSource === "H1"
-      ? "по закрытым часовым"
-      : (htfSource === "M15"
-        ? "по 15-минуткам"
-        : (htfSource === "M5_PROXY"
-          ? "час пока без явного хода — смотрим пятиминутки"
-          : (htfSource || "старший таймфрейм")));
-    let windLine;
-    if (htf === "UP") {
-      windLine = "Ветер часа: <strong>вверх</strong> (" + esc(srcLabel)
-        + ") — покупки с ветром, продажи только после сильного отбоя у верхней полки, меньшим размером.";
-    } else if (htf === "DOWN") {
-      windLine = "Ветер часа: <strong>вниз</strong> (" + esc(srcLabel)
-        + ") — продажи с ветром, покупки только после сильного отбоя у нижней полки, меньшим размером.";
+      if (clusterDiffers) {
+        clusterText += " Стакан показывает заявки, которые стоят в очереди, а дельта — уже прошедшие сделки; сейчас они смотрят в разные стороны.";
+      }
+      why += "<li>" + esc(clusterText) + "</li>";
     } else {
-      windLine = "Ветер часа: <strong>боковик</strong> (" + esc(srcLabel)
-        + ") — приоритет отбоя у верхней и нижней полки дня; ретест — только после пробоя и закрепления.";
-    }
-    robotHtml += "<p class='signal-brief-note signal-brief-htf'>" + windLine + "</p>";
-
-    if (sit.sessionPhaseRu) {
-      robotHtml += "<p class='signal-brief-note'>" + esc(sit.sessionPhaseRu);
-      if (sit.shelfLocal) robotHtml += " · смотрим ближнюю полку";
-      if (sit.touchQ != null && Number(sit.touchQ) < 3) {
-        robotHtml += " · касание полки пока слабое — ждём нормальный отбой";
-      } else if (sit.touchQ != null && Number(sit.touchQ) >= 3) {
-        robotHtml += " · касание полки качественное";
+      const delta = Number(hunt.delta != null ? hunt.delta : cluster.delta);
+      const large = Number(hunt.largePrintLots != null ? hunt.largePrintLots : cluster.largePrintLots);
+      if (isFinite(delta) && Math.abs(delta) >= 20) {
+        const skewNow = Number(sit.domSkew) || 0;
+        const bookAndTapeDiffer = (skewNow > 40 && delta < 0) || (skewNow < -40 && delta > 0);
+        why += "<li>Дельта у полки: <strong>" + (delta > 0 ? "+" : "") + Math.round(delta)
+          + "</strong> — агрессор " + (delta > 0 ? "покупатель" : "продавец") + "."
+          + (bookAndTapeDiffer
+            ? " Стакан показывает заявки, которые стоят в очереди, а дельта — уже прошедшие сделки; сейчас они смотрят в разные стороны."
+            : "")
+          + "</li>";
       }
-      if (sit.cluster && sit.cluster.points > 0) {
-        robotHtml += " · у полки виден жирный объём";
-      }
-      robotHtml += ".</p>";
-    }
-
-    if (sit.fairPaper && sit.fairPaper.enabled) {
-      const fp = sit.fairPaper;
-      const openNow = openBrief || fp.open;
-      if (openNow) {
-        const story = formatOpenTradeDetail(openNow, data);
-        robotHtml += "<p class='signal-brief-note'><strong>Учебная сделка:</strong> "
-          + esc(story || ((openNow.side === "BUY" ? "покупка" : "продажа")
-            + " avg " + fmtPx(openNow.avg) + " ×" + openNow.qty))
-          + ".</p>";
-      } else if (fp.pending) {
-        const fpSide = fp.pending.side === "BUY" ? "покупка" : (fp.pending.side === "SELL" ? "продажа" : fp.pending.side);
-        robotHtml += "<p class='signal-brief-note'>Лимиты выставлены (" + esc(fpSide)
-          + ") — ждём касание цены.</p>";
-      }
-      if (fp.lastClose && fp.lastClose.pnlRub != null) {
-        robotHtml += "<p class='signal-brief-note'>Последняя учебная сделка: "
-          + (fp.lastClose.pnlRub >= 0 ? "+" : "")
-          + Math.round(fp.lastClose.pnlRub) + " ₽.</p>";
+      if (isFinite(large) && large > 0) {
+        why += "<li>Крупные принты у полки: ~" + Math.round(large) + " лот.</li>";
       }
     }
 
-    const whyHuman = humanizeDeskReason(reason);
-    if (posture === "IN_TRADE") {
-      if (openBrief) {
-        const pot = openRemainingPotentialRub(openBrief, data);
-        robotHtml += "<p><strong>Что ведём:</strong> "
-          + esc(formatOpenTradeDetail(openBrief, data)) + "</p>";
-        if (pot != null) {
-          const nextTp = openBrief.tp2Done ? "TP3"
-            : (openBrief.tp1Done ? "TP2" : "TP1");
-          robotHtml += "<p class='signal-brief-note'>План по деньгам: до "
-            + nextTp + " ещё ~" + Math.round(pot).toLocaleString("ru-RU") + " ₽ по остатку позиции"
-            + (Number(openBrief.realizedPnlRub) >= 1
-              ? (", с частичной фиксации уже +"
-                + Math.round(openBrief.realizedPnlRub).toLocaleString("ru-RU") + " ₽")
-              : "")
-            + ".</p>";
-        }
-      } else {
-        robotHtml += "<p><strong>Почему в сделке:</strong> " + esc(whyHuman) + "</p>";
-      }
-      if (sit.setupLevels && !openBrief) {
-        const lv = sit.setupLevels;
-        robotHtml += "<p class='signal-brief-note'>Вход "
-          + fmtPx(lv.entry) + " · стоп " + fmtPx(lv.stop)
-          + " · цель 1 " + fmtPx(lv.tp1) + " · цель 2 " + fmtPx(lv.tp2)
-          + (lv.tp3 != null ? (" · цель 3 " + fmtPx(lv.tp3) + " (хвост 25%)") : "")
-          + (lv.qty != null ? (" · " + lv.qty + " лот.") : ".") + "</p>";
-      }
-      if (manage.note) {
-        robotHtml += "<p class='signal-brief-note'>" + esc(humanizeDeskReason(manage.note))
-          + (manage.movedToBe ? " · стоп уже в безубыток" : "")
-          + (manage.trailing ? " · стоп тянется за ценой" : "") + ".</p>";
-      }
-    } else if (posture === "WAITING_FILL") {
-      robotHtml += "<p><strong>Почему ждёт исполнения:</strong> " + esc(whyHuman) + "</p>";
-      robotHtml += "<p class='signal-brief-note'><strong>Ещё не в сделке</strong> — на графике линии "
-        + "«ждём …» это лимитки. Позиция откроется только после касания сетки; "
-        + "тогда статус станет «В сделке», а подписи — без «ждём».</p>";
-      if (sit.activeLock) {
-        const lk = sit.activeLock;
-        robotHtml += "<p class='signal-brief-note'>Зона "
-          + fmtPx(lk.low) + "–" + fmtPx(lk.high)
-          + " — снимем, если цена уйдёт далеко или начнётся новый день.</p>";
-      }
-      if (sit.setupLevels) {
-        const lv = sit.setupLevels;
-        robotHtml += "<p class='signal-brief-note'>Сетка: средняя "
-          + fmtPx(lv.entry) + " · стоп " + fmtPx(lv.stop)
-          + " · цель " + fmtPx(lv.tp1) + ".</p>";
-      }
-      robotHtml += "<p class='signal-brief-note'>Дальше: дождаться касания лимитов. "
-        + "Если цена уйдёт далеко — снимем заявки и будем искать заново.</p>";
-    } else {
-      robotHtml += "<p><strong>Почему не в сделке:</strong> " + esc(whyHuman) + "</p>";
-      const r = String(reason).toUpperCase();
-      let next = "Наблюдаем. Вход появится, когда цена подойдёт к полке дня и даст закрытый отбой.";
-      if (r.indexOf("MAX FILLS") >= 0 || r.indexOf("MAX SETUPS") >= 0) {
-        next = "Дневной лимит сделок исчерпан — новых входов сегодня не будет.";
-      } else if (r.indexOf("MAX DAY LOSS") >= 0) {
-        next = "Сработал дневной лимит убытка — робот на паузе до завтра.";
-      } else if (r.indexOf("EVENT") >= 0) {
-        next = "Окно вокруг важного события — ждём, пока пройдёт.";
-      } else if (r.indexOf("SESSION") >= 0) {
-        next = "Сейчас вне торгового окна — входы откроются в сессии.";
-      } else if (r.indexOf("TOUCH") >= 0 || r.indexOf("QUALITY") >= 0) {
-        next = "Касание полки слабое — нужен фитиль в зону и закрытие обратно. Тогда это отбой, а не прокол.";
-      } else if (r.indexOf("HTF UP") >= 0 && (r.indexOf("ШОРТ") >= 0 || r.indexOf("TOP") >= 0)) {
-        next = "Час вверх — продавать рано. Нужна свеча, которая зашла в верхнюю полку и закрылась обратно ниже неё.";
-      } else if (r.indexOf("HTF DOWN") >= 0 && (r.indexOf("ЛОНГ") >= 0 || r.indexOf("BOT") >= 0)) {
-        next = "Час вниз — покупать рано. Нужна свеча, которая зашла в нижнюю полку и закрылась обратно выше неё.";
-      } else if (r.indexOf("MACRO") >= 0 || r.indexOf("KNIFE") >= 0 || r.indexOf("FA/") >= 0) {
-        next = "Не ловим нож. Покупка от низа — только после сильного отбоя, не в середине слива.";
-      } else if (posture === "WATCHING_ZONE") {
-        next = "Зоны дня на месте. Ждём, пока цена придёт к полке и закроется отбоем.";
-      } else if (r.indexOf("COOLDOWN") >= 0) {
-        next = "Пауза после стопа — не мстим рынку сразу.";
-      }
-      robotHtml += "<p class='signal-brief-note'>Что делать: " + next + "</p>";
+    if (hunt.spoofPull && !(curtain && String(curtain.wall || "").toUpperCase() === "PULLED")) {
+      why += "<li><strong>Спуф / стена:</strong> крупную заявку у полки поставили и сняли. "
+        + "Для новичка: это «ложная стена» — за ней не было реального интереса. "
+        + "Профи: не якорим объём, ждём повтор касания с лентой.</li>";
     }
-
-    if (sit.setupsToday != null) {
-      robotHtml += "<p class='signal-brief-note'>Сегодня сделок: "
-        + sit.setupsToday
-        + (sit.maxSetupsPerDay > 0 ? (" из " + sit.maxSetupsPerDay) : "")
-        + (sit.realizedDayPnlRub != null
-          ? (" · результат "
-            + (sit.realizedDayPnlRub >= 0 ? "+" : "")
-            + Math.round(sit.realizedDayPnlRub) + " ₽")
+    const whale = String(hunt.whale || "").toUpperCase();
+    if (whale === "AGAINST") {
+      why += "<li><strong>Кит против:</strong> в профиле ленты у полки крупный объём против сетапа — "
+        + "не догоняем, сторону часа не переворачиваем.</li>";
+    } else if (whale === "WITH") {
+      why += "<li><strong>Кит с нами:</strong> крупный объём в ленте поддерживает сторону отскока.</li>";
+    }
+    const crowd = String(hunt.crowd || "").toUpperCase();
+    if (crowd === "AGAINST") {
+      const skewCrowd = Number(sit.domSkew) || 0;
+      const setupBuy = hunt.buy !== false;
+      const top5With = setupBuy ? skewCrowd > 40 : skewCrowd < -40;
+      why += "<li><strong>Толпа в стакане против</strong> отскока — вход от полки сейчас слабее."
+        + (top5With
+          ? " На ближних пяти уровнях стакана перевес на стороне отскока: эти две строки считают разные участки стакана."
           : "")
-        + (sit.maxDayLossRub > 0 ? (" · стоп по дню −" + sit.maxDayLossRub + " ₽") : "")
-        + ".</p>";
+        + "</li>";
+    } else if (crowd === "WITH") {
+      const skewCrowd = Number(sit.domSkew) || 0;
+      const setupBuy = hunt.buy !== false;
+      const top5Against = setupBuy ? skewCrowd < -40 : skewCrowd > 40;
+      const top5With = setupBuy ? skewCrowd > 40 : skewCrowd < -40;
+      why += "<li><strong>Толпа в стакане с нами</strong> — в полосе у зоны перевес лотов на стороне отскока."
+        + (top5Against
+          ? " На ближних пяти уровнях стакана перевес на другой стороне: эти две строки считают разные участки стакана."
+          : (top5With ? "" : ""))
+        + "</li>";
     }
 
-    // ——— 3. Новости / календарь ———
-    let newsHtml = "<p class='signal-brief-kicker signal-brief-kicker--gold'>Новости и события</p>";
-    newsHtml += contractExpiryBriefHtml(sit, esc);
-    const upcoming = events.filter(isDeskEventUpcoming).slice(0, 3);
-    const recent = events.filter(function (e) { return e.status === "PAST"; }).slice(0, 2);
+    microVisionPhrases(data).forEach(function (line) {
+      // avoid duplicating lead/spoof if already covered
+      const u = String(line || "").toLowerCase();
+      if (hunt.spoofPull && /снял|спуф|стен/.test(u)) return;
+      if (whale === "AGAINST" && /кит|крупный объём|явной ловушки/.test(u)) return;
+      if (crowd === "AGAINST" && /явной ловушки/.test(u)) return;
+      why += "<li>" + esc(line) + "</li>";
+    });
 
-    if (!events.length) {
-      newsHtml += "<p class='signal-brief-note'>В календаре BR рядом нет EIA/API окон. "
-        + "Живой RSS сюда не подмешивается (только event-calendar).</p>";
-    } else {
-      if (sit.eventBlackout) {
-        newsHtml += "<p><strong>Blackout сейчас:</strong> " + esc(sit.eventBlock) + "</p>";
+    if (st.zoneTop || st.zoneBottom) {
+      let z = "Уровни дня: ";
+      if (st.zoneTop) {
+        z += pictureLevelName(st.zoneTop, true, "nom") + " " + fmtPx(st.zoneTop.low) + "–" + fmtPx(st.zoneTop.high);
       }
-      if (upcoming.length) {
-        newsHtml += "<p>Скоро: ";
-        newsHtml += upcoming.map(function (e) {
-          return "<strong>" + esc(e.title) + "</strong> (" + esc(e.type) + ") "
-            + esc(e.date) + " " + esc(e.time) + " MSK — " + minsLabel(e.minutesTo)
-            + (e.inBlackout ? " · уже в блоке" : "");
-        }).join("; ") + ".</p>";
+      if (st.zoneBottom) {
+        z += (st.zoneTop ? "; " : "") + pictureLevelName(st.zoneBottom, false, "nom")
+          + " " + fmtPx(st.zoneBottom.low) + "–" + fmtPx(st.zoneBottom.high);
       }
-      if (recent.length) {
-        newsHtml += "<p class='signal-brief-note'>Недавно: ";
-        newsHtml += recent.map(function (e) {
-          return esc(e.title) + " " + minsLabel(e.minutesTo);
-        }).join("; ") + ".";
-        // price reaction proxy
-        if (sit.dayMovePoints != null && Math.abs(sit.dayMovePoints) >= 40) {
-          newsHtml += " В цене дня уже виден импульс "
-            + (sit.dayMovePoints >= 0 ? "+" : "") + sit.dayMovePoints
-            + "п — возможная реакция на фон/событие (прокси, не факт surprise).";
-        } else {
-          newsHtml += " Явной «реакции дня» по импульсу не видно (день спокойный).";
-        }
-        newsHtml += "</p>";
-      }
-      if (!upcoming.length && !recent.length && !sit.eventBlackout) {
-        const next = events[0];
-        newsHtml += "<p>Ближайшее в горизонте: <strong>" + esc(next.title) + "</strong> "
-          + esc(next.date) + " " + esc(next.time) + " — " + minsLabel(next.minutesTo) + ".</p>";
-      }
-      newsHtml += "<p class='signal-brief-note'>" + esc(sit.newsDisclaimer
-        || "FA = календарь + macro-proxy по цене, не лента новостей.") + "</p>";
+      if (st.lookbackHigh != null) z += ". Максимум и минимум дня " + fmtPx(st.lookbackHigh) + " / " + fmtPx(st.lookbackLow);
+      why += "<li>" + z + ".</li>";
     }
-
-    if (sit.sessionBlock) {
-      newsHtml += "<p class='signal-brief-note'>Сессия: "
-        + esc(humanizeDeskReason(sit.sessionBlock)) + "</p>";
-    } else if (sit.sessionTradable === false) {
-      newsHtml += "<p class='signal-brief-note'>Сессия: вне окна входов.</p>";
-    } else {
-      newsHtml += "<p class='signal-brief-note'>Сессия открыта для входов "
-        + esc(sit.sessionOpen || "09:00") + "–" + esc(sit.sessionClose || "23:50")
-        + ".</p>";
+    if (sit.structureNote && !isRangeDesk()) {
+      why += "<li>" + esc(humanizeDeskReason(sit.structureNote)) + "</li>";
     }
+    why += "</ul></section>";
 
-    // ——— 4. Paper ———
+    // ——— 3. Что ждать ———
+    let expect = "<section class='signal-analytics-sec' data-sec='expect'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Что ждать</p>";
+    const expectLines = clarityExpectLines(data, close, nearZone, esc);
+    if (expectLines.length) {
+      expect += "<p class='signal-analytics-lead'>" + esc(expectLines[0]) + "</p>";
+      if (expectLines.length > 1) {
+        expect += "<ul class='signal-brief-list'>";
+        expectLines.slice(1).forEach(function (ln) {
+          expect += "<li>" + esc(ln) + "</li>";
+        });
+        expect += "</ul>";
+      }
+    }
+    // Bridge to robot — same moment, parallel decision
+    if (hasDf) {
+      const frame = data.decisionFrame;
+      const badge = dfBadge(frame);
+      const detail = cleanHuntReason(((window.TrinityDecisionFrame && TrinityDecisionFrame.robotDetailText)
+        ? TrinityDecisionFrame.robotDetailText(frame)
+        : humanizeFrameSummary(frame.summary))
+        .replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "")
+        .replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, ""));
+      expect += "<p class='signal-analytics-robot-echo'>На этом же срезе <strong>робот: "
+        + esc(badge.label || "—") + "</strong>"
+        + (detail ? (" — " + esc(detail)) : "")
+        + " <span class='signal-brief-note'>(блок «Робот · параллель» ниже)</span>.</p>";
+    }
+    expect += "</section>";
+
+    const memory = buildMarketMemorySection(data, esc) + buildDayReviewSection(data, esc);
+
+    // ——— 4. Фундамент ———
+    const fa = clarityFaHtml(data, esc);
+
     let paperHtml = "";
     if (paperSt && typeof paperSt.todayPnlRub === "number") {
       const tag = (paperSt.todayPnlRub >= 0 ? "+" : "")
         + Math.round(paperSt.todayPnlRub).toLocaleString("ru-RU") + " ₽";
-      const total = ((paperSt.realizedPnlRub >= 0 ? "+" : "")
-        + Math.round(paperSt.realizedPnlRub || 0).toLocaleString("ru-RU") + " ₽");
-      paperHtml = "<p class='signal-brief-kicker signal-brief-kicker--gold'>Счёт (paper)</p>"
+      paperHtml = "<div class='signal-brief-dense'><p class='signal-brief-kicker signal-brief-kicker--gold'>Счёт (paper)</p>"
         + "<p>Сегодня <strong>" + tag + "</strong>"
-        + " · побед/убытков <strong>" + (paperSt.wins || 0) + "/" + (paperSt.losses || 0) + "</strong>"
-        + " · всего на statement <strong>" + total + "</strong>.</p>";
+        + " · " + (paperSt.wins || 0) + "/" + (paperSt.losses || 0) + "</p></div>";
     }
 
-    return "<div class=\"signal-brief-keep-brief\">"
-      + commentaryHtml(data) + marketHtml + robotHtml
-      + "</div><div class=\"signal-brief-dense\">"
-      + newsHtml + paperHtml
-      + "</div>";
+    // Fallback robot essay only if DF missing
+    let robotBlock = "";
+    if (!hasDf) {
+      const posture = sit.posture || "SCANNING";
+      const reason = humanizeDeskReason(sit.why || data.summary || "");
+      robotBlock = "<p class='signal-brief-kicker signal-brief-kicker--robot'>Робот</p>"
+        + "<p>" + esc(engineStateRu(sit.engineState || data.engineState || ""))
+        + (reason ? (" — " + esc(reason)) : "") + "</p>";
+    }
+
+    return "<div class=\"signal-brief-keep-brief signal-analytics\">"
+      + what + why + expect + memory + robotBlock
+      + "</div>" + fa + paperHtml;
+  }
+
+  let marketMemory = null;
+  let marketMemoryAt = 0;
+  let marketMemoryKey = "";
+  let marketMemoryInFlight = false;
+  let marketMemoryBound = false;
+
+  function marketMemoryStamp(data) {
+    const bars = deskBars(data);
+    const last = bars.length ? bars[bars.length - 1] : null;
+    return [
+      (data && data.instrument) || "",
+      viewPlaybookId(),
+      (last && last.time) || "",
+      deskScope()
+    ].join("|");
+  }
+
+  function marketMemoryMatches(data) {
+    if (!marketMemory || !data) return false;
+    const inst = String(data.instrument || "").toUpperCase();
+    const memInst = String(marketMemory.instrument || "").toUpperCase();
+    if (inst && memInst && inst !== memInst) return false;
+    const pb = String(data.playbookId || viewPlaybookId());
+    const memPb = String(marketMemory.playbookId || "");
+    if (pb && memPb && pb !== memPb) return false;
+    return true;
+  }
+
+  function buildMarketMemorySection(data, esc) {
+    let html = "<section class='signal-analytics-sec signal-memory' data-sec='memory'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Память рынка</p>";
+    if (!marketMemoryMatches(data)) {
+      html += "<p class='signal-analytics-lead'>"
+        + (deskScope() === "positional"
+          ? "Считаем прошлые случаи позиционной истории этого инструмента…"
+          : "Считаем прошлые случаи по этой полке…")
+        + "</p></section>";
+      return html;
+    }
+    const mem = marketMemory;
+    if (mem.shown === false) {
+      return "";
+    }
+    if (mem.error) {
+      html += "<p class='signal-analytics-lead'>" + esc(mem.error) + "</p></section>";
+      return html;
+    }
+    const n = Number(mem.n) || 0;
+    if (mem.positional) {
+      html += "<p class='signal-analytics-lead'>" + esc(String(mem.leadRu || "")) + "</p>";
+      if (mem.verdictRu && !(mem.even && n > 0)) {
+        html += "<p class='signal-analytics-lead signal-memory-verdict'>" + esc(String(mem.verdictRu)) + "</p>";
+      }
+      html += "<ul class='signal-brief-list'>";
+      html += "<li>" + esc(mem.note || "Счёт прошлых случаев. Это не прогноз и не сигнал робота.") + "</li>";
+      if (mem.weak && n > 0) {
+        html += "<li>Случаев мало — смотрите каждый отдельно и не считайте долю.</li>";
+      }
+      const posOutcomes = mem.outcomes && typeof mem.outcomes === "object" ? mem.outcomes : {};
+      const posKeys = Object.keys(posOutcomes);
+      if (n > 0 && posKeys.length) {
+        html += "<li>Через " + (mem.horizonBars || 8) + " часовых свечей: "
+          + esc(posKeys.map(function (k) { return k + " — " + posOutcomes[k]; }).join("; ")) + ".</li>";
+      }
+      if (mem.contextRu) {
+        html += "<li>" + esc(String(mem.contextRu)) + "</li>";
+      }
+      html += "</ul>";
+      html += memoryCasesHtml(mem, esc);
+      html += "</section>";
+      return html;
+    }
+    const shelf = mem.shelfRu || "полка";
+    const where = shelf === "верхняя полка" ? "верхнего уровня"
+      : (shelf === "нижняя полка" ? "нижнего уровня"
+        : (shelf === "между полками" ? "середины между уровнями" : shelf));
+    const matched = Array.isArray(mem.matchedBy) ? mem.matchedBy.map(function (m) {
+      return String(m).replace(/^верхняя полка$/, "верхний уровень")
+        .replace(/^нижняя полка$/, "нижний уровень")
+        .replace(/^между полками$/, "между уровнями");
+    }).join(", ") : shelf;
+    const n10 = n % 10;
+    const n100 = n % 100;
+    const caseWord = (n10 === 1 && n100 !== 11) ? "прошлый случай"
+      : ((n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) ? "прошлых случая" : "прошлых случаев");
+    const distanceRu = String(mem.distanceRu || "");
+    const outsideBand = /выше полосы|ниже полосы/.test(distanceRu);
+    let placeLead;
+    if (shelf === "между полками") {
+      placeLead = "Цена между уровнями" + (distanceRu ? ", " + distanceRu.replace(/^цена\s+/, "") : "") + ".";
+    } else if (outsideBand) {
+      const far = /дальше\s+(\d+)/.exec(distanceRu);
+      const farPts = far ? Number(far[1]) : 0;
+      const levelName = shelf === "верхняя полка" ? "верхнего уровня" : "нижнего уровня";
+      placeLead = (farPts > 10 ? "Цена относительно " : "Цена рядом с ")
+        + levelName.replace("уровня", "уровнем")
+        + ": " + distanceRu.replace(/^цена\s+/, "") + ".";
+    } else {
+      placeLead = "Цена у " + where + (distanceRu === "цена внутри полосы" ? ", внутри полосы" : "") + ".";
+    }
+    let lead = placeLead + " " + (n === 0 ? "Не нашлось" : "Нашлось " + n) + " " + caseWord
+      + " с той же частью сессии и тем же расстоянием до уровня";
+    if (matched) lead += ". Совпало: " + matched;
+    lead += ".";
+    if (mem.even && n > 0) {
+      lead += " Исходы после этих случаев разошлись почти поровну, поэтому память не выделяет одно направление.";
+    }
+    html += "<p class='signal-analytics-lead'>" + esc(lead) + "</p>";
+    if (mem.verdictRu && !(mem.even && n > 0)) {
+      html += "<p class='signal-analytics-lead signal-memory-verdict'>" + esc(String(mem.verdictRu)) + "</p>";
+    }
+    html += "<ul class='signal-brief-list'>";
+    html += "<li>" + esc(mem.note || "Счёт прошлых случаев. Это не прогноз и не сигнал робота.") + "</li>";
+    if (mem.weak && n > 0) {
+      html += "<li>Случаев мало — смотрите каждый отдельно и не считайте долю.</li>";
+    }
+    const outcomes = mem.outcomes && typeof mem.outcomes === "object" ? mem.outcomes : {};
+    const keys = Object.keys(outcomes);
+    if (n > 0 && keys.length) {
+      let bits = [];
+      keys.forEach(function (k) {
+        bits.push(k + " — " + outcomes[k]);
+      });
+      html += "<li>Через " + (mem.horizonBars || 8) + " свечей: " + esc(bits.join("; ")) + ".</li>";
+    }
+    if (mem.contextRu) {
+      html += "<li>" + esc(String(mem.contextRu)) + "</li>";
+    }
+    html += "</ul>";
+    html += memoryCasesHtml(mem, esc);
+    html += "</section>";
+    return html;
+  }
+
+  function memoryCasesHtml(mem, esc) {
+    let html = "";
+    const cases = Array.isArray(mem.cases) ? mem.cases : [];
+    if (cases.length) {
+      html += "<div class='signal-memory-cases'>";
+      cases.forEach(function (c) {
+        if (!c || !c.barTime) return;
+        const when = formatChartTimeMsk(toChartTime(c.barTime)) || String(c.barTime).slice(0, 16).replace("T", " ");
+        const px = c.close != null ? fmtPx(Number(c.close)) : "—";
+        const move = (typeof c.movePts === "number")
+          ? ((c.movePts > 0 ? "+" : "") + c.movePts + "п")
+          : "";
+        const instLabel = String(c.instrument || "").toUpperCase().replace(/^BRM([FGHJKMNQUVXZ]\d)$/, "BM$1");
+        const label = when + " · " + instLabel + " · " + px
+          + " · " + (c.outcomeRu || "")
+          + (move ? (" · " + move) : "");
+        html += "<button type='button' class='signal-memory-case' data-memory-at='"
+          + esc(String(c.barTime)) + "' data-memory-inst='" + esc(String(c.instrument || "")) + "'>"
+          + esc(label) + "</button>";
+      });
+      html += "</div>";
+      html += "<p class='signal-brief-note' id='signal-memory-seek-note'>Случай открывает свечу, если она есть на текущем графике.</p>";
+    }
+    return html;
+  }
+
+  function buildDayReviewSection(data, esc) {
+    let html = "<section class='signal-analytics-sec signal-day-review' data-sec='day-review'>"
+      + "<p class='signal-brief-kicker signal-brief-kicker--gold'>Разбор прошлого торгового дня</p>";
+    if (!marketMemoryMatches(data)) {
+      return html + "<p class='signal-analytics-lead'>Собираем чтение прошлого дня…</p></section>";
+    }
+    if (marketMemory.error) {
+      return html + "<p class='signal-analytics-lead'>Разбор прошлого дня сейчас не собрался.</p></section>";
+    }
+    const review = marketMemory.dayReview;
+    if (!review || review.shown === false) {
+      return "";
+    }
+    html += "<p class='signal-analytics-lead'>" + esc(review.lead || "За прошлый торговый день нет записанного чтения у полки.") + "</p>";
+    const episodes = Array.isArray(review.episodes) ? review.episodes : [];
+    if (episodes.length) {
+      html += "<div class='signal-memory-cases'>";
+      episodes.forEach(function (ep) {
+        if (!ep) return;
+        const label = (ep.time || "") + " · " + (ep.instrument || "")
+          + ". " + (ep.reading || "") + " " + (ep.result || "");
+        html += "<button type='button' class='signal-memory-case signal-day-review-case' data-memory-at='"
+          + esc(String(ep.barTime || "")) + "' data-memory-inst='" + esc(String(ep.instrument || "")) + "'>"
+          + esc(label.trim()) + "</button>";
+      });
+      html += "</div>";
+    }
+    if (review.note) {
+      html += "<p class='signal-brief-note'>" + esc(String(review.note)) + "</p>";
+    }
+    html += "</section>";
+    return html;
+  }
+
+  function bindMarketMemoryClicks() {
+    if (marketMemoryBound) return;
+    const root = $("signal-desk-brief");
+    if (!root) return;
+    marketMemoryBound = true;
+    root.addEventListener("click", function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-memory-at]") : null;
+      if (!btn) return;
+      const iso = btn.getAttribute("data-memory-at");
+      const inst = String(btn.getAttribute("data-memory-inst") || "").toUpperCase();
+      const cur = String((lastDeskSnapshot && lastDeskSnapshot.instrument) || "").toUpperCase();
+      const sec = toChartTime(iso);
+      const times = barTimesSorted();
+      const note = $("signal-memory-seek-note");
+      let onChart = false;
+      if (sec != null && times.length && (!inst || !cur || inst === cur)) {
+        const near = nearestBarTime(sec);
+        onChart = Math.abs(near - sec) <= (deskScope() === "positional" ? 1800 : 180);
+      }
+      if (!onChart) {
+        if (note) note.textContent = "Эта свеча не на открытом графике: другой день или контракт.";
+        return;
+      }
+      seekChartToBarIso(iso, {
+        kind: "FACT",
+        title: "Прошлый случай",
+        mark: "·",
+        text: btn.textContent || iso,
+        color: "#c4a35a"
+      });
+      if (note) note.textContent = "График отмечен на свече прошлого случая.";
+    });
+  }
+
+  function repaintBriefFromMemory() {
+    const briefBody = $("signal-desk-brief-body");
+    if (!briefBody || !lastDeskSnapshot) return;
+    briefBody.innerHTML = buildOperatorBrief(lastDeskSnapshot);
+    briefBody.classList.toggle("is-collapsed-dense", briefDensity() === "brief");
+  }
+
+  function memoryStoreKey() {
+    return "trinity.marketMemory." + deskScope() + "." + viewPlaybookId();
+  }
+
+  function restoreStoredMemory(data) {
+    if (marketMemory || !data) return false;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(memoryStoreKey()) || "null");
+      if (!saved || !saved.payload || saved.stamp !== marketMemoryStamp(data)) return false;
+      marketMemory = saved.payload;
+      marketMemoryAt = Number(saved.at) || 0;
+      marketMemoryKey = saved.stamp;
+      return marketMemoryMatches(data);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function storeMemory(stamp) {
+    try {
+      if (!marketMemory || marketMemory.error) return;
+      sessionStorage.setItem(memoryStoreKey(), JSON.stringify({
+        stamp: stamp,
+        at: Date.now(),
+        payload: marketMemory
+      }));
+    } catch (_) {}
+  }
+
+  async function loadMarketMemory(data) {
+    if (!data) return;
+    bindMarketMemoryClicks();
+    if (restoreStoredMemory(data)) repaintBriefFromMemory();
+    const key = marketMemoryStamp(data);
+    const now = Date.now();
+    const sameInst = marketMemoryMatches(data);
+    if (marketMemoryInFlight) return;
+    if (sameInst && key === marketMemoryKey && marketMemory && now - marketMemoryAt < 30000) return;
+    if (sameInst && marketMemory && now - marketMemoryAt < 8000 && key !== marketMemoryKey) return;
+    marketMemoryInFlight = true;
+    const inst = data.instrument || wantedDeskInstrument() || "";
+    const q = [];
+    if (inst) q.push("instrument=" + encodeURIComponent(inst));
+    q.push("playbook=" + encodeURIComponent(viewPlaybookId()));
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, DESK_FETCH_MS) : null;
+      const res = await fetch("/api/trend/market-memory?" + q.join("&"), {
+        headers: { Accept: "application/json" },
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const payload = await res.json();
+      const prev = marketMemory ? JSON.stringify({
+        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu,
+        relaxed: marketMemory.relaxed, verdictRu: marketMemory.verdictRu, dayReview: marketMemory.dayReview
+      }) : "";
+      marketMemory = payload || { error: "Пустой ответ памяти рынка." };
+      marketMemoryAt = Date.now();
+      marketMemoryKey = key;
+      storeMemory(key);
+      const next = JSON.stringify({
+        n: marketMemory.n, shelf: marketMemory.shelf, cases: marketMemory.cases, contextRu: marketMemory.contextRu,
+        relaxed: marketMemory.relaxed, verdictRu: marketMemory.verdictRu, dayReview: marketMemory.dayReview
+      });
+      if (prev !== next) repaintBriefFromMemory();
+    } catch (err) {
+      marketMemory = {
+        shown: true,
+        instrument: inst,
+        playbookId: viewPlaybookId(),
+        error: "Прошлые случаи сейчас не посчитались."
+      };
+      marketMemoryAt = Date.now();
+      marketMemoryKey = key;
+      repaintBriefFromMemory();
+    } finally {
+      marketMemoryInFlight = false;
+    }
+  }
+
+  function buildOperatorBrief(data) {
+    // Analytics first (что / почему / ждать / FA). Robot lives in Decision Frame parallel.
+    if (deskScope() === "positional" || (data && data.deskScope === "positional")) {
+      return buildPositionalBrief(data);
+    }
+    return buildMarketClarityBrief(data);
   }
   function paintImpulseBanner(impulse) {
     const el = $("signal-impulse-banner");
@@ -2862,7 +5395,7 @@
     el.hidden = false;
     el.classList.toggle("is-spike", impulse.direction === "SPIKE" || impulse.pattern === "ROCKET");
     el.innerHTML = "<strong>" + escHtml(impulse.headline) + "</strong>"
-      + escHtml(impulse.body || "")
+      + escHtml(consistentImpulseText(impulse, impulse.body || ""))
       + (impulse.wait ? ("<em>" + escHtml(impulse.wait) + "</em>") : "");
   }
   function refreshImpulseUi(candles) {
@@ -2915,8 +5448,8 @@
     let html = "";
     if (!cands.length) {
       html += "<p class='signal-brief-kicker signal-brief-kicker--gold'>Выбор инструмента</p>";
-      html += "<p class='signal-brief-note'>Ротация по семьям ещё не в кэше — обновите desk "
-        + "или подождите следующий тик (BR · RI · NG · SI · GD · MX).</p>";
+      html += "<p class='signal-brief-note'>Сравнение семей BR, RI, NG, SI, GD и MX ещё считается. "
+        + "Результат появится при следующем обновлении.</p>";
       return html;
     }
     const reasons = cands.map(function (c) { return humanizeDeskReason(c.reason || ""); });
@@ -2959,6 +5492,7 @@
     const s = String(src || "").trim();
     if (!s) return "";
     return s
+      .replace(/disk-archive-h1/gi, "часовой архив")
       .replace(/disk-archive/gi, "архив")
       .replace(/broker-h1/gi, "брокерский H1")
       .replace(/iss-h1/gi, "ISS H1")
@@ -2975,11 +5509,93 @@
     if (u === "ZONE_READY") return "зона готова — ждём подход цены";
     if (u === "IN_POSITION" || u === "IN_TRADE") return "в позиции";
     if (u === "ABORT") return "сброс сетапа";
+    if (u === "WORKING_ORDERS") return "заявки выставлены";
+    if (u === "ARMED_RETEST") return "ждём возврата к полке";
+    if (u === "ARMED_GAP_FILL") return "ждём закрытия гэпа";
+    if (u === "MANAGE") return "ведём позицию";
+    if (u === "FLAT") return "без позиции";
     return st || "";
   }
+  function translateStaleShelfReason(text) {
+    let s = String(text || "");
+    const side = (v) => (/buy/i.test(v) ? "покупку" : "продажу");
+    const mode = (v) => (/retest/i.test(v) ? "ретеста" : "отскока");
+    const shelf = (v) => (/top/i.test(v) ? "Верхняя" : "Нижняя");
+    const shelfGen = (v) => (/top/i.test(v) ? "верхней" : "нижней");
+    s = s.replace(/cancel stale §8 (BUY|SELL) RETEST\s*[—-]\s*close back inside (TOP|BOT)(?: \([^)]*\))?\.?/gi,
+      (m, sd, sh) => "Прежняя заявка на " + side(sd) + " от ретеста отменена: цена закрылась обратно внутри " + shelfGen(sh) + " полки.");
+    s = s.replace(/day (TOP|BOT) shelf cleared(?: after break)?\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)\.?/gi,
+      (m, sh, sd, md) => shelf(sh) + " полка дня снята — прежняя заявка на " + side(sd) + " от " + mode(md) + " отменена.");
+    s = s.replace(/day (TOP|BOT) re-locked elsewhere\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      (m, sh, sd, md) => shelf(sh) + " полка дня перенесена на другой уровень — прежняя заявка на " + side(sd) + " от " + mode(md) + " отменена.");
+    s = s.replace(/day (HI|LO) superseded locked (TOP|BOT)\s*[—-]\s*cancel stale (BUY|SELL) (BOUNCE|RETEST)(?: \([^)]*\))?\.?/gi,
+      (m, ext, sh, sd, md) => (ext.toUpperCase() === "HI" ? "Максимум дня" : "Минимум дня")
+        + " ушёл дальше " + shelfGen(sh) + " полки — прежняя заявка на " + side(sd) + " от " + mode(md) + " отменена.");
+    return s;
+  }
   function humanizeDeskReason(raw) {
-    const s = deMark(raw || "");
+    let s = deMark(raw || "");
     if (!s) return "";
+    s = s.replace(/exclusive hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/positional hunt(?: soft)?\s*\[[^\]]+\]:\s*/ig, "");
+    s = s.replace(/soft lesson:\s*похожий LOSS в истории\s*\([^)]*\)\s*—\s*/ig,
+      "В истории есть похожий убыточный случай — ");
+    s = s.replace(/Day BOT shelf cleared\s*[—-]\s*cancel stale BUY BOUNCE\.?/gi,
+      "Нижняя полка дня снята — прежняя заявка на покупку от отбоя отменена.");
+    s = s.replace(/(?:§\d+\s*)?zero point\s+([\d.,]+)\s+not broken by current trend\s*[—-]\s*no trade\.?/gi,
+      "нулевая точка тренда $1 ещё не пробита — нового входа нет");
+    s = s.replace(/§\d+\s*TOP\+BOT monitor\s*[—-]\s*nearest\s+(TREND_HI|TREND_LO|TOP|BOT)\s+([\d.,]+)\s*[–-]\s*([\d.,]+)\s*[—-]\s*waiting:?\s*/gi,
+      function (m, side, lo, hi) {
+        return "Следим за " + (/HI|TOP/i.test(side) ? "верхней" : "нижней") + " полкой " + lo + "–" + hi + ": ";
+      });
+    s = s.replace(/TOP bounce:\s*waiting closed rejection candle in zone/gi,
+      "у верхней полки ждём закрытую свечу отбоя");
+    s = s.replace(/BOT bounce:\s*waiting closed rejection candle in zone/gi,
+      "у нижней полки ждём закрытую свечу отбоя");
+    s = s.replace(/price below TOP\s*[—-]\s*waiting return to shelf/gi,
+      "цена ниже верхней полки, ждём возвращения к полке");
+    s = s.replace(/price above BOT\s*[—-]\s*waiting return to shelf/gi,
+      "цена выше нижней полки, ждём возвращения к полке");
+    s = s.replace(/§\d+\s*RANGE:\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, b, sl, n) {
+        return "диапазон: покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = s.replace(/TOP shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине верхней полки, подтверждения отбоя пока нет");
+    s = s.replace(/BOT shelf\s*[—-]\s*mid-zone,\s*no bounce confirm yet/gi,
+      "цена в середине нижней полки, подтверждения отбоя пока нет");
+    s = s.replace(/§\d+\s*TREND_(UP|DOWN):\s*BUY\s*(\d+)\s*\/\s*SELL\s*(\d+)\s*of\s*(\d+)/gi,
+      function (m, dir, b, sl, n) {
+        return "тренд " + (/up/i.test(dir) ? "вверх" : "вниз") + ": покупок " + b + ", продаж " + sl + " из " + n;
+      });
+    s = translateStaleShelfReason(s);
+    s = s.replace(/Полка\s+POS_SHORT\b/gi, "Полка для шорта");
+    s = s.replace(/Полка\s+POS_LONG\b/gi, "Полка для лонга");
+    s = s.replace(/\bPOS_SHORT\b/g, "полка для шорта");
+    s = s.replace(/\bPOS_LONG\b/g, "полка для лонга");
+    s = s.replace(/\/стакана\/футпринта/g, "/стакана/профиля ленты");
+    s = s.replace(/объём футпринта/gi, "объём профиля ленты");
+    s = s.replace(/в футпринте/gi, "в профиле ленты");
+    s = s.replace(/Полка BOT\b/g, "Нижняя полка");
+    s = s.replace(/Полка TOP\b/g, "Верхняя полка");
+    s = s.replace(/\(LIQUIDITY\)/g, "(ликвидность)");
+    s = s.replace(/Пауза после стопа \(cooldown\)/g, "Пауза после стопа");
+    s = s.replace(/и bid схлопнется/gi, "и спрос в стакане схлопнется");
+    s = s.replace(/\bfront-month\b/gi, "ближайший контракт");
+    s = s.replace(/без Exclusive M5 \/ CL/g, "без диапазонной стратегии и контекста CL");
+    s = s.replace(/^\s*:\s*/, "");
+    s = s.replace(/§1:\s*playbook #1 is BR futures only \(got ([^)]+)\)/gi,
+      "диапазонная стратегия рассчитана на фьючерс BR, а здесь передан контракт $1");
+    s = s.replace(/§1:\s*playbook BRM is mini futures only \(got ([^)]+)\)/gi,
+      "стратегия BRM рассчитана на мини-контракт, а здесь передан контракт $1");
+    s = s.replace(/ракета в ленте — не шортить в импульс вверх/gi, "ракета в ленте — не продавать в импульс вверх");
+    s = s.replace(/плейбук рассчитан только на фьючерс на нефть BR/gi,
+      "эта запись осталась от диапазонного расчёта, который принимает только полный фьючерс BR");
+    s = s.replace(/нужен ясный часовой тренд \(серия повышающихся или понижающихся экстремумов\)/gi,
+      "лесенка экстремумов на окне позиционного входа пока не подтверждена");
+    s = s.replace(/На часе нет явного тренда[^.]*\.[^.]*\./gi,
+      "Лесенка экстремумов на окне позиционного входа пока не подтверждена.");
+    s = s.replace(/\bSL и TP\b/g, "Стоп и цель");
     const u = s.toUpperCase();
     // Exclusive M5 session edge (English from TrendSessionEdge) — never show raw to operator.
     if (u.indexOf("SESSION EDGE") >= 0) {
@@ -3094,8 +5710,7 @@
         + (d ? (" до " + d[1]) : "") + " — не мстим рынку сразу тем же инструментом.";
     }
     if (u.indexOf("INSUFFICIENT H1") >= 0 || u.indexOf("NEED MORE BARS") >= 0) {
-      return "На выбранном инструменте мало часовых свечей для структуры — "
-        + "это про график в селекте, не про ротацию семей выше.";
+      return "Структура позиционного входа по выбранному инструменту пока не собрана.";
     }
     if (u.indexOf("STRUCTURE") >= 0 && u.indexOf("MIN") >= 0) {
       return "Тренд на часе слабоват (лесенка хаёв/лоёв нечёткая) — в ротацию эту семью не берём.";
@@ -3121,7 +5736,7 @@
       return "проходит — кандидат на вход";
     }
     if (u.indexOf("HH/HL") >= 0 || u.indexOf("LH/LL") >= 0 || u.indexOf("NEED CLEAR H1") >= 0) {
-      return "На часе нет явного тренда: ни восходящей лесенки (хаи и лои выше), ни нисходящей. Флэт или пила — в лонг/шорт не лезем.";
+      return "Плашка ветра показывает направление текущего часа, четырёх часов и дня. Для позиционного входа отдельно проверяется лесенка экстремумов на его окне, и она пока не подтверждена, поэтому вход по этому инструменту не берём.";
     }
     if (u.indexOf("VOLUME RANGE") >= 0 || (u.indexOf("POSITIONAL") >= 0 && u.indexOf("NEED") >= 0)) {
       return "Нужен явный тренд на часе и минимум три полки объёма. Пока этого нет — сетапа нет.";
@@ -3134,20 +5749,20 @@
       const nearBot = nearestRole === "TREND_LO" || nearestRole === "BOT";
       if (nearTop) {
         if (u.indexOf("MID-ZONE") >= 0 || u.indexOf("NO BOUNCE") >= 0) {
-          return "Мониторим обе полки дня (TOP и BOT). Сейчас цена у верхней — ждём закрытый отбой, не вход с касания.";
+          return "Цена у верхнего уровня. Ждём закрытый отбой, вход с одного касания не берём.";
         }
         if (u.indexOf("PRICE BELOW TOP") >= 0 || u.indexOf("WAITING RETURN") >= 0) {
-          return "Мониторим обе полки. Ближе верхняя: цена под TOP — продажа только если вернётся и отобьётся закрытой свечой.";
+          return "Цена под верхним уровнем. Продажа только если цена вернётся к нему и отобьётся закрытой свечой.";
         }
-        return "Мониторим обе полки дня (TOP и BOT). Ближе к цене сейчас верхняя.";
+        return "Ближе к цене сейчас верхний уровень дня.";
       }
       if (nearBot) {
         if (u.indexOf("PRICE ABOVE BOT") >= 0 || u.indexOf("WAITING RETURN") >= 0) {
-          return "Мониторим обе полки. Ближе нижняя: цена над BOT — покупка только если вернётся и отобьётся закрытой свечой.";
+          return "Цена над нижним уровнем. Покупка только если цена вернётся к нему и отобьётся закрытой свечой.";
         }
-        return "Мониторим обе полки дня (TOP и BOT). Ближе к цене сейчас нижняя.";
+        return "Ближе к цене сейчас нижний уровень дня.";
       }
-      return "Мониторим обе полки дня — верхнюю и нижнюю; вход только от ближайшей с подтверждением.";
+      return "Цена между уровнями дня. Вход только от ближайшего уровня с подтверждением.";
     }
     if (exclusiveDesk && u.indexOf("HTF UP") >= 0 && (u.indexOf("ШОРТ") >= 0 || u.indexOf("ВЫНОСА ИЗ ЗОНЫ") >= 0)) {
       return "Час смотрит вверх — продавать от верха можно только после сильного отбоя: свеча закрылась обратно ниже зоны.";
@@ -3169,10 +5784,10 @@
       return "Цена у зоны — ждём закрытую свечу-отбой (rejection), чтобы подтвердить bounce.";
     }
     if (exclusiveDesk && (u.indexOf("WAITING RETURN TO SHELF") >= 0 || u.indexOf("PRICE ABOVE BOT") >= 0)) {
-      return "Цена ещё не в зоне BOT — ждём возврат к полке для входа.";
+      return "Цена ещё не в нижней полке — ждём возврат к полке для входа.";
     }
     if (exclusiveDesk && u.indexOf("PRICE BELOW TOP") >= 0) {
-      return "Цена ещё не в зоне TOP — ждём возврат к полке для входа.";
+      return "Цена ещё не в верхней полке — ждём возврат к полке для входа.";
     }
     if (u.indexOf("MAX SETUPS") >= 0 || u.indexOf("MAX FILLS") >= 0) {
       return "Дневной лимит сделок исчерпан — новых входов сегодня не будет.";
@@ -3220,15 +5835,13 @@
         .replace(/\bin play\b/gi, "")
         .replace(/\bfocus\b/gi, "смотрим")
         .replace(/\s*\|\s*/g, ". ")
-        .replace(/\s+/g, " ")
-        .slice(0, 220);
+        .replace(/\s+/g, " ");
     }
     return s
       .replace(/\bACCUM\b/gi, "накопление")
       .replace(/\bNO_TRADE\b/gi, "без входа")
       .replace(/\bZONE_READY\b/gi, "зона готова")
-      .replace(/\s*\|\s*/g, ". ")
-      .slice(0, 220);
+      .replace(/\s*\|\s*/g, ". ");
   }
   function complianceRows(data) {
     const cc = data && data.checklistCompliance;
@@ -3252,7 +5865,9 @@
       core = Number(cc.implemented) || core;
     }
     const lines = [];
-    lines.push("Правила: вход только от полок дня. Против часа — только после сильного отбоя.");
+    lines.push(deskScope() === "positional"
+      ? "Правила: вход от промежуточной полки объёма по стороне часового тренда."
+      : "Правила: вход только от полок дня. Против часа — только после сильного отбоя.");
     const fills = data.setupsToday != null ? data.setupsToday : (data.situation && data.situation.setupsToday);
     if (fills != null) {
       const max = (data.situation && data.situation.maxSetupsPerDay) || 0;
@@ -3270,10 +5885,12 @@
       return "<span class='signal-compliance-line'>" + escHtml(line) + "</span>";
     }).join("");
   }
+  let priceLineLabels = [];
   function clearLines() {
     if (!candleSeries) return;
     priceLines.forEach(function (l) { try { candleSeries.removePriceLine(l); } catch (_) {} });
     priceLines = [];
+    priceLineLabels = [];
   }
   function addLine(price, color, title, opts) {
     if (!candleSeries || !(price > 0)) return;
@@ -3283,10 +5900,54 @@
       color: color,
       lineWidth: o.lineWidth != null ? o.lineWidth : 1,
       lineStyle: o.lineStyle != null ? o.lineStyle : 2,
-      axisLabelVisible: o.axisLabelVisible !== false,
-      title: title
+      // Titles are drawn inside the chart. On the price axis they covered neighbouring prices.
+      axisLabelVisible: false,
+      title: ""
     });
     priceLines.push(line);
+    if (title) priceLineLabels.push({ price: price, color: color, title: title });
+  }
+  function layoutPriceLineLabels() {
+    const chartEl = $("signal-chart");
+    if (!chartEl || !candleSeries) return;
+    let layer = $("signal-line-labels");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.id = "signal-line-labels";
+      layer.className = "signal-line-labels";
+      chartEl.appendChild(layer);
+    }
+    const plotW = chart && chart.timeScale ? (chart.timeScale().width() || chartEl.clientWidth) : chartEl.clientWidth;
+    const chartH = chartEl.clientHeight || 0;
+    const placed = [];
+    const items = priceLineLabels
+      .map(function (item) {
+        return { item: item, y: candleSeries.priceToCoordinate(item.price) };
+      })
+      .filter(function (row) { return row.y != null && row.y >= 0 && row.y <= chartH; })
+      .sort(function (a, b) { return a.y - b.y; });
+    layer.innerHTML = "";
+    items.forEach(function (row) {
+      const el = document.createElement("span");
+      el.className = "signal-line-label";
+      el.textContent = row.item.title + " " + Number(row.item.price).toFixed(2);
+      el.style.color = row.item.color;
+      el.style.borderColor = row.item.color;
+      layer.appendChild(el);
+      const h = el.offsetHeight || 16;
+      let top = row.y - h - 2;
+      if (top < 0) top = row.y + 2;
+      for (let i = 0; i < placed.length; i++) {
+        const prev = placed[i];
+        if (top < prev.bottom + 2 && top + h > prev.top - 2) {
+          top = prev.bottom + 2;
+        }
+      }
+      if (top + h > chartH) top = Math.max(0, chartH - h);
+      placed.push({ top: top, bottom: top + h });
+      el.style.top = top + "px";
+      el.style.right = Math.max(6, chartEl.clientWidth - plotW + 8) + "px";
+    });
   }
   function finitePrice(v) {
     return typeof v === "number" && isFinite(v) && v > 0;
@@ -3386,10 +6047,11 @@
   }
   function zoneBandTitle(role, z) {
     if (!z) return role;
-    if (isSoftZone(z)) return role + "·ждём объём";
+    const side = role === "TOP" ? "верхняя полка" : (role === "BOT" ? "нижняя полка" : role);
+    if (isSoftZone(z)) return side + " · кандидат";
     const src = String(z.source || "");
-    if (/\+DAY|\bDAY\b|PRIOR/i.test(src)) return role + "·день";
-    return role;
+    if (/\+DAY|\bDAY\b|PRIOR/i.test(src)) return side + " · день";
+    return side;
   }
   function ensureZoneOverlay() {
     const el = $("signal-chart");
@@ -3417,7 +6079,11 @@
         const hi = Number(l.rangeHigh);
         if (!finitePrice(lo) || !finitePrice(hi)) return;
         if (pricesNearlyEqual(lo, hi, hi)) return;
-        const tag = l.role === "ENTRY_ZONE" ? "HVN вход" : (l.role || "HVN");
+        const roleName = String(l.role || "");
+        const hvnNum = roleName.match(/^HVN_(\d+)$/);
+        const tag = roleName === "ENTRY_ZONE" ? "полка входа"
+          : (hvnNum ? ("полка " + hvnNum[1]) : (roleName === "POS_SHORT" ? "полка для шорта"
+            : (roleName === "POS_LONG" ? "полка для лонга" : (roleName || "полка объёма"))));
         items.push({
           z: { low: Math.min(lo, hi), high: Math.max(lo, hi) },
           role: "hvn-" + i,
@@ -3497,8 +6163,10 @@
       band.style.height = height + "px";
       const labelEl = band.querySelector(".signal-zone-label");
       if (labelEl) {
-        labelEl.textContent = item.title + " "
-          + Number(item.z.low).toFixed(2) + "–" + Number(item.z.high).toFixed(2);
+        labelEl.textContent = item.title;
+        labelEl.title = item.title + " "
+          + Number(item.z.low).toFixed(2) + "–" + Number(item.z.high).toFixed(2)
+          + absorbShelfSuffix(item.z);
         labelEl.hidden = height < 10;
       }
     });
@@ -3509,6 +6177,19 @@
     if (factFocusState && factFocusState.source === "shelf") {
       flashZoneBandsForFocus();
     }
+  }
+  function absorbShelfSuffix(z) {
+    const curtain = curtainBag(lastDeskSnapshot);
+    if (!curtain || !curtain.absorption || !finitePrice(curtain.absorptionPrice) || !z) return "";
+    const px = Number(curtain.absorptionPrice);
+    const lo = Math.min(Number(z.low), Number(z.high));
+    const hi = Math.max(Number(z.low), Number(z.high));
+    if (!(px >= lo - 0.05 && px <= hi + 0.05)) return "";
+    const nums = curtainAbsorbNums(lastDeskSnapshot);
+    let s = " · погл.";
+    if (isFinite(nums.delta)) s += " Δ" + (nums.delta >= 0 ? "+" : "") + Math.round(nums.delta);
+    if (isFinite(nums.lots)) s += " · " + Math.round(nums.lots) + "л";
+    return s;
   }
   function ensureProfileOverlay() {
     const el = $("signal-chart");
@@ -3855,7 +6536,7 @@
           position: "aboveBar",
           color: "#c4a35a",
           shape: "arrowDown",
-          text: "Bear Div"
+          text: "расх."
         });
       }
     }
@@ -3868,7 +6549,7 @@
           position: "belowBar",
           color: "#16a34a",
           shape: "arrowUp",
-          text: "Bull Div"
+          text: "расх."
         });
       }
     }
@@ -4000,14 +6681,15 @@
                       bindChartSlavePanes();
                       return;
                     }
+                    const tc = deskChartTheme();
                     macdChart = LightweightCharts.createChart(el, {
                       width: el.clientWidth || ($("signal-chart") && $("signal-chart").clientWidth) || 600,
                       height: 120,
-                      layout: { backgroundColor: "#ffffff", textColor: "#1a2228" },
-                      grid: { vertLines: { color: "#eef1f3" }, horzLines: { color: "#eef1f3" } },
-                      rightPriceScale: { borderColor: "#d5dde2" },
+                      layout: { backgroundColor: tc.background, textColor: tc.text },
+                      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+                      rightPriceScale: { borderColor: tc.border },
                       timeScale: {
-                        borderColor: "#d5dde2",
+                        borderColor: tc.border,
                         visible: false,
                         rightOffset: currentRightOffset(),
                         barSpacing: 8,
@@ -4025,10 +6707,10 @@
                       priceScaleId: "right"
                     });
                     macdLineSeries = macdChart.addLineSeries({
-                      color: "#2563eb", lineWidth: 1, title: "MACD"
+                      color: "#2563eb", lineWidth: 1, title: "MACD", lastValueVisible: false
                     });
                     macdSignalSeries = macdChart.addLineSeries({
-                      color: "#c4a35a", lineWidth: 1, title: "Signal"
+                      color: "#c4a35a", lineWidth: 1, title: "сигнал", lastValueVisible: false
                     });
                     if (chart && !macdSynced) {
                       macdSynced = true;
@@ -4063,6 +6745,205 @@
                       applyCombinedMarkers();
                     }
                   }
+  let chartExpanded = false;
+  let lastLadderCols = [];
+
+  function fpLadderTime(sec) {
+    const d = new Date(Number(sec) * 1000);
+    if (!isFinite(d.getTime())) return "";
+    try {
+      return d.toLocaleString("ru-RU", {
+        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+        timeZone: "Europe/Moscow"
+      });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function paintFootprintLadder(cols) {
+    lastLadderCols = cols || [];
+    const box = $("signal-fp-ladder");
+    const stage = document.querySelector(".signal-chart-stage");
+    if (!box) return;
+    const show = chartExpanded && lastLadderCols.length > 0;
+    box.hidden = !show;
+    if (stage) stage.classList.toggle("has-fp-ladder", show);
+    if (!show) {
+      box.innerHTML = "";
+      return;
+    }
+    const html = ["<div class=\"signal-fp-ladder-head\"><b>Кластеры</b><span>покупка × продажа</span></div>"];
+    html.push("<div class=\"signal-fp-ladder-cols\">");
+    lastLadderCols.forEach(function (col) {
+      html.push("<div class=\"signal-fp-ladder-col\">");
+      html.push("<div class=\"signal-fp-ladder-time\">" + escHtml(fpLadderTime(col.time)) + "</div>");
+      html.push("<div class=\"signal-fp-ladder-row is-head\"><span>цена</span><span>покупка × продажа</span><span>Δ</span></div>");
+      if (!col.rows.length) {
+        html.push("<div class=\"signal-fp-ladder-empty\">нет уровней</div>");
+      }
+      col.rows.forEach(function (r) {
+        const delta = r.buy - r.sell;
+        let cls = "signal-fp-ladder-row";
+        let tag = "";
+        if (r.absorb) { cls += " is-absorb"; tag = "погл."; }
+        else if (r.iceberg) { cls += " is-iceberg"; tag = "айсб."; }
+        if (r.focus) cls += " is-focus";
+        if (delta > 0) cls += " is-buy";
+        else if (delta < 0) cls += " is-sell";
+        html.push("<div class=\"" + cls + "\" title=\"" + escAttr(r.price.toFixed(2)
+          + " · покупка " + r.buy + " × продажа " + r.sell + (tag ? " · " + tag : "")) + "\">"
+          + "<span class=\"px\">" + r.price.toFixed(2) + (tag ? "<i>" + tag + "</i>" : "") + "</span>"
+          + "<span class=\"pair\"><b>" + r.buy + "</b><i>×</i><em>" + r.sell + "</em></span>"
+          + "<span class=\"d\">" + (delta > 0 ? "+" : "") + delta + "</span>"
+          + "</div>");
+      });
+      html.push("</div>");
+    });
+    html.push("</div>");
+    box.innerHTML = html.join("");
+  }
+
+  let clusterScaleBefore = null;
+  function rememberScaleBeforeClusters() {
+    if (!chart || clusterScaleBefore) return;
+    try {
+      const ts = chart.timeScale();
+      clusterScaleBefore = {
+        spacing: ts.options().barSpacing,
+        rightOffset: ts.options().rightOffset,
+        range: ts.getVisibleLogicalRange()
+      };
+    } catch (_) {
+      clusterScaleBefore = null;
+    }
+  }
+  function restoreScaleAfterClusters() {
+    const saved = clusterScaleBefore;
+    clusterScaleBefore = null;
+    if (!chart || !saved) return;
+    try {
+      const ts = chart.timeScale();
+      const opts = {};
+      if (saved.spacing > 0) opts.barSpacing = saved.spacing;
+      if (saved.rightOffset != null) opts.rightOffset = saved.rightOffset;
+      ts.applyOptions(opts);
+      if (saved.range) ts.setVisibleLogicalRange(saved.range);
+    } catch (_) {}
+  }
+
+  function setChartExpanded(on) {
+    const wrap = document.querySelector(".signal-chart-wrap");
+    const btn = $("signal-chart-expand");
+    const wasExpanded = chartExpanded;
+    if (on && !wasExpanded && chartFlow && typeof chartFlow.getShowClusters === "function"
+        && chartFlow.getShowClusters()) {
+      rememberScaleBeforeClusters();
+    }
+    chartExpanded = !!on;
+    if (wrap) wrap.classList.toggle("is-chart-expanded", chartExpanded);
+    document.body.classList.toggle("signal-chart-is-expanded", chartExpanded);
+    if (btn) {
+      btn.setAttribute("aria-pressed", chartExpanded ? "true" : "false");
+      const label = chartExpanded ? "Вернуть обычный размер графика" : "Развернуть график на весь экран";
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    }
+    paintFootprintLadder(lastLadderCols);
+    requestAnimationFrame(function () {
+      resizeChartToHost();
+      layoutMarketOverlays();
+      if (chartExpanded && fpPinned.length && userPinned) {
+        scrollChartToBarSec(fpPinned[fpPinned.length - 1]);
+      } else if (chartExpanded && chartFlow && typeof chartFlow.getShowClusters === "function"
+          && chartFlow.getShowClusters()) {
+        try {
+          const sp = chart.timeScale().options().barSpacing || 0;
+          if (typeof chartFlow.zoomForClusters === "function") chartFlow.zoomForClusters();
+          else if (sp < 76) chart.timeScale().applyOptions({ barSpacing: 76 });
+        } catch (_) {}
+      }
+      requestAnimationFrame(function () {
+        resizeChartToHost();
+        layoutMarketOverlaysNow();
+        if (!chartExpanded && wasExpanded) restoreScaleAfterClusters();
+      });
+    });
+  }
+
+  function clustersShownOnChart() {
+    const mode = !!(chartFlow && typeof chartFlow.getShowClusters === "function" && chartFlow.getShowClusters());
+    return mode || fpPinned.length > 0 || fpRangeFrom != null || fpToolActive;
+  }
+
+  function syncClearClustersButton() {
+    const btn = $("signal-chart-clear-clusters");
+    if (!btn) return;
+    btn.hidden = !clustersShownOnChart();
+  }
+
+  function clearClustersFromChart() {
+    fpToolActive = false;
+    setToolPressed("tool-footprint", false);
+    syncChartCursor();
+    clearFpPins();
+    if (chartFlow && typeof chartFlow.getShowClusters === "function"
+        && chartFlow.getShowClusters() && typeof chartFlow.setShowClusters === "function") {
+      chartFlow.setShowClusters(false);
+      setToolPressed("tool-clusters", false);
+    }
+    clearFactFocusVisuals();
+    const board = $("signal-curtain-board");
+    if (board) {
+      board.querySelectorAll(".is-on").forEach(function (n) { n.classList.remove("is-on"); });
+    }
+    showCurtainProof("");
+    paintFootprintLadder([]);
+    syncClearClustersButton();
+  }
+
+  function bindChartExpand() {
+    const btn = $("signal-chart-expand");
+    if (btn && btn.dataset.bound !== "1") {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", function () {
+        setChartExpanded(!chartExpanded);
+      });
+    }
+    const clearBtn = $("signal-chart-clear-clusters");
+    if (clearBtn && clearBtn.dataset.bound !== "1") {
+      clearBtn.dataset.bound = "1";
+      clearBtn.addEventListener("click", function () {
+        clearClustersFromChart();
+      });
+    }
+    syncClearClustersButton();
+    bindCandleNoteDock();
+  }
+
+  function bindCandleNoteDock() {
+    const host = $("signal-chart");
+    const note = $("signal-candle-note");
+    if (!host || !note || host.dataset.noteDock === "1") return;
+    host.dataset.noteDock = "1";
+    const sync = function () {
+      const tip = host.querySelector(".trinity-candle-ohlc-tip");
+      const text = tip && !tip.hidden ? tip.innerHTML : "";
+      if (!text || !tip.querySelector(".trinity-ohlc-note")) {
+        note.hidden = true;
+        note.innerHTML = "";
+        return;
+      }
+      if (note.innerHTML !== text) note.innerHTML = text;
+      note.className = "signal-candle-note " + (tip.classList.contains("is-bull") ? "is-bull" : "")
+        + (tip.classList.contains("is-bear") ? " is-bear" : "");
+      note.hidden = false;
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
+    sync();
+  }
+
   function layoutFootprint() {
     const ov = ensureFootprintOverlay();
     if (!ov || !candleSeries || !chart) return;
@@ -4138,16 +7019,22 @@
     const keys = Object.keys(times).map(Number).sort(function (a, b) { return a - b; });
     if (!keys.length && !ov.children.length) {
       ov.hidden = true;
+      paintFootprintLadder([]);
+      syncClearClustersButton();
       return;
     }
     ov.hidden = false;
     const ts = chart.timeScale();
     let spacing = 8;
     try { spacing = ts.options().barSpacing || 8; } catch (_) {}
-    const colW = Math.max(28, Math.min(56, Math.round(spacing * 0.92)));
+    const singleCol = keys.length <= 1;
+    const colW = singleCol
+      ? Math.max(64, Math.min(92, Math.round(Math.max(spacing, 64) * 0.92)))
+      : Math.max(28, Math.min(spacing * 0.92, 72));
     const fpCount = Object.keys(footprintByTime).length;
     let emptyCols = 0;
     let painted = 0;
+    const ladderCols = [];
     keys.forEach(function (t) {
       const fb = lookupFootprint(t);
       const x = ts.timeToCoordinate(t);
@@ -4164,25 +7051,81 @@
         ov.appendChild(col);
         return;
       }
-      const levels = (fb.levels || []).slice(0, 18);
-      levels.forEach(function (lv) {
-        if (!finitePrice(lv.price)) return;
-        const y = candleSeries.priceToCoordinate(lv.price);
-        if (y == null) return;
+      const curtain = curtainBag(lastDeskSnapshot);
+      const absorbPx = curtain && curtain.absorption && finitePrice(curtain.absorptionPrice)
+        ? Number(curtain.absorptionPrice) : null;
+      const icePx = curtain && curtain.icebergSuspect && finitePrice(curtain.wallPrice)
+        ? Number(curtain.wallPrice) : null;
+      const markTol = 0.015;
+      const levels = (fb.levels || []).filter(function (lv) { return lv && finitePrice(lv.price); });
+      const ladderRows = levels.map(function (lv) {
+        const px = Number(lv.price);
+        return {
+          price: px,
+          buy: Math.round(Number(lv.buy) || 0),
+          sell: Math.round(Number(lv.sell) || 0),
+          absorb: absorbPx != null && Math.abs(px - absorbPx) <= markTol,
+          iceberg: icePx != null && Math.abs(px - icePx) <= markTol,
+          focus: curtainFocusPx != null && Math.abs(px - curtainFocusPx) <= markTol
+        };
+      }).sort(function (a, b) { return b.price - a.price; });
+      if (times[t] !== "hover" || fpPinned.length === 0) {
+        ladderCols.push({ time: t, rows: ladderRows });
+      }
+      const ROW_H = 16;
+      const placed = levels.map(function (lv) {
+        return { lv: lv, y: candleSeries.priceToCoordinate(lv.price) };
+      }).filter(function (r) { return r.y != null && isFinite(r.y); })
+        .sort(function (a, b) { return a.y - b.y; });
+      const groups = [];
+      placed.forEach(function (r) {
+        const last = groups[groups.length - 1];
+        if (last && r.y - last.anchorY < ROW_H) {
+          last.items.push(r);
+        } else {
+          groups.push({ anchorY: r.y, items: [r] });
+        }
+      });
+      groups.forEach(function (g) {
+        let buy = 0;
+        let sell = 0;
+        let ySum = 0;
+        let mark = "";
+        const prices = [];
+        g.items.forEach(function (r) {
+          const px = Number(r.lv.price);
+          buy += Number(r.lv.buy) || 0;
+          sell += Number(r.lv.sell) || 0;
+          ySum += r.y;
+          prices.push(px.toFixed(2));
+          if (absorbPx != null && Math.abs(px - absorbPx) <= markTol) mark = " is-absorb";
+          else if (!mark && icePx != null && Math.abs(px - icePx) <= markTol) mark = " is-iceberg";
+          if (curtainFocusPx != null && Math.abs(px - curtainFocusPx) <= markTol) mark += " is-df-focus";
+        });
+        buy = Math.round(buy);
+        sell = Math.round(sell);
         const cell = document.createElement("div");
-        cell.className = "signal-fp-cell";
-        cell.style.top = (y - 6) + "px";
-        const buy = lv.buy || 0;
-        const sell = lv.sell || 0;
-        cell.title = Number(lv.price).toFixed(2) + " buy " + buy + " × sell " + sell;
-        cell.innerHTML = "<span class=\"b\">" + buy + "</span>"
-          + "<span class=\"x\">×</span>"
-          + "<span class=\"s\">" + sell + "</span>";
+        cell.className = "signal-fp-cell" + mark + (g.items.length > 1 ? " is-grouped" : "");
+        cell.style.top = (ySum / g.items.length - ROW_H / 2) + "px";
+        cell.style.height = (ROW_H - 2) + "px";
+        cell.title = (prices.length > 1 ? (prices[prices.length - 1] + "–" + prices[0]) : prices[0])
+          + " · покупка " + buy + " × продажа " + sell
+          + (mark.indexOf("absorb") >= 0 ? " · поглощение" : "")
+          + (mark.indexOf("iceberg") >= 0 ? " · айсберг" : "");
+        if (colW >= 46) {
+          cell.innerHTML = "<span class=\"b\">" + buy + "</span>"
+            + "<span class=\"x\">×</span>"
+            + "<span class=\"s\">" + sell + "</span>";
+        } else {
+          cell.innerHTML = "<span class=\"t\">" + (buy + sell) + "</span>";
+        }
         col.appendChild(cell);
       });
       painted += 1;
       ov.appendChild(col);
     });
+    paintFootprintLadder(ladderCols);
+    syncClearClustersButton();
     if (!painted && emptyCols > 0) {
       const miss = document.createElement("div");
       miss.className = "charts-flow-miss";
@@ -4194,6 +7137,7 @@
   let overlayRaf = 0;
   function layoutMarketOverlaysNow() {
     layoutZoneBands();
+    layoutPriceLineLabels();
     layoutProfile(lastProfile);
     layoutTimelineMarkers();
     if (chartTools) {
@@ -4203,7 +7147,11 @@
     if (chartFlow && typeof chartFlow.layout === "function") chartFlow.layout();
     if (fpToolActive || fpPinned.length || fpRangeFrom != null || fpAnchor != null) {
       layoutFootprint();
+    } else {
+      const fpOv = $("signal-footprint-overlay");
+      if (fpOv && !fpOv.children.length) paintFootprintLadder([]);
     }
+    syncClearClustersButton();
   }
   function layoutMarketOverlays() {
     if (overlayRaf) return;
@@ -4260,23 +7208,23 @@
       if (!positionalChart && finitePrice(st.historicalHigh)
           && st.historicalHigh !== st.lookbackHigh
           && nearVisiblePrice(st.historicalHigh, candles)) {
-        addLine(st.historicalHigh, "#94a3b8", "HIST↑·серия", { lineWidth: 1, lineStyle: 2 });
+        addLine(st.historicalHigh, "#94a3b8", "история ↑", { lineWidth: 1, lineStyle: 2 });
       }
       if (!positionalChart && finitePrice(st.historicalLow)
           && st.historicalLow !== st.lookbackLow
           && nearVisiblePrice(st.historicalLow, candles)) {
-        addLine(st.historicalLow, "#94a3b8", "HIST↓·серия", { lineWidth: 1, lineStyle: 2 });
+        addLine(st.historicalLow, "#94a3b8", "история ↓", { lineWidth: 1, lineStyle: 2 });
       }
       // §4 Exclusive ZERO — playbook #2 has no session zero point
       if (!positionalChart && finitePrice(st.previousZeroPoint) && nearVisiblePrice(st.previousZeroPoint, candles)) {
-        addLine(st.previousZeroPoint, "#ca8a04", "ZERO", { lineWidth: 1, lineStyle: 2 });
+        addLine(st.previousZeroPoint, "#ca8a04", "ноль", { lineWidth: 1, lineStyle: 2 });
       }
       // §5 Exclusive: day HI/LO. Playbook #2 has no daily min/max overlay — only HVN.
       if (!positionalChart && finitePrice(st.lookbackHigh)) {
-        addLine(st.lookbackHigh, HI_LO_COLOR, "HI", { lineWidth: 2, lineStyle: 0 });
+        addLine(st.lookbackHigh, HI_LO_COLOR, "макс.", { lineWidth: 2, lineStyle: 0 });
       }
       if (!positionalChart && finitePrice(st.lookbackLow)) {
-        addLine(st.lookbackLow, HI_LO_COLOR, "LO", { lineWidth: 2, lineStyle: 0 });
+        addLine(st.lookbackLow, HI_LO_COLOR, "мин.", { lineWidth: 2, lineStyle: 0 });
       }
       // Zone edges as thin purple guides (fill = HTML band)
       if (positionalChart) {
@@ -4286,7 +7234,11 @@
           if (!l) return;
           const lo = Number(l.rangeLow);
           const hi = Number(l.rangeHigh);
-          const tag = l.role === "ENTRY_ZONE" ? "HVN вход" : (l.role || "HVN");
+          const roleName = String(l.role || "");
+          const hvnNum = roleName.match(/^HVN_(\d+)$/);
+          const tag = roleName === "ENTRY_ZONE" ? "полка входа"
+            : (hvnNum ? ("полка " + hvnNum[1]) : (roleName === "POS_SHORT" ? "полка для шорта"
+              : (roleName === "POS_LONG" ? "полка для лонга" : "полка объёма")));
           if (finitePrice(hi) && finitePrice(lo) && pricesNearlyEqual(lo, hi, hi)) {
             if (nearVisiblePrice(hi, candles)) {
               addLine((lo + hi) / 2, ZONE_EDGE, tag, { lineWidth: 1, lineStyle: 0 });
@@ -4322,18 +7274,18 @@
       const pt = deskPointSize(lastDeskInstrument, 0);
       if (st.zoneTop && !softFarFromLast(st.zoneTop, lastPx, pt)) {
         if (finitePrice(st.zoneTop.high) && (!isSoftZone(st.zoneTop) || nearVisiblePrice(st.zoneTop.high, candles))) {
-          addLine(st.zoneTop.high, ZONE_EDGE, "TOP↑", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneTop.high, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
         if (finitePrice(st.zoneTop.low) && (!isSoftZone(st.zoneTop) || nearVisiblePrice(st.zoneTop.low, candles))) {
-          addLine(st.zoneTop.low, ZONE_EDGE, "TOP↓", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneTop.low, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
       }
       if (st.zoneBottom && !softFarFromLast(st.zoneBottom, lastPx, pt)) {
         if (finitePrice(st.zoneBottom.high) && (!isSoftZone(st.zoneBottom) || nearVisiblePrice(st.zoneBottom.high, candles))) {
-          addLine(st.zoneBottom.high, ZONE_EDGE, "BOT↑", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneBottom.high, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
         if (finitePrice(st.zoneBottom.low) && (!isSoftZone(st.zoneBottom) || nearVisiblePrice(st.zoneBottom.low, candles))) {
-          addLine(st.zoneBottom.low, ZONE_EDGE, "BOT↓", { lineWidth: 1, lineStyle: 0 });
+          addLine(st.zoneBottom.low, ZONE_EDGE, "", { lineWidth: 1, lineStyle: 0, axisLabelVisible: false });
         }
       }
       }
@@ -4363,23 +7315,25 @@
           : "";
         if (finitePrice(entry)) {
           addLine(entry, "#0f766e",
-            working ? ("В СДЕЛКЕ " + sideTag + qtyTag) : ("ждём " + sideTag),
+            working ? ("в сделке " + (buy ? "покупка" : "продажа") + qtyTag) : ("ждём " + (buy ? "покупку" : "продажу")),
             { lineWidth: 2, lineStyle: 0 });
         }
         if (finitePrice(sl)) {
-          addLine(sl, "#b91c1c", working ? "SL" : "ждём SL", { lineWidth: 1, lineStyle: 2 });
+          addLine(sl, "#b91c1c", working ? "стоп" : "ждём стоп", { lineWidth: 1, lineStyle: 2 });
         }
         if (finitePrice(tp1)) {
-          addLine(tp1, "#16a34a", working ? "TP1" : "ждём TP1", { lineWidth: 1, lineStyle: 2 });
+          addLine(tp1, "#16a34a", working ? "цель 1" : "ждём цель 1", { lineWidth: 1, lineStyle: 2 });
         }
         if (finitePrice(tp2)) {
-          addLine(tp2, "#15803d", working ? "TP2" : "ждём TP2", { lineWidth: 1, lineStyle: 2 });
+          addLine(tp2, "#15803d", working ? "цель 2" : "ждём цель 2", { lineWidth: 1, lineStyle: 2 });
         }
         if (finitePrice(tp3)) {
-          addLine(tp3, "#166534", working ? "TP3" : "ждём TP3", { lineWidth: 1, lineStyle: 2 });
+          addLine(tp3, "#166534", working ? "цель 3" : "ждём цель 3", { lineWidth: 1, lineStyle: 2 });
         }
       }
-      if ((working || waitingFill) && candles && candles.length) {
+      // A waiting order belongs to its entry price line. A marker on the latest candle
+      // put «ждём BUY» beside the current price, above the lower shelf.
+      if (working && candles && candles.length) {
         const last = candles[candles.length - 1];
         const buy = working
           ? tradeOpen.side === "BUY"
@@ -4390,7 +7344,7 @@
           position: buy ? "belowBar" : "aboveBar",
           color: buy ? "#16a34a" : "#dc2626",
           shape: buy ? "arrowUp" : "arrowDown",
-          text: working ? ("в сделке " + sideTag) : ("ждём " + sideTag)
+          text: working ? ("в сделке " + (buy ? "покупка" : "продажа")) : ("ждём " + (buy ? "покупку" : "продажу"))
         }];
       } else {
         lastSignalMarkers = [];
@@ -4414,13 +7368,14 @@
       bindChartSlavePanes();
       return;
     }
+    const tc = deskChartTheme();
     volumeChart = LightweightCharts.createChart(el, {
       width: el.clientWidth,
       height: 120,
-      layout: { backgroundColor: "#ffffff", textColor: "#1a2228" },
-      grid: { vertLines: { color: "#eef1f3" }, horzLines: { color: "#eef1f3" } },
-      rightPriceScale: { borderColor: "#d5dde2" },
-      timeScale: { borderColor: "#d5dde2", visible: false },
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border, visible: false },
       handleScroll: false,
       handleScale: false
     });
@@ -4712,7 +7667,17 @@
     window.addEventListener("touchend", endGesture, { passive: true });
   }
   function currentRightOffset() {
-    return rightPadOn ? RIGHT_PAD_ON : RIGHT_PAD_OFF;
+    const base = rightPadOn ? RIGHT_PAD_ON : RIGHT_PAD_OFF;
+    if (!chart) return base;
+    let spacing = 8;
+    try { spacing = chart.timeScale().options().barSpacing || 8; } catch (_) {}
+    // Right padding is counted in bars. With wide cluster columns, 22 bars would
+    // push the candles off the left edge and leave the plot empty.
+    if (spacing >= 30) {
+      const maxBars = Math.max(2, Math.floor(150 / spacing));
+      return Math.min(base, maxBars);
+    }
+    return base;
   }
   function syncPadButtons() {
     const deskBtn = $("signal-desk-pad");
@@ -4726,6 +7691,18 @@
     if (deskBtn) {
       deskBtn.textContent = rightPadOn ? "Автоотступ · вкл" : "Автоотступ";
     }
+  }
+  function limitWideRightOffset() {
+    if (!chart) return;
+    try {
+      const opt = chart.timeScale().options();
+      const spacing = opt.barSpacing || 8;
+      if (spacing < 30) return;
+      const want = currentRightOffset();
+      if (Number(opt.rightOffset) > want + 0.1) {
+        chart.timeScale().applyOptions({ rightOffset: want });
+      }
+    } catch (_) {}
   }
   function syncPriceLockBtn() {
     const btn = $("signal-chart-price-lock");
@@ -4853,16 +7830,17 @@
       }
       return;
     }
+    const tc = deskChartTheme();
     chart = LightweightCharts.createChart(el, {
       width: el.clientWidth || el.offsetWidth || 600,
       height: Math.max(el.clientHeight || 0, 420),
       layout: {
-        backgroundColor: "#ffffff",
-        textColor: "#1a2228"
+        backgroundColor: tc.background,
+        textColor: tc.text
       },
       grid: {
-        vertLines: { color: "#eef1f3" },
-        horzLines: { color: "#eef1f3" }
+        vertLines: { color: tc.grid },
+        horzLines: { color: tc.grid }
       },
       localization: {
         locale: "ru-RU",
@@ -4873,21 +7851,21 @@
         mode: (window.LightweightCharts && LightweightCharts.CrosshairMode
           ? LightweightCharts.CrosshairMode.Normal : 0),
         vertLine: {
-          color: "rgba(30,42,50,0.45)",
-          labelBackgroundColor: "#1a2228",
+          color: tc.crosshair,
+          labelBackgroundColor: tc.crosshairLabel,
           width: 1,
           style: 0
         },
         horzLine: {
-          color: "rgba(30,42,50,0.45)",
-          labelBackgroundColor: "#1a2228",
+          color: tc.crosshair,
+          labelBackgroundColor: tc.crosshairLabel,
           width: 1,
           style: 0
         }
       },
-      rightPriceScale: { borderColor: "#d5dde2", autoScale: true },
+      rightPriceScale: { borderColor: tc.border, autoScale: true },
       timeScale: {
-        borderColor: "#d5dde2",
+        borderColor: tc.border,
         timeVisible: true,
         secondsVisible: false,
         rightOffset: currentRightOffset(),
@@ -4900,9 +7878,9 @@
     });
     syncPadButtons();
     candleSeries = chart.addCandlestickSeries({
-      upColor: "#16a34a", downColor: "#dc2626",
-      borderUpColor: "#16a34a", borderDownColor: "#dc2626",
-      wickUpColor: "#16a34a", wickDownColor: "#dc2626"
+      upColor: tc.up, downColor: tc.down,
+      borderUpColor: tc.up, borderDownColor: tc.down,
+      wickUpColor: tc.up, wickDownColor: tc.down
     });
     chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
       fitPriceToVisibleCandles();
@@ -4947,6 +7925,14 @@
         },
         onChange: scheduleSaveDeskLayout,
         onScaleLayout: layoutMarketOverlays,
+        onIdleClick: function (param) {
+          if (!manualTicketAllowed()) return;
+          if (!param || !param.point || !candleSeries) return;
+          let px = null;
+          try { px = candleSeries.coordinateToPrice(param.point.y); } catch (_) {}
+          if (!(px > 0)) return;
+          openManualTicket(px, null);
+        },
         freezePrice: false,
         legendEl: $("signal-chart-legend")
       });
@@ -4997,9 +7983,16 @@
         overlayRoTimer = null;
         resizeChartToHost();
         layoutMarketOverlays();
+        scheduleFlushReadToPaper();
+        scheduleFitDeskRight();
       }, 80);
     }
     window.addEventListener("resize", scheduleOverlayLayout);
+    try {
+      chart.timeScale().subscribeVisibleLogicalRangeChange(function () {
+        limitWideRightOffset();
+      });
+    } catch (_) {}
     if (typeof ResizeObserver !== "undefined" && !el._trinityRo) {
       el._trinityRo = new ResizeObserver(scheduleOverlayLayout);
       el._trinityRo.observe(el);
@@ -5287,6 +8280,50 @@
       paintChartOhlc();
     });
   }
+  function deskChartTheme() {
+    if (window.TrinityTheme && typeof TrinityTheme.chartColors === "function") {
+      return TrinityTheme.chartColors();
+    }
+    const dark = document.documentElement.getAttribute("data-theme-resolved") === "dark";
+    return {
+      background: dark ? "#1a2030" : "#ffffff",
+      text: dark ? "#c5cad6" : "#1a2228",
+      grid: dark ? "#2a3142" : "#eef1f3",
+      border: dark ? "#3a4254" : "#d5dde2",
+      crosshair: dark ? "rgba(197,202,214,0.35)" : "rgba(30,42,50,0.45)",
+      crosshairLabel: dark ? "#c5cad6" : "#1a2228",
+      up: dark ? "#6eb5a8" : "#16a34a",
+      down: dark ? "#d98992" : "#dc2626"
+    };
+  }
+
+  function applyDeskChartTheme() {
+    const tc = deskChartTheme();
+    const opts = {
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border }
+    };
+    try { if (chart) chart.applyOptions(Object.assign({}, opts, {
+      crosshair: {
+        vertLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel },
+        horzLine: { color: tc.crosshair, labelBackgroundColor: tc.crosshairLabel }
+      }
+    })); } catch (_) {}
+    try {
+      if (candleSeries) {
+        candleSeries.applyOptions({
+          upColor: tc.up, downColor: tc.down,
+          borderUpColor: tc.up, borderDownColor: tc.down,
+          wickUpColor: tc.up, wickDownColor: tc.down
+        });
+      }
+    } catch (_) {}
+    try { if (macdChart) macdChart.applyOptions(opts); } catch (_) {}
+    try { if (volumeChart) volumeChart.applyOptions(opts); } catch (_) {}
+  }
+
   function livePxFromBook(book) {
     if (!book) return null;
     const bids = book.bids || [];
@@ -5577,12 +8614,12 @@
       imbAsk.title = "Ask";
     }
     if (meta) {
-      const age = book.asOf ? " · live" : "";
+      const age = book.asOf ? " · онлайн" : "";
       const spr = (bestBid != null && bestAsk != null)
-        ? (" · spr " + (bestAsk - bestBid).toFixed(2))
+        ? (" · спред " + (bestAsk - bestBid).toFixed(2))
         : "";
       meta.textContent = (book.instrumentId || book.instrument || "BR")
-        + " · bid " + bids.length + " · ask " + asks.length
+        + " · спрос " + bids.length + " · предложение " + asks.length
         + spr + age;
     }
     let maxQ = 1;
@@ -5625,7 +8662,7 @@
       const mid = ((bestBid + bestAsk) / 2).toFixed(2);
       const spr = (bestAsk - bestBid).toFixed(2);
       html += "<div class=\"dom-row dom-spread\">"
-        + "<span class=\"dom-spread-label\">SPREAD " + spr + " · mid " + mid + "</span>"
+        + "<span class=\"dom-spread-label\">спред " + spr + " · середина " + mid + "</span>"
         + "</div>";
     }
     for (let i = 0; i < bids.length; i++) {
@@ -5651,6 +8688,7 @@
         + "</div>";
     }
     body.innerHTML = html;
+    body.classList.toggle("is-manual-armed", manualTicketAllowed());
     const tapePx = liveCandlePx(book);
     if (tapePx > 0) paintLastCandle(tapePx, book);
     if (firstPaint || domFollowMid) {
@@ -5666,9 +8704,12 @@
   }
   function deskInstrumentQuery() {
     let inst = wantedDeskInstrument() || lastDeskInstrument;
+    const snapInst = lastDeskSnapshot && lastDeskSnapshot.instrument
+      ? String(lastDeskSnapshot.instrument).trim().toUpperCase() : "";
     if (isRangeDesk()) {
-      if (!inst || !isOilInstrument(inst)) {
-        inst = (lastDeskSnapshot && lastDeskSnapshot.instrument) || "BR";
+      const wantFam = deskScope() === "brm" ? "BRM" : "BR";
+      if (!inst || instrumentFamily(inst) !== wantFam) {
+        inst = (snapInst && instrumentFamily(snapInst) === wantFam) ? snapInst : wantFam;
       }
     }
     return inst ? ("?instrument=" + encodeURIComponent(inst)) : "";
@@ -5690,6 +8731,8 @@
         return;
       }
       renderDom(await res.json());
+      Promise.resolve(loadBookChanges()).catch(function () {});
+      Promise.resolve(loadBookSession(false)).catch(function () {});
     } catch (err) {
       if (body && !body.querySelector(".dom-row")) {
         const aborted = err && (err.name === "AbortError" || /abort/i.test(String(err)));
@@ -5719,7 +8762,7 @@
         || meta.textContent.indexOf("локальный архив") === 0
         || meta.textContent.indexOf("Ошибка") === 0
         || meta.textContent.indexOf("грузим") === 0)) {
-      meta.textContent = "грузим desk… " + formatSecidWithMonth(wantInst || "BR");
+      meta.textContent = "грузим экран… " + formatSecidWithMonth(wantInst || "BR");
     }
     try {
       const q = [];
@@ -5751,13 +8794,13 @@
         writeStoredInstrument(stillWant);
       }
       if (meta) {
-        meta.textContent = (data.playbookName || data.playbookId || "playbook")
+        meta.textContent = (data.playbookName || data.playbookId || "стратегия")
           + " · " + formatSecidWithMonth(data.instrument || "BR")
           + " · " + (data.timeframe || "M5")
-          + " · bars=" + (data.barCount || 0)
-          + " · source=" + (data.barsSource || "?")
-          + " · " + (data.engineState || "")
-          + (followLive && !userPinned ? " · follow" : " · zoom locked")
+          + " · свечей " + (data.barCount || 0)
+          + " · " + h1SourceRu(String(data.barsSource || "").replace(/broker-tail/gi, "брокер").replace(/tape/gi, "лента"))
+          + " · " + engineStateRu(data.engineState || "")
+          + (followLive && !userPinned ? " · следим за свечой" : " · масштаб зафиксирован")
           + clockMeta((data.situation) || {})
           + " · " + Math.round((Date.now() - startedAt) / 100) / 10 + "s";
       }
@@ -5781,11 +8824,26 @@
         const parts = [];
         if (oil.brief) parts.push(oil.brief);
         if (oil.waitReason) parts.push(oil.waitReason);
-        oilBan.textContent = parts.length
+        const full = (parts.length
           ? parts.join(" ")
-          : "Ночной ход CL часто уже сидит в утреннем гэпе BR. Exclusive: BOT = покупка, TOP = продажа — CL сторону не переворачивает.";
+          : "Ночной ход CL часто уже сидит в утреннем гэпе BR. Диапазонный робот: нижняя полка — покупка, верхняя полка — продажа. CL сторону не переворачивает.")
+          .replace(/к prev close\b/gi, "к вчерашнему закрытию")
+          .replace(/\bprev close\b/gi, "вчерашнее закрытие")
+          .replace(/\bUP\b/g, "вверх")
+          .replace(/\bDOWN\b/g, "вниз")
+          .replace(/\bExclusive сторону не меняем\b/gi, "Диапазонный робот сторону не меняет")
+          .replace(/\bExclusive\b/g, "Диапазонный робот")
+          .replace(/диапазонный робот сторону не меняем/gi, "Диапазонный робот сторону не меняет");
+        oilBan.textContent = full;
+        if (oilBanWrap) oilBanWrap.setAttribute("title", full);
       }
-      $("sig-delivery").textContent = data.delivery || "—";
+      const deliveryRaw = String(data.delivery || "");
+      const deliveryRu = {
+        SIGNAL_ONLY: "только сигнал",
+        SANDBOX_FAIR: "бумажная торговля",
+        PAPER: "бумажная торговля"
+      }[deliveryRaw.toUpperCase()] || deliveryRaw;
+      $("sig-delivery").textContent = deliveryRu || "—";
       const sig = data.signal || {};
       const plan = data.plan || {};
       const openChip = deskOpenTrade(data);
@@ -5797,8 +8855,9 @@
         || sig.mode
         || plan.mode
         || "—";
-      $("sig-side").textContent = sideChip;
-      $("sig-mode").textContent = modeChip;
+      $("sig-side").textContent = sideChip === "BUY" ? "покупка" : (sideChip === "SELL" ? "продажа" : sideChip);
+      $("sig-mode").textContent = String(modeChip).toUpperCase() === "BOUNCE" ? "отбой"
+        : (String(modeChip).toUpperCase() === "BREAKOUT" ? "пробой" : modeChip);
       let potVal = data.potentialPnlRub;
       if ((potVal == null || !isFinite(Number(potVal))) && openChip) {
         potVal = openRemainingPotentialRub(openChip, data);
@@ -5819,11 +8878,14 @@
       }
       renderPaper(data.paper, data);
       bindBriefDensity();
+      paintCurtainBoard(data);
       paintBriefHero(data);
       const briefBody = $("signal-desk-brief-body");
       if (briefBody) {
         briefBody.innerHTML = buildOperatorBrief(data);
         briefBody.classList.toggle("is-collapsed-dense", briefDensity() === "brief");
+        bindMarketMemoryClicks();
+        loadMarketMemory(data);
       }
       applyBriefDensity(briefDensity());
       syncDomPressureFab(data);
@@ -5847,7 +8909,7 @@
         chartSource = "interval-guard";
         if (meta) {
           meta.textContent = (meta.textContent || "")
-            + " · chart: H1 payload looked like M5 (~" + medianMin + "m)";
+            + " · на часовом графике пришли пятиминутные свечи (~" + medianMin + " мин)";
         }
       }
       lastChartTf = chartTf;
@@ -5861,6 +8923,9 @@
       const instrumentChanged = !!chartInst && chartInst !== lastDeskInstrument;
       if (instrumentChanged) {
         lastDeskInstrument = chartInst;
+        Promise.resolve(loadBook()).catch(function () {});
+        Promise.resolve(loadBookChanges()).catch(function () {});
+        Promise.resolve(loadBookSession(true)).catch(function () {});
         lastOverlayKey = "";
         lastCandleTime = null;
         lastCandlesLen = 0;
@@ -5898,9 +8963,7 @@
       }).filter(Boolean);
       const livePx = livePxFromBook(data.book);
       if (meta && rawBars.length && !candles.length) {
-        meta.textContent = (meta.textContent || "") + " · chart: bad bar times";
-      } else if (meta && candles.length) {
-        meta.textContent = (meta.textContent || "") + " · candles=" + candles.length;
+        meta.textContent = (meta.textContent || "") + " · время свечей на графике не распознано";
       }
       const sit = data.situation || {};
       const fp = sit.fairPaper || data.fairPaper || {};
@@ -5936,6 +8999,7 @@
       lastOverlaySig = sig;
       lastOverlayCandles = candles;
       lastDeskSnapshot = data;
+      scheduleFitDeskRight();
       lastTimelineMarkers = timelineMarkersFromDesk(data);
       lastBarsRaw = rawBars;
       if (candles.length) {
@@ -5964,6 +9028,7 @@
       if (chartFlow) {
         if (typeof chartFlow.setProfile === "function") chartFlow.setProfile(lastProfile);
         if (typeof chartFlow.setFootprints === "function") chartFlow.setFootprints(lastFootprint);
+        syncChartMicroMarks(data);
       }
       updateVolume(lastBarsRaw);
       updateMacd(lastBarsRaw);
@@ -6029,6 +9094,7 @@
   bindRangeAutoSwitch();
   bindPositionalAutoSwitch();
   bindBrmAutoSwitch();
+  bindManualTicket();
   hydrateDeskModeSwitches();
   const fitBtn = $("signal-desk-fit");
   if (fitBtn) fitBtn.addEventListener("click", function () {
@@ -6087,13 +9153,22 @@
   if (toolClusters) {
     toolClusters.addEventListener("click", function () {
       if (!chartFlow || typeof chartFlow.setShowClusters !== "function") return;
-      chartFlow.setShowClusters(!chartFlow.getShowClusters());
+      const turnOn = !chartFlow.getShowClusters();
+      if (turnOn) rememberScaleBeforeClusters();
+      if (!turnOn && !chartExpanded) restoreScaleAfterClusters();
+      chartFlow.setShowClusters(turnOn);
       setToolPressed("tool-clusters", chartFlow.getShowClusters());
+      syncClearClustersButton();
+      // Cluster cells are drawn only on the fullscreen chart, so the ordinary chart keeps its candles readable.
+      if (turnOn && !chartExpanded) setChartExpanded(true);
       // Cluster auto-zoom must not poison persisted time-scale (refresh would re-enlarge).
     });
   }
   const toolMacd = $("tool-macd");
   if (toolMacd) {
+    setToolPressed("tool-macd", showMacd);
+    const macdWrapInit = $("signal-macd-wrap");
+    if (macdWrapInit) macdWrapInit.hidden = !showMacd;
     toolMacd.addEventListener("click", function () {
       showMacd = !showMacd;
       setToolPressed("tool-macd", showMacd);
@@ -6105,6 +9180,7 @@
         applyCombinedMarkers();
       }
       updateMacd(lastBarsRaw);
+      scheduleSaveDeskLayout();
     });
   }
   const toolProf = $("tool-profile");
@@ -6129,6 +9205,16 @@
       const gate = $("signal-guide-modal");
       if (gate && !gate.hidden) {
         closeStrategyGuide();
+        return;
+      }
+      const ticket = document.querySelector(".manual-ticket");
+      if (chartExpanded && !(ticket && !ticket.hidden)) {
+        setChartExpanded(false);
+        return;
+      }
+      if (clustersShownOnChart() && !(chartNav && typeof chartNav.getMeasureMode === "function" && chartNav.getMeasureMode())
+          && !(chartTools && chartTools.getMode())) {
+        clearClustersFromChart();
         return;
       }
       if (chartNav && typeof chartNav.getMeasureMode === "function" && chartNav.getMeasureMode()) {
@@ -6294,40 +9380,42 @@
     const bits = [];
     const scope = (data && (data.deskScope || (data.situation && data.situation.deskScope))) || deskScope();
     if (scope === "positional") bits.push("позиционный");
+    else if (scope === "brm") bits.push("BRM мини");
     else bits.push("диапазонный");
-    if (open.side === "BUY") bits.push("BUY");
-    else if (open.side === "SELL") bits.push("SELL");
+    if (open.side === "BUY") bits.push("покупка");
+    else if (open.side === "SELL") bits.push("продажа");
     const modeWord = modeRu(open.mode) || String(open.mode || "").toUpperCase();
     if (modeWord) bits.push(modeWord);
-    if (open.avg != null) bits.push("avg " + fmtStatusPx(open.avg));
+    if (open.avg != null) bits.push("средняя " + fmtStatusPx(open.avg));
     if (open.qty != null) {
       const pq = open.plannedQty != null ? ("/" + open.plannedQty) : "";
-      bits.push("qty " + open.qty + pq);
+      bits.push("лотов " + open.qty + pq);
     }
     const hasTp3 = Number(open.tp3) > 0;
     if (open.tp1Done) {
-      bits.push(open.tp2Done ? "TP2 ядро 75%" : "TP1 снят");
+      bits.push(open.tp2Done ? "цель 2, осталось ядро 75%" : "цель 1 снята");
       if (open.sl != null) {
         const gapFill = String(open.mode || "").toUpperCase() === "GAP_FILL";
         const trailed = !!open.candleTrail;
         const nearBe = Number(open.avg) > 0 && Math.abs(Number(open.sl) - Number(open.avg)) < 1e-6;
         const slLabel = trailed
-          ? "SL trail "
-          : (gapFill && !nearBe ? "SL " : "SL в БУ/trail ");
+          ? "стоп по ходу бара "
+          : (gapFill && !nearBe ? "стоп " : "стоп в безубытке ");
         bits.push(slLabel + fmtStatusPx(open.sl));
       }
-      if (!open.tp2Done && open.tp2 != null) bits.push("TP2 " + fmtStatusPx(open.tp2));
-      else if (hasTp3 && open.tp3 != null) bits.push("TP3 хвост " + fmtStatusPx(open.tp3));
-      else if (open.tp2 != null) bits.push("TP2 " + fmtStatusPx(open.tp2));
+      if (!open.tp2Done && open.tp2 != null) bits.push("цель 2 " + fmtStatusPx(open.tp2));
+      else if (hasTp3 && open.tp3 != null) bits.push("цель 3, хвост " + fmtStatusPx(open.tp3));
+      else if (open.tp2 != null) bits.push("цель 2 " + fmtStatusPx(open.tp2));
     } else {
-      if (open.sl != null) bits.push("SL " + fmtStatusPx(open.sl));
-      if (open.tp1 != null) bits.push("TP1 " + fmtStatusPx(open.tp1));
-      if (open.tp2 != null) bits.push("TP2 " + fmtStatusPx(open.tp2));
-      if (hasTp3) bits.push("TP3 " + fmtStatusPx(open.tp3));
+      if (open.sl != null) bits.push("стоп " + fmtStatusPx(open.sl));
+      if (open.tp1 != null) bits.push("цель 1 " + fmtStatusPx(open.tp1));
+      if (open.tp2 != null) bits.push("цель 2 " + fmtStatusPx(open.tp2));
+      if (hasTp3) bits.push("цель 3 " + fmtStatusPx(open.tp3));
     }
     const pot = openRemainingPotentialRub(open, data);
     if (pot != null) {
-      bits.push("до " + nextOpenTpLabel(open) + " ~"
+      const nextTarget = ({ TP1: "цели 1", TP2: "цели 2", TP3: "цели 3" })[nextOpenTpLabel(open)] || "цели";
+      bits.push("до " + nextTarget + " ~"
         + (pot >= 0 ? "+" : "") + Math.round(pot).toLocaleString("ru-RU") + " ₽");
     }
     const realized = Number(open.realizedPnlRub);
@@ -6815,6 +9903,12 @@
       if (scaleLocked && lockedBarSpacing > 0) {
         restoreTimeScale(followLive && !userPinned);
       }
+      if (chartFlow && typeof chartFlow.zoomForClusters === "function") {
+        chartFlow.zoomForClusters();
+        setTimeout(function () {
+          if (!userPinned && chartFlow && typeof chartFlow.zoomForClusters === "function") chartFlow.zoomForClusters();
+        }, 1200);
+      }
       setToolPressed("tool-clusters", !!(chartFlow && chartFlow.getShowClusters && chartFlow.getShowClusters()));
     } catch (e) {
       console.warn("chart layout load", e);
@@ -6977,7 +10071,7 @@
     applyDeskChrome();
     hydrateDeskModeSwitches();
     const metaBoot = $("signal-desk-meta");
-    if (metaBoot) metaBoot.textContent = "грузим desk… " + formatSecidWithMonth(wantedDeskInstrument() || "BR");
+    if (metaBoot) metaBoot.textContent = "грузим экран… " + formatSecidWithMonth(wantedDeskInstrument() || "BR");
     const domBody = $("signal-dom-body");
     if (domBody && domBody.textContent && domBody.textContent.indexOf("Загрузка DOM") >= 0) {
       domBody.innerHTML = "<div class=\"signal-dom-empty\">грузим стакан…</div>";
@@ -7000,6 +10094,8 @@
     tapeSubscribe(wantedDeskInstrument() || lastDeskInstrument);
     // DOM after pin/subscribe — exact SECID filter rejects other FORTS months.
     Promise.resolve(loadBook()).catch(function () {});
+    Promise.resolve(loadBookChanges()).catch(function () {});
+    Promise.resolve(loadBookSession(true)).catch(function () {});
     const hadCache = await paintCachedChart();
     try {
       await applyUrlPlaybookOnce();
@@ -7033,5 +10129,270 @@
     }
   });
 
+  document.addEventListener("trinity:theme", function () {
+    applyDeskChartTheme();
+  });
+  function manualLaneAutoOn() {
+    if (deskScope() === "brm") {
+      const tog = $("desk-brm-auto-execution");
+      return !!(tog && tog.checked);
+    }
+    if (deskScope() === "range") {
+      const tog = $("desk-range-auto-execution");
+      return !!(tog && tog.checked);
+    }
+    return true;
+  }
+  function manualTicketAllowed() {
+    return isRangeDesk() && !manualLaneAutoOn();
+  }
+  function manualInstrument() {
+    return String(wantedDeskInstrument() || lastDeskInstrument || "").trim().toUpperCase();
+  }
+  let manualTicketSide = "BUY";
+  let manualTicketType = "LIMIT";
+  let manualTicketArmed = false;
+  let manualBookSnap = null;
+  function syncManualTicketAvailability() {
+    const root = $("manual-ticket");
+    if (!manualTicketAllowed() && root && !root.hidden) closeManualTicket();
+    const body = $("signal-dom-body");
+    if (body) body.classList.toggle("is-manual-armed", manualTicketAllowed());
+  }
+  function closeManualTicket() {
+    const root = $("manual-ticket");
+    if (root) root.hidden = true;
+    manualTicketArmed = false;
+  }
+  function paintManualTicketState() {
+    const state = $("manual-ticket-state");
+    const cancelBtn = $("manual-ticket-cancel-order");
+    const flatBtn = $("manual-ticket-flatten");
+    const snap = manualBookSnap || {};
+    const bits = [];
+    if (snap.open) {
+      bits.push((snap.open.side === "BUY" ? "Лонг " : "Шорт ")
+        + snap.open.qty + " · вход " + Number(snap.open.entryPrice).toFixed(2)
+        + (snap.unrealizedRub != null ? (" · " + Number(snap.unrealizedRub).toFixed(0) + " ₽") : ""));
+    } else if (snap.working) {
+      bits.push("Лимит " + (snap.working.side === "BUY" ? "покупка " : "продажа ")
+        + snap.working.qty + " по " + Number(snap.working.price).toFixed(2));
+    } else {
+      bits.push("Позиции нет");
+    }
+    if (snap.bid || snap.ask) {
+      bits.push("bid " + (snap.bid != null ? Number(snap.bid).toFixed(2) : "—")
+        + " · ask " + (snap.ask != null ? Number(snap.ask).toFixed(2) : "—"));
+    }
+    if (state) state.textContent = bits.join(" · ");
+    if (cancelBtn) cancelBtn.hidden = !snap.working;
+    if (flatBtn) flatBtn.hidden = !snap.open;
+  }
+  function paintManualTicketControls() {
+    document.querySelectorAll("#manual-ticket [data-side]").forEach(function (btn) {
+      btn.classList.toggle("is-on", btn.getAttribute("data-side") === manualTicketSide);
+    });
+    document.querySelectorAll("#manual-ticket [data-type]").forEach(function (btn) {
+      btn.classList.toggle("is-on", btn.getAttribute("data-type") === manualTicketType);
+    });
+    const price = $("manual-ticket-price");
+    if (price) price.disabled = manualTicketType === "MARKET";
+    const submit = $("manual-ticket-submit");
+    if (submit) submit.textContent = manualTicketArmed ? "Подтвердить" : "Проверить";
+  }
+  async function refreshManualBook() {
+    const inst = manualInstrument();
+    if (!inst || !isRangeDesk()) return;
+    try {
+      const res = await fetch("/api/trend/manual?instrument=" + encodeURIComponent(inst), {
+        headers: deskAuthHeaders()
+      });
+      if (!res.ok) return;
+      manualBookSnap = await res.json();
+      if ($("manual-ticket") && !$("manual-ticket").hidden) paintManualTicketState();
+    } catch (_) {}
+  }
+  function openManualTicket(price, sideHint) {
+    if (!manualTicketAllowed()) return;
+    const root = $("manual-ticket");
+    if (!root) return;
+    const inst = manualInstrument();
+    $("manual-ticket-title").textContent = inst || "Приказ";
+    if (sideHint === "BUY" || sideHint === "SELL") manualTicketSide = sideHint;
+    manualTicketType = "LIMIT";
+    manualTicketArmed = false;
+    const px = $("manual-ticket-price");
+    if (px && price > 0) px.value = Number(price).toFixed(2);
+    const err = $("manual-ticket-error");
+    const conf = $("manual-ticket-confirm");
+    if (err) { err.hidden = true; err.textContent = ""; }
+    if (conf) { conf.hidden = true; conf.textContent = ""; }
+    root.hidden = false;
+    paintManualTicketControls();
+    paintManualTicketState();
+    refreshManualBook();
+  }
+  function manualTicketError(msg) {
+    const err = $("manual-ticket-error");
+    if (!err) return;
+    err.hidden = !msg;
+    err.textContent = msg || "";
+  }
+  async function submitManualTicket() {
+    manualTicketError("");
+    const priceEl = $("manual-ticket-price");
+    const qtyEl = $("manual-ticket-qty");
+    const qty = Math.round(Number(qtyEl && qtyEl.value));
+    const price = Number(priceEl && priceEl.value);
+    if (!(qty >= 1)) {
+      manualTicketError("Укажите лоты");
+      return;
+    }
+    if (manualTicketType === "LIMIT" && !(price > 0)) {
+      manualTicketError("Укажите цену лимита");
+      return;
+    }
+    const sideRu = manualTicketSide === "BUY" ? "покупка" : "продажа";
+    const typeRu = manualTicketType === "MARKET" ? "рынок" : ("лимит " + price.toFixed(2));
+    if (!manualTicketArmed) {
+      manualTicketArmed = true;
+      const conf = $("manual-ticket-confirm");
+      if (conf) {
+        conf.hidden = false;
+        conf.textContent = "Песочница: " + sideRu + " " + qty + " лот. · " + typeRu
+          + " · " + manualInstrument() + ". Брокер не вызывается.";
+      }
+      paintManualTicketControls();
+      return;
+    }
+    if (!hasDeskWriteAuth()) {
+      manualTicketError("Нужен вход в кабинет, чтобы записать приказ.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/trend/manual/order", {
+        method: "POST",
+        headers: deskAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          instrument: manualInstrument(),
+          side: manualTicketSide,
+          type: manualTicketType,
+          price: manualTicketType === "LIMIT" ? price : null,
+          qty: qty,
+          confirm: true
+        })
+      });
+      const body = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(body.message || ("HTTP " + res.status));
+      manualBookSnap = body;
+      manualTicketArmed = false;
+      const conf = $("manual-ticket-confirm");
+      if (conf) {
+        conf.hidden = false;
+        conf.textContent = body.open
+          ? "Исполнено в песочнице."
+          : "Лимит стоит в песочнице и ждёт цену.";
+      }
+      paintManualTicketControls();
+      paintManualTicketState();
+    } catch (e) {
+      manualTicketArmed = false;
+      paintManualTicketControls();
+      manualTicketError(e && e.message ? e.message : String(e));
+    }
+  }
+  async function postManualAction(path) {
+    manualTicketError("");
+    if (!hasDeskWriteAuth()) {
+      manualTicketError("Нужен вход в кабинет.");
+      return;
+    }
+    try {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: deskAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ instrument: manualInstrument() })
+      });
+      const body = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(body.message || ("HTTP " + res.status));
+      manualBookSnap = body;
+      paintManualTicketState();
+    } catch (e) {
+      manualTicketError(e && e.message ? e.message : String(e));
+    }
+  }
+  function bindManualTicket() {
+    const root = $("manual-ticket");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    $("manual-ticket-close").addEventListener("click", closeManualTicket);
+    root.addEventListener("click", function (ev) {
+      if (ev.target === root) closeManualTicket();
+    });
+    root.querySelectorAll("[data-side]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        manualTicketSide = btn.getAttribute("data-side");
+        manualTicketArmed = false;
+        paintManualTicketControls();
+      });
+    });
+    root.querySelectorAll("[data-type]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        manualTicketType = btn.getAttribute("data-type");
+        manualTicketArmed = false;
+        paintManualTicketControls();
+      });
+    });
+    $("manual-ticket-submit").addEventListener("click", function () { submitManualTicket(); });
+    $("manual-ticket-cancel-order").addEventListener("click", function () {
+      postManualAction("/api/trend/manual/cancel");
+    });
+    $("manual-ticket-flatten").addEventListener("click", function () {
+      postManualAction("/api/trend/manual/close");
+    });
+    const dom = $("signal-dom-body");
+    if (dom && dom.dataset.manualBound !== "1") {
+      dom.dataset.manualBound = "1";
+      dom.addEventListener("click", function (ev) {
+        if (!manualTicketAllowed()) return;
+        const row = ev.target.closest(".dom-row[data-px]");
+        if (!row) return;
+        const px = Number(row.getAttribute("data-px"));
+        if (!(px > 0)) return;
+        const side = row.classList.contains("dom-ask") ? "SELL"
+          : (row.classList.contains("dom-bid") ? "BUY" : null);
+        openManualTicket(px, side);
+      });
+    }
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") closeManualTicket();
+    });
+  }
+  function startManualTicketPoll() {
+    setInterval(function () {
+      if (!isRangeDesk()) return;
+      if (!manualTicketAllowed() && !(manualBookSnap && (manualBookSnap.open || manualBookSnap.working))) return;
+      refreshManualBook();
+    }, 2000);
+  }
+
+  bindChartExpand();
   bootDesk();
+  startManualTicketPoll();
+  window.addEventListener("resize", scheduleFlushReadToPaper);
+  window.addEventListener("resize", scheduleFitDeskRight);
+  if (typeof ResizeObserver !== "undefined") {
+    const paperRo = $("signal-paper-panel");
+    if (paperRo) {
+      new ResizeObserver(scheduleFlushReadToPaper).observe(paperRo);
+    }
+    const headRo = document.querySelector(".signal-desk-head");
+    if (headRo) {
+      new ResizeObserver(scheduleFitDeskRight).observe(headRo);
+    }
+  }
+  setTimeout(scheduleFlushReadToPaper, 0);
+  setTimeout(scheduleFlushReadToPaper, 400);
+  setTimeout(scheduleFitDeskRight, 0);
+  setTimeout(scheduleFitDeskRight, 400);
 })();

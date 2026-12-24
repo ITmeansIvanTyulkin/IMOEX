@@ -288,14 +288,20 @@
     });
 
     const el = wrap.querySelector(".charts-pane-chart");
+    const tc = (window.TrinityTheme && typeof TrinityTheme.chartColors === "function")
+      ? TrinityTheme.chartColors()
+      : {
+        background: "#ffffff", text: "#1a2228", grid: "#eef1f3", border: "#d5dde2",
+        up: "#16a34a", down: "#dc2626"
+      };
     const chart = LightweightCharts.createChart(el, {
       width: Math.max(280, el.clientWidth || 480),
       height: Math.max(280, el.clientHeight || 320),
-      layout: { backgroundColor: "#ffffff", textColor: "#1a2228" },
-      grid: { vertLines: { color: "#eef1f3" }, horzLines: { color: "#eef1f3" } },
-      rightPriceScale: { borderColor: "#d5dde2", autoScale: true },
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border, autoScale: true },
       timeScale: {
-        borderColor: "#d5dde2",
+        borderColor: tc.border,
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 6,
@@ -306,9 +312,9 @@
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
     });
     const series = chart.addCandlestickSeries({
-      upColor: "#16a34a", downColor: "#dc2626",
-      borderUpColor: "#16a34a", borderDownColor: "#dc2626",
-      wickUpColor: "#16a34a", wickDownColor: "#dc2626"
+      upColor: tc.up || "#16a34a", downColor: tc.down || "#dc2626",
+      borderUpColor: tc.up || "#16a34a", borderDownColor: tc.down || "#dc2626",
+      wickUpColor: tc.up || "#16a34a", wickDownColor: tc.down || "#dc2626"
     });
     const kit = window.TrinityChartKit;
     const hud = (kit && typeof kit.ensureNavHud === "function")
@@ -1941,6 +1947,30 @@
     openInstrument: openInstrument,
     refreshWatchlist: function () { renderWatchlist({ force: true }); }
   };
+
+  document.addEventListener("trinity:theme", function () {
+    const tc = (window.TrinityTheme && typeof TrinityTheme.chartColors === "function")
+      ? TrinityTheme.chartColors()
+      : null;
+    if (!tc) return;
+    const opts = {
+      layout: { backgroundColor: tc.background, textColor: tc.text },
+      grid: { vertLines: { color: tc.grid }, horzLines: { color: tc.grid } },
+      rightPriceScale: { borderColor: tc.border },
+      timeScale: { borderColor: tc.border }
+    };
+    const candleOpts = {
+      upColor: tc.up, downColor: tc.down,
+      borderUpColor: tc.up, borderDownColor: tc.down,
+      wickUpColor: tc.up, wickDownColor: tc.down
+    };
+    Object.keys(panes).forEach(function (id) {
+      const p = panes[id];
+      if (!p || !p.chart) return;
+      try { p.chart.applyOptions(opts); } catch (_) {}
+      try { if (p.series) p.series.applyOptions(candleOpts); } catch (_) {}
+    });
+  });
 
   bootstrap().catch(function (e) {
     const meta = $("charts-terminal-meta");

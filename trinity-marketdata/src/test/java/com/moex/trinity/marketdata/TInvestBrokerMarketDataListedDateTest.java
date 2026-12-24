@@ -101,8 +101,13 @@ class TInvestBrokerMarketDataListedDateTest {
     void matchesFamilyDoesNotTreatBrmAsBr() {
         assertTrue(TInvestBrokerMarketData.matchesFamily("BRZ6", "BR"));
         assertTrue(TInvestBrokerMarketData.matchesFamily("BRMZ6", "BRM"));
+        assertTrue(TInvestBrokerMarketData.matchesFamily("BMF7", "BRM"));
         assertFalse(TInvestBrokerMarketData.matchesFamily("BRMZ6", "BR"),
                 "BRMZ6 must not enter BR front-month list");
+        assertFalse(TInvestBrokerMarketData.matchesFamily("BMF7", "BR"));
+        assertFalse(TInvestBrokerMarketData.matchesFamily("BRM7", "BRM"),
+                "BRM7 is June full-size Brent");
+        assertTrue(TInvestBrokerMarketData.matchesFamily("BRM7", "BR"));
         assertFalse(TInvestBrokerMarketData.matchesFamily("BRZ6", "BRM"));
     }
 }

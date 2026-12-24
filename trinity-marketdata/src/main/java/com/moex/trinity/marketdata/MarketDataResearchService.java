@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -218,6 +219,9 @@ public class MarketDataResearchService {
     /** Fire-and-forget unary GetOrderBook (deduped per instrument). */
     public void requestBookRefreshAsync(String instrumentId) {
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id) || MiniOilTicker.isFamilyAlias(id)) {
+            id = MiniOilTicker.isFamilyAlias(id) ? id.trim().toUpperCase(Locale.ROOT) : MiniOilTicker.brokerTicker(id);
+        }
         String key = id.toUpperCase(Locale.ROOT);
         if (System.currentTimeMillis() < bookRestCooldownUntilMs.get()) {
             return;
@@ -225,9 +229,10 @@ public class MarketDataResearchService {
         if (bookRefreshQueued.putIfAbsent(key, Boolean.TRUE) != null) {
             return;
         }
+        final String refreshId = id;
         bookRefreshExec.execute(() -> {
             try {
-                refreshBookRest(id);
+                refreshBookRest(refreshId);
             } finally {
                 bookRefreshQueued.remove(key);
             }
@@ -236,6 +241,9 @@ public class MarketDataResearchService {
 
     private Optional<DomBook> resolveBook(String instrumentId, boolean allowRest) {
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
         // Family alias (BR) may resolve to live front. Concrete SECID (BRV6) must keep its own book —
         // remapping to a peeked next month showed the wrong DOM on the desk (2026-09-10).
         if (!looksLikeConcreteSecid(id)) {
@@ -293,6 +301,9 @@ public class MarketDataResearchService {
     public List<DomBook> recentDom(String instrumentId, int max) {
         int cap = Math.max(2, Math.min(max <= 0 ? 12 : max, 40));
         String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
         // Concrete SECID keeps its own DOM history — do not remap to peeked next month.
         if (!looksLikeConcreteSecid(id)) {
             String front = peekLiveFrontTicker(id);
@@ -311,6 +322,52 @@ public class MarketDataResearchService {
             return day == null ? List.of() : List.copyOf(day);
         } catch (Exception ex) {
             log.debug("recentDom {}: {}", id, ex.toString());
+            return List.of();
+        }
+    }
+
+    /** Minute DOM archive for the session. Family alias resolves to the live front. */
+    public List<DomBook> sessionDom(String instrumentId) {
+        String id = instrumentId == null || instrumentId.isBlank() ? defaultInstrument : instrumentId.trim();
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
+        if (!looksLikeConcreteSecid(id)) {
+            String front = peekLiveFrontTicker(id);
+            if (front != null && !front.isBlank()) {
+                id = front;
+            }
+        }
+        id = preferMiniSessionTicker(instrumentId, id);
+        if (MiniOilTicker.isMini(id)) {
+            id = MiniOilTicker.brokerTicker(id);
+        }
+        try {
+            List<DomBook> day = archive.loadDomDay(id, LocalDate.now(MSK));
+            List<DomBook> prev = archive.loadDomDay(id, LocalDate.now(MSK).minusDays(1));
+            if (day == null) {
+                day = List.of();
+            }
+            if (prev == null) {
+                prev = List.of();
+            }
+            if (day.size() < 8 && prev.size() > day.size()) {
+                List<DomBook> merged = new ArrayList<>(prev);
+                merged.addAll(day);
+                day = merged;
+            } else if (day.isEmpty()) {
+                day = prev;
+            }
+            if (day.isEmpty()) {
+                return List.of();
+            }
+            int cap = 900;
+            if (day.size() > cap) {
+                return List.copyOf(day.subList(day.size() - cap, day.size()));
+            }
+            return List.copyOf(day);
+        } catch (Exception ex) {
+            log.debug("sessionDom {}: {}", id, ex.toString());
             return List.of();
         }
     }
@@ -355,6 +412,87 @@ public class MarketDataResearchService {
         return book == null || book.emptyLevels();
     }
 
+    /**
+     * Mini oil ticker is BM + month + year (BMF7). BRMF7 is the old desk alias.
+     * BRM7 is June full-size oil and is not the mini book.
+     */
+    static boolean looksLikeMiniOilSecid(String instrumentId) {
+        return MiniOilTicker.isMini(instrumentId);
+    }
+
+    private String preferMiniSessionTicker(String requested, String resolved) {
+        String hint = requested == null || requested.isBlank() ? resolved : requested.trim();
+        String fam = TInvestBrokerMarketData.familyOf(hint);
+        if (!"BRM".equalsIgnoreCase(fam)) {
+            return resolved;
+        }
+        if (looksLikeMiniOilSecid(resolved) && miniSessionLiquid(MiniOilTicker.brokerTicker(resolved))) {
+            return MiniOilTicker.brokerTicker(resolved);
+        }
+        String best = null;
+        long bestLots = -1;
+        if (feed != null) {
+            for (DomBook b : feed.snapshotBooks()) {
+                if (b == null || b.instrumentId() == null || !looksLikeMiniOilSecid(b.instrumentId())) {
+                    continue;
+                }
+                long lots = maxBookLots(b);
+                if (lots > bestLots) {
+                    bestLots = lots;
+                    best = b.instrumentId();
+                }
+            }
+        }
+        if (best != null && bestLots >= 40) {
+            return MiniOilTicker.brokerTicker(best);
+        }
+        if (looksLikeMiniOilSecid(resolved)) {
+            return MiniOilTicker.brokerTicker(resolved);
+        }
+        return resolved;
+    }
+
+    private boolean miniSessionLiquid(String ticker) {
+        try {
+            List<DomBook> day = archive.loadDomDay(ticker, LocalDate.now(MSK));
+            if (day != null) {
+                for (int i = day.size() - 1; i >= 0 && i >= day.size() - 3; i--) {
+                    if (maxBookLots(day.get(i)) >= 40) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // fall through to the live book
+        }
+        if (feed == null) {
+            return false;
+        }
+        return feed.latestBook(ticker).map(MarketDataResearchService::maxBookLots).orElse(0L) >= 40;
+    }
+
+    private static long maxBookLots(DomBook book) {
+        if (book == null) {
+            return 0;
+        }
+        long max = 0;
+        if (book.bids() != null) {
+            for (DomBook.DomLevel lv : book.bids()) {
+                if (lv != null && lv.quantityLots() > max) {
+                    max = lv.quantityLots();
+                }
+            }
+        }
+        if (book.asks() != null) {
+            for (DomBook.DomLevel lv : book.asks()) {
+                if (lv != null && lv.quantityLots() > max) {
+                    max = lv.quantityLots();
+                }
+            }
+        }
+        return max;
+    }
+
     /** Concrete FORTS ticker (BRV6), not family alias (BR). */
     static boolean looksLikeConcreteSecid(String instrumentId) {
         if (instrumentId == null || instrumentId.isBlank()) {
@@ -395,7 +533,7 @@ public class MarketDataResearchService {
         if (now < bookRestCooldownUntilMs.get()) {
             return Optional.empty();
         }
-        String key = instrumentId == null ? "" : instrumentId.trim().toUpperCase();
+        String key = instrumentId == null ? "" : MiniOilTicker.brokerTicker(instrumentId);
         Long prev = lastBookRestMs.get(key);
         if (prev != null && now - prev < BOOK_REST_MIN_GAP_MS) {
             return Optional.empty();
@@ -407,9 +545,15 @@ public class MarketDataResearchService {
             return Optional.empty();
         }
         try (TInvestBrokerMarketData md = new TInvestBrokerMarketData(creds)) {
-            String figi = md.resolveFigi(instrumentId);
+            if (!looksLikeConcreteSecid(key)) {
+                Optional<TInvestBrokerMarketData.FrontMonth> front = md.resolveFrontMonth(key);
+                if (front.isPresent() && front.get().ticker() != null && !front.get().ticker().isBlank()) {
+                    key = MiniOilTicker.brokerTicker(front.get().ticker());
+                }
+            }
+            String figi = md.resolveFigi(key);
             int depth = feed instanceof TInvestMarketDataFeed t ? t.orderbookDepth() : 50;
-            DomBook book = md.fetchOrderBook(instrumentId, figi, depth);
+            DomBook book = md.fetchOrderBook(key, figi, depth);
             bookRestCooldownUntilMs.set(0);
             if (feed instanceof TInvestMarketDataFeed t) {
                 t.putBook(book);
