@@ -109,7 +109,7 @@ public class AnalysisHtmlRenderer {
                 document.documentElement.style.colorScheme = dark ? "dark" : "light";
               })();
               </script>
-              <link rel="stylesheet" href="/css/operator.css?v=20261224-lessons1">
+              <link rel="stylesheet" href="/css/operator.css?v=20261225-notice2">
               <script>
               (function () {
                 var E = "trinity.desk.entered";
@@ -236,6 +236,7 @@ public class AnalysisHtmlRenderer {
               <script src="/js/trinity-robot-lessons.js?v=20261224-share1"></script>
               <script src="/js/trinity-lesson-review.js?v=20261224-share1"></script>
               <script src="/js/trinity-desktop-update.js?v=20261224-lessons1"></script>
+              <script src="/js/trinity-market-notices.js?v=20261225-notice2"></script>
             </body>
             </html>
             """;
