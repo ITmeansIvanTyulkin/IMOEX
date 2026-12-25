@@ -184,9 +184,11 @@
       read.style.marginBottom = "";
       return;
     }
-    const readTop = read.getBoundingClientRect().top;
-    const gridBottom = grid.getBoundingClientRect().bottom;
-    const paperBottom = paper.getBoundingClientRect().bottom;
+    // Document coordinates: viewport top moves on scroll and must not change the flush height.
+    const scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const readTop = read.getBoundingClientRect().top + scrollY;
+    const gridBottom = grid.getBoundingClientRect().bottom + scrollY;
+    const paperBottom = paper.getBoundingClientRect().bottom + scrollY;
     const extra = Math.round(paperBottom - gridBottom);
     if (extra <= 0) {
       read.classList.remove("is-flush-paper");
@@ -208,8 +210,10 @@
     });
   }
   /**
-   * Stretch the book column down to the bottom of the chart and the left column.
-   * The grid bottom is not used: it grows with this column and would keep lengthening the page.
+   * Stretch the book column down to the bottom of the chart.
+   * The flushed left column reaches the paper panel with a negative margin and must not
+   * set the book height: the book has no such margin, so the grid would grow, the paper
+   * panel would move down, and the next tick would lengthen the book again.
    */
   let fitRightRaf = 0;
   function fitDeskRightToViewport() {
@@ -234,7 +238,7 @@
       const chartBottom = chart.getBoundingClientRect().bottom + scrollY;
       if (chartBottom > top + 280) bottom = Math.max(bottom, chartBottom);
     }
-    if (read) {
+    if (read && !read.classList.contains("is-flush-paper")) {
       const readBottom = read.getBoundingClientRect().bottom + scrollY;
       if (readBottom > top + 280) bottom = Math.max(bottom, readBottom);
     }
