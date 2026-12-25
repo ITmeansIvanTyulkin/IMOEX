@@ -223,16 +223,19 @@
       return;
     }
     right.style.minHeight = "";
-    const top = right.getBoundingClientRect().top;
+    // Document coordinates stay put when the page is scrolled. Viewport top shrinks
+    // on scroll and would add that scroll back into the column height on every tick.
+    const scrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const top = right.getBoundingClientRect().top + scrollY;
     const chart = desk.querySelector(".signal-chart-wrap");
     const read = $("signal-desk-read");
-    let bottom = window.innerHeight - 8;
+    let bottom = Math.max(top, window.innerHeight - 8);
     if (chart && !chart.classList.contains("is-chart-expanded")) {
-      const chartBottom = chart.getBoundingClientRect().bottom;
+      const chartBottom = chart.getBoundingClientRect().bottom + scrollY;
       if (chartBottom > top + 280) bottom = Math.max(bottom, chartBottom);
     }
     if (read) {
-      const readBottom = read.getBoundingClientRect().bottom;
+      const readBottom = read.getBoundingClientRect().bottom + scrollY;
       if (readBottom > top + 280) bottom = Math.max(bottom, readBottom);
     }
     const h = Math.round(bottom - top);
