@@ -111,10 +111,7 @@ public class MarketMemoryService {
                             if ("OUTCOME".equals(kind)) {
                                 outcomes.put(id, n.path("payload"));
                             } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
-                                JsonNode prev = plans.get(id);
-                                if (prev == null || "PLAN_PROPOSED".equals(kind)) {
-                                    plans.put(id, n);
-                                }
+                                rememberPlan(plans, id, n);
                             }
                         }
                     } catch (Exception ex) {
@@ -309,10 +306,7 @@ public class MarketMemoryService {
                             if ("OUTCOME".equals(kind)) {
                                 outcomes.put(id, n.path("payload"));
                             } else if ("PLAN_REJECTED".equals(kind) || "PLAN_PROPOSED".equals(kind)) {
-                                JsonNode prev = plans.get(id);
-                                if (prev == null || "PLAN_PROPOSED".equals(kind)) {
-                                    plans.put(id, n);
-                                }
+                                rememberPlan(plans, id, n);
                             }
                         }
                     } catch (Exception ex) {
@@ -465,6 +459,26 @@ public class MarketMemoryService {
             return com.moex.trinity.marketdata.MiniOilTicker.isMini(u);
         }
         return u.startsWith("BR") && !com.moex.trinity.marketdata.MiniOilTicker.isMini(u);
+    }
+
+    /** Prefer the closed-bar robot decision over the desk snapshot of the same bar. */
+    private static void rememberPlan(Map<String, JsonNode> plans, String id, JsonNode n) {
+        JsonNode prev = plans.get(id);
+        if (prev == null || planRank(n) > planRank(prev)
+                || (planRank(n) == planRank(prev) && "PLAN_PROPOSED".equals(n.path("kind").asText()))) {
+            plans.put(id, n);
+        }
+    }
+
+    private static int planRank(JsonNode n) {
+        String source = n.path("source").asText("");
+        if ("fair-paper".equals(source)) {
+            return 3;
+        }
+        if ("corpus-shadow".equals(source)) {
+            return 2;
+        }
+        return 1;
     }
 
     private static String idOf(JsonNode n) {
